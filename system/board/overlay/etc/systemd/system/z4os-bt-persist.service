@@ -1,0 +1,19 @@
+[Unit]
+Description=Z4OS: persist Bluetooth pairing data to /data
+Documentation=file:/etc/bluetooth/main.conf
+DefaultDependencies=no
+After=local-fs.target data.mount
+Before=bluetooth.service
+ConditionPathExists=/data
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# /var/lib/bluetooth 在 fstab 里是 tmpfs（rootfs 只读，bluetoothd 需要可写目录）。
+# 这里把 /data/bluetooth bind 到它上面，配对记录就能跨重启保留。
+# 在已挂载点之上再 bind 是允许的（叠加）。
+ExecStart=/bin/sh -c 'mkdir -p /data/bluetooth && chmod 0700 /data/bluetooth && mount --bind /data/bluetooth /var/lib/bluetooth'
+ExecStop=/bin/sh -c 'mountpoint -q /var/lib/bluetooth && umount /var/lib/bluetooth || true'
+
+[Install]
+WantedBy=multi-user.target

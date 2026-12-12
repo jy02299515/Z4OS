@@ -1,4 +1,4 @@
-# Z4OS
+﻿# Z4OS
 
 面向 **RK3562 掌机**（开发机：Xifan NGP45H，1024×768，Mali-G52，2GB）的完整开源系统：**镜像 + 前端 + libretro 宿主 + 设备脚本**。
 
@@ -105,3 +105,19 @@ sh frontend/tools/gate.sh baseline out
 - 提交前：`frontend/tests/smoke-test.sh` + `frontend/tools/gate.sh`；代码 `-Wall -Wextra` 0 警告
 - 系统侧改动：`system/` 由主线 review；板级/驱动变更请附 dmesg 与测试记录
 - 大改动请附截图（`Z4OS_SHOT=/tmp/x.png Z4OS_SHOT_EXIT=1` 可直接出图）
+
+### 系统（镜像）
+
+```sh
+system/scripts/fetch-sources.sh              # 上游源码（浅克隆，按 sources.lock 固定 commit）
+system/scripts/fetch-blobs.sh --from-device  # ATF/OP-TEE（专有，见 system/docs/blobs.md）
+./system/build.sh                            # 全流程（自检 → 内核/UBoot → rootfs → 打包）
+```
+
+产物在 `system/output/z4os-baseline-*.img`；刷写见 `system/docs/flashing.md`。
+
+### 发布前预检
+
+```sh
+system/scripts/preflight.sh     # 二进制/敏感信息/语法/文档/.gitignore 一次跑完
+```

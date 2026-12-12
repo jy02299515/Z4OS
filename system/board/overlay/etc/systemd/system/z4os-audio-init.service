@@ -1,0 +1,17 @@
+[Unit]
+Description=Z4OS: apply saved volume via PipeWire
+Documentation=file:/usr/bin/z4os-volume
+After=pipewire.service wireplumber.service local-fs.target
+Wants=wireplumber.service
+ConditionPathExists=/usr/bin/z4os-volume
+
+[Service]
+Type=oneshot
+RemainAfterExit=no
+ExecStartPre=/bin/sleep 1
+ExecStart=/usr/bin/z4os-volume apply
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

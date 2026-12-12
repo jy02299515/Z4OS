@@ -3,8 +3,8 @@
 # 用法：bash tests/smoke-test.sh
 # 覆盖：服务/库扫描/封面兜底/设置页两态/设置写盘/即时存档/残留清理
 set -u
-K="$HOME/.ssh/id_ed25519"
-H="root@192.168.1.100"
+K="${Z4OS_KEY:-$HOME/.ssh/id_ed25519}"
+H="${Z4OS_HOST:?请设置 Z4OS_HOST=root@<设备IP>}"
 SSH="ssh -i $K -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10"
 PASS=0; FAIL=0
 ok()   { echo "  [PASS] $1"; PASS=$((PASS+1)); }

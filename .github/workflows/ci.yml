@@ -1,0 +1,58 @@
+name: system-ci
+
+# 只做轻量检查：脚本语法 + 敏感信息 + 版本锁定格式
+# 完整镜像构建（buildroot 20G+）不放 CI，留给 release。
+on:
+  push:
+    paths:
+      - 'system/**'
+      - '.github/workflows/**'
+  pull_request:
+    paths:
+      - 'system/**'
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: shell 语法检查
+        run: |
+          fail=0
+          for f in $(find system -name '*.sh' -o -name 'build.sh' | tr '\n' ' '); do
+            case "$f" in
+              *.sh|*/build.sh|*/env.sh) ;;
+              *) continue ;;
+            esac
+            if ! bash -n "$f"; then echo "::error file=$f::语法错误"; fail=1; fi
+          done
+          exit $fail
+
+      - name: 敏感信息扫描
+        run: bash system/scripts/check-private.sh --strict
+
+      - name: sources.lock 格式检查
+        run: |
+          test -f system/sources.lock || { echo "::error::缺少 system/sources.lock"; exit 1; }
+          awk '/^[a-z]/ {n++; if (NF < 3) {print "::error::行格式错误: "$0; bad=1}} END {if (n < 3) {print "::error::条目不足"; bad=1}; exit bad}' system/sources.lock
+
+      - name: 确认仓库未包含专有二进制
+        run: |
+          if find system -name '*.so' -o -name '*.so.*' | grep -q .; then
+            echo "::error::发现 .so（专有二进制不应入库）"
+            find system -name '*.so*'
+            exit 1
+          fi
+
+  docs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: 必需文档存在
+        run: |
+          for f in system/docs/building.md system/docs/flashing.md \
+                   system/docs/hardware.md system/docs/known-issues.md \
+                   system/docs/blobs.md system/SOURCE.txt; do
+            test -f "$f" || { echo "::error::缺少 $f"; exit 1; }
+          done

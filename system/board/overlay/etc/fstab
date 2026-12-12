@@ -1,0 +1,21 @@
+# Z4OS 挂载表
+#
+# 关键：末尾 nofail —— 任何一个挂载失败都不应让 local-fs.target 失败，
+# 否则 systemd 会直接跳进 emergency 模式（我们踩过这个坑）。
+#
+# dump/pass 都写 0：pass=2 会插入 fsck 依赖，而镜像里没有 fsck.vfat/ext4。
+LABEL=BOOT       /boot   vfat   rw,noatime,nofail,x-systemd.device-timeout=30   0 0
+LABEL=Z4OS-DATA  /data   ext4   rw,noatime,nofail,x-systemd.device-timeout=30   0 0
+tmpfs            /tmp    tmpfs  defaults,nosuid,nodev                          0 0
+# 蓝牙配对信息：systemd 的 StateDirectory 需要可写目录
+tmpfs  /var/lib/bluetooth  tmpfs  mode=0700,nodev,nosuid  0 0
+
+# TF2：ROM 卡（exFAT 首选；FAT32 也能挂，但 4GB 单文件放不下 PS2/PSP 镜像）
+# nofail：卡不在也能开机；timeout 30 秒给慢卡留时间
+LABEL=Z4OS-ROM  /media/roms  exfat  rw,noatime,nofail,x-systemd.device-timeout=30  0 0
+
+# APPS：模拟器 / libretro 核心 / 前端二进制（可写，和只读系统分离）
+LABEL=Z4OS-APPS  /apps  ext4  rw,noatime,nofail,x-systemd.device-timeout=30  0 0
+
+# timesyncd 的 StateDirectory（只读 rootfs 上建不出来，和蓝牙同类问题）
+tmpfs  /var/lib/systemd/timesync  tmpfs  mode=0700,nodev,nosuid  0 0

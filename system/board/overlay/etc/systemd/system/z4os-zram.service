@@ -1,0 +1,18 @@
+[Unit]
+Description=Z4OS zram swap (2GB 设备的内存保险)
+Documentation=file:/usr/bin/z4os-zram
+DefaultDependencies=no
+After=local-fs.target
+Before=z4os-frontend.service z4os-splash.service
+ConditionPathExists=/dev/zram0
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/z4os-zram start
+ExecStop=/usr/bin/z4os-zram stop
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,24 @@
+[Unit]
+Description=Z4OS boot heartbeat (LED + marker)
+# 同样不能 After=multi-user.target（会成环）
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c '\
+  B=/sys/class/leds/power:blue/brightness; \
+  R=/sys/class/leds/power:red/brightness; \
+  [ -w "$R" ] && echo 0 > "$R"; \
+  for i in 1 2 3; do \
+    [ -w "$B" ] && echo 0 > "$B"; sleep 0.15; \
+    [ -w "$B" ] && echo 1 > "$B"; sleep 0.35; \
+  done; \
+  [ -w "$B" ] && echo 1 > "$B"; \
+  for d in /boot /media/boot; do \
+    [ -d "$d" ] && [ -w "$d" ] && echo "Z4OS rootfs OK $(date -u +%FT%TZ)" > "$d/z4os-rootfs-ok" && break; \
+  done; \
+  echo "Z4OS heartbeat: done"'
+
+[Install]
+WantedBy=multi-user.target

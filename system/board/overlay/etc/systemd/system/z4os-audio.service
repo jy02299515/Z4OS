@@ -1,0 +1,23 @@
+[Unit]
+Description=Z4OS rk817 audio path (speaker + volume)
+# 注意：不要写 After=multi-user.target（依赖环，已知坑）
+After=local-fs.target sound.target
+Before=z4os-compositor.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# 1) 输出路径切到扬声器
+#    6.1 的 rk817_codec 没有 DAPM widget，声音路径靠这个枚举控件，
+#    默认是 OFF（所以"声卡注册成功但没声"是正常的）
+ExecStart=/usr/bin/amixer -c 0 sset 'Playback Path' 'SPK'
+# 2) DAC 音量：200 是 0..255 的裸值。用 name= 而不是 numid=，
+#    numid 是注册顺序的产物，换内核/加控件会漂移，导致静默设错控件。
+#    注意：这个控件是 MIXER 接口且有两个值，只能用 cset 且必须写 200,200；
+#    sset（simple control）找不到它。
+ExecStart=/usr/bin/amixer -c 0 cset name='DAC Playback Volume' 200,200
+# 3) 失败不影响系统，只记日志
+SuccessExitStatus=0 1
+
+[Install]
+WantedBy=multi-user.target

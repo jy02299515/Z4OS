@@ -1,0 +1,47 @@
+Z4OS System — GPL 组件源码清单
+================================
+
+本文件按 GPL 合规要求列出镜像中包含的 GPL 组件及其对应源码获取方式。
+镜像本身不随仓库分发；构建脚本见 system/build.sh。
+
+【说明】
+- 我们的构建脚本、overlay、板级脚本、文档：GPL-3.0（见根目录 LICENSE）
+- 以下组件的源码按其各自许可证发布（GPL-2.0 / GPL-2.0+ 等）
+- 上游源码版本固定在 system/sources.lock，可用 system/scripts/fetch-sources.sh 拉取
+
+1. Linux kernel
+   版本: 6.1.x（rockchip-linux/kernel，develop-6.1）
+   commit: 77168c8d5ab82399f65a80e9f807b50ba37cf483
+   许可证: GPL-2.0
+   源码: https://github.com/rockchip-linux/kernel.git
+   我们的改动: system/patches/kernel/*.patch（含 clk-scmi 频率表修复）
+
+2. U-Boot
+   版本: 2017.09（rockchip-linux/u-boot vendor 分支）
+   commit: 1c535d65b8509f388d09e49fb6961f49fda35a1d
+   许可证: GPL-2.0+
+   源码: https://github.com/rockchip-linux/u-boot.git
+
+3. Buildroot
+   版本: 2025.02.20
+   commit: 2f9129e7909bff6d78ae8cfda3d0e73503dfcac6
+   许可证: GPL-2.0（各包按各自许可）
+   源码: https://github.com/buildroot/buildroot.git
+   我们的外部树: system/buildroot-external/（BR2_EXTERNAL）
+
+4. 镜像内其他 GPL/LGPL 组件（由 buildroot 选定并编译）
+   包括但不限于: BusyBox、systemd、glibc、ALSA、PipeWire、SDL2、SDL2_image、
+   SDL2_ttf、SDL2_mixer、cage、weston、fontconfig、freetype 等。
+   源码获取: 对应 buildroot 包定义（BR2_PACKAGE_*）指向的上游地址；
+   完整列表可在构建后从 system/output/buildroot/output/legal-info/ 导出
+   （buildroot 的 `make legal-info` 目标）。
+
+【专有组件（不在 GPL 范围，且不可再分发）】
+   ATF(bl31) / OP-TEE(bl32) / DDR init / Mali libmali
+   获取方式见 system/docs/blobs.md
+
+【如何生成完整 legal-info】
+   cd system/sources/buildroot
+   make BR2_EXTERNAL=../../buildroot-external O=../../output/buildroot z4os_defconfig
+   make BR2_EXTERNAL=../../buildroot-external O=../../output/buildroot legal-info
+   结果在 system/output/buildroot/output/legal-info/

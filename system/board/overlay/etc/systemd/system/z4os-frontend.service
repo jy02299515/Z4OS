@@ -1,0 +1,26 @@
+[Unit]
+Description=Z4OS frontend supervisor (kiosk)
+After=local-fs.target sound.target z4os-audio.service
+Wants=z4os-audio.service
+[Service]
+Type=simple
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=z4os-frontend
+Environment=XDG_RUNTIME_DIR=/run/z4os
+Environment=XDG_CACHE_HOME=/run/z4os/cache
+# 平台能力文件必须先就绪：前端启动时读 /run/z4os/platform.json
+# 注意：ExecStartPre 属于 [Service] 段，写在 [Unit] 里会被 systemd 忽略！
+ExecStartPre=/usr/bin/z4os-platform.sh
+# P0-12?????????????? PM ?? bind
+ExecStartPre=-/usr/bin/z4os-pmbind.sh
+ExecStart=/usr/bin/z4os-frontend-supervisor.sh
+Restart=always
+RestartSec=1
+# 停止语义：restart/stop = 停止整个会话（前端 + 游戏）。
+# 不要用 KillMode=mixed —— 那样 SIGTERM 只发给 supervisor，前端收不到、来不及写 session.json。
+# 默认 control-group 会向整个 cgroup 发 SIGTERM，5 秒后 SIGKILL 剩余进程。
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target

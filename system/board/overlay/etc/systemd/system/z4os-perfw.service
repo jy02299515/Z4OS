@@ -1,0 +1,16 @@
+[Unit]
+Description=Z4OS perf watcher (30s CSV + stall snapshot)
+Documentation=file:/usr/bin/z4os-perfw
+After=local-fs.target data.mount
+ConditionPathExists=/usr/bin/z4os-perfw
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/z4os-perfw
+Restart=always
+RestartSec=5
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

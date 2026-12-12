@@ -49,3 +49,23 @@ PlayStation、Nintendo、SEGA、Dreamcast、Saturn、Game Boy、Nintendo 64、Ni
 - 商业游戏封面、截图、音乐
 - 官方 logo / 商标素材
 - 任何厂商专有二进制（Mali blob 等）
+
+---
+
+## 专有组件（不由本仓库分发，需用户自备）
+
+| 组件 | 版本/来源 | 许可 | 获取方式 |
+|---|---|---|---|
+| ATF bl31 | 设备 uboot 分区 FIT（厂商） | 专有，不可再分发 | `system/scripts/fetch-blobs.sh` |
+| OP-TEE bl32 | 同上 | 专有，不可再分发 | 同上 |
+| DDR init（rkbin 片段） | 厂商固件 | 专有/许可不明 | 同上 |
+| Mali libmali（GLES/Vulkan） | 设备 `/usr/lib` | ARM 专有 | 从设备拷贝（见 `system/docs/blobs.md`） |
+
+## GPL 组件（随源码/构建脚本分发）
+
+| 组件 | 版本 | 许可 | 源码 |
+|---|---|---|---|
+| Linux kernel | rockchip-linux/kernel @ `77168c8d` | GPL-2.0 | `system/sources.lock` + `system/patches/kernel/` |
+| U-Boot | rockchip-linux/u-boot @ `1c535d65`（2017.09） | GPL-2.0+ | 同上 |
+| Buildroot | 2025.02.20 @ `2f9129e7` | GPL-2.0 / 各包许可 | `system/sources.lock` |
+| BusyBox / systemd / 其它 | 由 buildroot 选定 | 各自许可 | buildroot 包定义 |

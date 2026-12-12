@@ -22,8 +22,10 @@ build:
 	mkdir -p build
 
 # ---- 设备交叉编译 ----
-DEV_CC      := /home/jy022/z4os/src/buildroot/output/host/bin/aarch64-buildroot-linux-gnu-gcc
-DEV_SYSROOT := /home/jy022/z4os/src/buildroot/output/host/aarch64-buildroot-linux-gnu/sysroot
+Z4OS_BUILDROOT ?= $(HOME)/z4os/src/buildroot/output
+BR_HOST     ?= $(Z4OS_BUILDROOT)/host
+DEV_CC      ?= $(BR_HOST)/bin/aarch64-buildroot-linux-gnu-gcc
+DEV_SYSROOT ?= $(BR_HOST)/aarch64-buildroot-linux-gnu/sysroot
 DEV_CFLAGS  := -O2 -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare \
                -Iinclude -I"$(CURDIR)/vendor" -ffile-prefix-map=src/app.c=z4os-shell.c -ffile-prefix-map=$(CURDIR)/src/app.c=z4os-shell.c -I$(DEV_SYSROOT)/usr/include -I$(DEV_SYSROOT)/usr/include/SDL2 -I$(DEV_SYSROOT)/usr/include/libdrm
 DEV_LIBS    := -L$(DEV_SYSROOT)/usr/lib -lSDL2 -lSDL2_ttf -lGLESv2 -ldrm -lm

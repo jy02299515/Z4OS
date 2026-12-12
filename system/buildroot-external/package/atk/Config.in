@@ -1,0 +1,15 @@
+config BR2_PACKAGE_Z4OS_ATK
+	bool "z4os-atk (ATK 运行库，NW.js/Chromium 需要)"
+	depends on BR2_USE_WCHAR # glib2
+	depends on BR2_TOOLCHAIN_HAS_THREADS # glib2
+	depends on BR2_USE_MMU # glib2
+	select BR2_PACKAGE_LIBGLIB2
+	help
+	  Accessibility Toolkit (ATK) 运行库。
+
+	  NW.js v0.120 / Chromium 的 libnw.so 的 DT_NEEDED 里有 libatk-1.0.so.0；
+	  Buildroot 主树已移除独立 atk 包（at-spi2-core 2.50 不含），所以在外部树自带。
+
+	  注意：符号名用 BR2_PACKAGE_Z4OS_ATK 而不是 BR2_PACKAGE_ATK ——
+	  后者在 Buildroot 的 Config.in.legacy 里是已废弃符号，撞名会让 kconfig
+	  置 BR2_LEGACY=y，导致 make 直接拒绝构建。

@@ -39,3 +39,21 @@ system/*.tar
 system/board/**/Image
 system/board/**/*.dtb
 system/board/**/*.bin
+
+# ── 系统侧：源码树与产物不入库（2026-12-12）──
+system/sources/
+system/blobs/
+system/buildroot-external/package/z4os-libmali/files/*.so
+out/
+*.img
+*.img.sha256
+*.bin
+*.dtb
+!system/patches/**/*.dtb
+id_rsa*
+id_ed25519*
+*.pem
+*.key
+authorized_keys
+sources/
+build-output/

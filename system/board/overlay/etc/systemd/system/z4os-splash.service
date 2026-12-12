@@ -1,0 +1,18 @@
+[Unit]
+Description=Z4OS boot splash (animated)
+DefaultDependencies=no
+After=local-fs.target
+Before=z4os-frontend.service z4os-fallback.service
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/z4os-splash --animate --timeout 30
+Restart=no
+Nice=-5
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=multi-user.target

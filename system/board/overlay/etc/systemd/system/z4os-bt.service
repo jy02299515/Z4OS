@@ -1,0 +1,15 @@
+[Unit]
+Description=Z4OS Bluetooth switch (apply /data/config/bluetooth)
+Documentation=file:/usr/bin/z4os-bt
+After=bluetooth.service local-fs.target
+Wants=bluetooth.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/z4os-bt boot
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

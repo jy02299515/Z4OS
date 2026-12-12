@@ -1,0 +1,17 @@
+[Unit]
+Description=Z4OS WiFi (credentials from /boot/wpa.conf)
+# 注意：不要写 After=multi-user.target，否则和 WantedBy=multi-user.target 形成依赖环，
+# systemd 会把这个单元从启动事务里踢掉，表现为"服务和日志都不存在"。
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStartPre=/bin/sleep 5
+ExecStart=/usr/bin/z4os-wifi.sh
+RemainAfterExit=yes
+StandardOutput=journal
+StandardError=journal
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

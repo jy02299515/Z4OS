@@ -1,0 +1,18 @@
+[Unit]
+Description=Z4OS idle manager (dim/backlight-off, then suspend)
+Documentation=file:///usr/share/doc/z4os/idle.md
+After=z4os-frontend.service
+Wants=z4os-frontend.service
+# 空闲挂起会短暂断网/黑屏，属于正常行为
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/z4os-idle
+Restart=always
+RestartSec=5
+# 低优先级：不跟前端/游戏抢 CPU
+Nice=5
+# 日志进 journal，同时 daemon 自己写 /data/logs/idle.log
+
+[Install]
+WantedBy=multi-user.target

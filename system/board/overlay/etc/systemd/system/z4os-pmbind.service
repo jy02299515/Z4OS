@@ -1,0 +1,16 @@
+[Unit]
+Description=Z4OS PortMaster path bind (/storage/roms/ports/PortMaster)
+After=media-roms.mount apps.mount z4os-romcard.service
+Wants=media-roms.mount
+# ROM ????tmpfs????????? ports ?????
+Requires=z4os-romcard.service
+# 卡没插时媒体挂载不存在，单元直接跳过（不算失败）
+ConditionPathExists=/media/roms
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/z4os-pmbind.sh
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,26 @@
+[Unit]
+Description=Z4OS compositor (cage kiosk)
+# cage 直接拿 DRM master，必须在 getty 之前抢到 tty，所以：
+#  - 不要 After=multi-user.target（会成环，见之前的教训）
+#  - 让 getty@tty1 不要跑在同一个 VT 上
+After=local-fs.target systemd-udev-settle.service
+Wants=systemd-udev-settle.service
+
+[Service]
+Type=simple
+# Mali 的库需要无 XDG 前缀也能找到；GLES/EGL 由 libmali.so.1 提供
+Environment=XDG_RUNTIME_DIR=/run/z4os
+Environment=WLR_LIBINPUT_NO_DEVICES=1
+Environment=XKB_CONFIG_ROOT=/usr/share/X11/xkb
+Environment=WLR_RENDERER_ALLOW_SOFTWARE=0
+# 前端命令：优先用 /boot/frontend.cmd 里写的，否则起一个 shell 兜底
+ExecStartPre=/bin/mkdir -p /run/z4os
+ExecStartPre=/bin/chmod 700 /run/z4os
+ExecStart=/usr/bin/z4os-start-frontend.sh
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

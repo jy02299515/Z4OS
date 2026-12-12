@@ -1,0 +1,13 @@
+[Unit]
+Description=Z4OS USB gadget (diagnostic)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/usb-gadget.sh rndis
+RemainAfterExit=yes
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

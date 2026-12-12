@@ -1,24 +1,49 @@
 # 参与贡献
 
-感谢参与 Z4OS！这是一个早期项目，欢迎 Issue / PR。
+## 仓库结构
 
-## 提交前
+```
+frontend/   前端（UI、z4run、素材）
+system/     系统侧（构建、内核、板级、镜像）← 你在这里
+docs/       共用文档（架构 / 接口 / ROM 卡）
+```
 
-1. 前端：`cd frontend && make dev Z4OS_BUILDROOT=...`，要求 `-Wall -Wextra` **0 警告**
-2. 设备冒烟：`Z4OS_HOST=root@<ip> Z4OS_KEY=~/.ssh/id_ed25519 sh frontend/tests/smoke-test.sh`（13 项）
-3. 截图门禁：`sh frontend/tools/shots.sh out && sh frontend/tools/gate.sh baseline out`
-4. 大改动请附截图（`Z4OS_SHOT=/tmp/x.png Z4OS_SHOT_EXIT=1`）
+## 提交前必须跑
 
-## 代码约定
+```sh
+# 1) 脚本语法
+for f in $(find system -name '*.sh'); do bash -n "$f" || exit 1; done
 
-- 新功能加在 `frontend/src/` 对应模块；函数原型放 `frontend/include/proto_*.h`
-- 不引入新依赖，除非在 PR 里说明用途与许可证
-- 提交信息用中文或英文均可，写清"为什么"
+# 2) 敏感信息（CI 也用这个，--strict 会失败即退出）
+system/scripts/check-private.sh --strict
 
-## 不能提交的内容
+# 3) 若改了板级/镜像相关，跑自检（需要已构建的 rootfs 产物）
+system/build.sh check
+```
 
-ROM / BIOS / 商业游戏封面 / 官方 logo / 厂商专有二进制 / 任何私钥或密码。
+## 不要提交
 
-## 系统侧
+- 任何专有二进制：`*.so`（libmali）、ATF/OP-TEE、DDR init
+- 源码树（`system/sources/`）、镜像（`*.img`）、blobs（`system/blobs/`）
+- 私钥、Wi-Fi 凭据、设备序列号/MAC
+- ROM/BIOS 文件
 
-`system/` 由主线维护；板级/驱动改动请附 dmesg、测试机型与复现步骤。
+`.gitignore` 已覆盖上述内容；`check-private.sh` 会兜底检查。
+
+## 改动约定
+
+| 类型 | 放哪 |
+|---|---|
+| 内核修复 | `system/patches/kernel/NNNN-描述.patch`（GPL-2.0） |
+| 板级 DTS/脚本 | `system/board/` |
+| 进镜像的配置/单元 | `system/board/z4os/overlay/` |
+| buildroot 包 | `system/buildroot-external/package/` |
+| 构建流水线 | `system/build/*.sh`（编号顺序执行） |
+| 文档 | `system/docs/` 或根 `docs/` |
+
+提交信息建议：`system: 一句话说明`（前缀标明子系统）。
+
+## 许可证
+
+贡献到 `system/` 的代码默认按 **GPL-3.0** 授权（与仓库一致）；
+`patches/kernel/`、`patches/uboot/` 派生自 GPL-2.0 代码，保持 GPL-2.0。

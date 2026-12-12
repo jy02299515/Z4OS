@@ -1,0 +1,99 @@
+#!/bin/sh
+# z4os-cpu-guard —— 高频档失效自动兜底
+#
+# 背景（2026-12-06 实测）：
+#   RK3562 的 CPLL 偶发锁不住高频档：请求 2016/2208MHz 时硬件实际掉到 ~480MHz，
+#   但 cpufreq/SCMI 仍报告 2016/2208，表现为"频率正常但整机慢 4 倍"。
+#   限制到 1800MHz 后恢复正常；该故障会间歇出现、冷启动后消失。
+#
+# 本守护每 120 秒做一次 120ms 的等效频率测量：
+#   - 当前 max > 1800MHz 且实测 < 0.30 GHz → 降到 1800MHz 并记录
+#   - 只降不升（升级由 z4os-cpu-oc 在开机/切换时验证）
+set -u
+
+SAFE_MAX=1800000
+CHECK_SEC=${CHECK_SEC:-120}
+
+# ── 电池感知保护（2026-12-06 实测：低电量时 2016/2208 高频锁不住）──
+#   电池 < 20% 且未充电 → 主动压到 1800，避免进入"高频失效"状态
+BAT_LOW_PCT=${BAT_LOW_PCT:-20}
+BAT_LOW_UV=${BAT_LOW_UV:-3650000}
+BAT_SYS=/sys/class/power_supply/battery
+AC_SYS=/sys/class/power_supply/ac
+LOW=0.30
+LOG=/data/logs/cpu-guard.log
+CAP_STATE=/run/z4os/cpu-cap   # ?????platform.json/status ??
+
+cpuclk_bin() {
+    for b in /usr/bin/cpuclk /data/bin/cpuclk; do
+        [ -x "$b" ] && { echo "$b"; return 0; }
+    done
+    return 1
+}
+
+cur_max() { cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq 2>/dev/null; }
+
+set_max() {
+    for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_max_freq; do
+        [ -w "$f" ] && echo "$1" > "$f" 2>/dev/null
+    done
+}
+
+measure() {
+    bin=$(cpuclk_bin) || return 1
+    "$bin" 120000000 2>/dev/null | sed -n 's/.*-> \([0-9.]*\) GHz.*/\1/p'
+}
+
+battery_low() {
+    cap=$(cat "$BAT_SYS/capacity" 2>/dev/null)
+    uv=$(cat "$BAT_SYS/voltage_now" 2>/dev/null)
+    ac=$(cat "$AC_SYS/online" 2>/dev/null)
+    [ "$ac" = "1" ] && return 1          # 充电中不限制
+    if [ -n "$cap" ] && [ "$cap" -le "$BAT_LOW_PCT" ] 2>/dev/null; then return 0; fi
+    if [ -n "$uv" ]  && [ "$uv" -le "$BAT_LOW_UV" ] 2>/dev/null; then return 0; fi
+    return 1
+}
+
+mkdir -p /data/logs /run/z4os 2>/dev/null
+echo "$(date '+%Y-%m-%dT%H:%M:%S%z') cpu-guard start (check ${CHECK_SEC}s, safe $SAFE_MAX)" >> "$LOG"
+
+while :; do
+    sleep "$CHECK_SEC"
+    m=$(cur_max)
+    [ -n "$m" ] || continue
+
+    mode=$(head -1 /data/config/cpu-mode 2>/dev/null || echo "")
+    low=0
+    battery_low && low=1
+
+    # ① 低电量保护：超过安全档就压下来
+    if [ "$m" -gt "$SAFE_MAX" ] 2>/dev/null && [ "$low" = 1 ]; then
+        set_max "$SAFE_MAX"
+        echo "battery_low cap=$(cat "$BAT_SYS/capacity" 2>/dev/null)% uv=$(cat "$BAT_SYS/voltage_now" 2>/dev/null)" > "$CAP_STATE" 2>/dev/null
+        echo "$(date '+%Y-%m-%dT%H:%M:%S%z') BATTERY-LOW cap max=$m -> $SAFE_MAX" >> "$LOG"
+        continue
+    fi
+
+    # ② 高频失效检测（只在超过安全档时检查）
+    if [ "$m" -gt "$SAFE_MAX" ] 2>/dev/null; then
+        g=$(measure)
+        if [ -n "$g" ] && awk -v g="$g" 'BEGIN{exit !(g < '"$LOW"')}'; then
+            set_max "$SAFE_MAX"
+            echo "freq_fallback ghz=$g" > "$CAP_STATE" 2>/dev/null
+            : > /run/z4os/cpu-fallback 2>/dev/null   # 粘性标记，重启清零
+            echo "$(date '+%Y-%m-%dT%H:%M:%S%z') FALLBACK max=$m ghz=$g -> $SAFE_MAX" >> "$LOG"
+            continue
+        fi
+    fi
+
+    # ③ 没采取动作 → 每轮重新判定"原因"，避免残留旧状态
+    if [ "$mode" = "saver" ]; then
+        rm -f "$CAP_STATE" 2>/dev/null          # 用户自己选的省电档，不是 guard 压的
+    elif [ "$low" = 1 ]; then
+        echo "battery_low cap=$(cat "$BAT_SYS/capacity" 2>/dev/null)% uv=$(cat "$BAT_SYS/voltage_now" 2>/dev/null)" > "$CAP_STATE" 2>/dev/null
+    elif [ -f /run/z4os/cpu-fallback ]; then
+        echo "freq_fallback (已回退到 1800，重启恢复)" > "$CAP_STATE" 2>/dev/null
+    else
+        rm -f "$CAP_STATE" 2>/dev/null
+    fi
+done

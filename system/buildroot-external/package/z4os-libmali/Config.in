@@ -1,0 +1,43 @@
+config BR2_PACKAGE_Z4OS_LIBMALI
+	bool "z4os-libmali (Rockchip Mali G52 g29p1 blob)"
+	depends on BR2_aarch64
+	depends on BR2_TOOLCHAIN_USES_GLIBC
+	select BR2_PACKAGE_HAS_LIBEGL
+	select BR2_PACKAGE_HAS_LIBGLES
+	select BR2_PACKAGE_HAS_LIBGBM
+	select BR2_PACKAGE_LIBGBM_HAS_FEATURE_DMA_BUF
+	select BR2_PACKAGE_LIBGBM_HAS_FEATURE_FORMAT_MODIFIER_PLANE_COUNT
+	select BR2_PACKAGE_LIBDRM
+	help
+	  Rockchip 用户态 Mali 驱动（闭源 blob）的 Z4OS 打包。
+
+	  本机 GPU 是 Mali-G52 r1p0（Bifrost v7），内核侧用厂商
+	  kbase 驱动（drivers/gpu/arm/bifrost，DDK g29p1-12eac0）。
+	  用户态必须与内核 DDK 版本严格匹配，所以这里不再从
+	  Rockchip 仓库挑文件，而是固定使用与内核同版本的
+	  libmali-bifrost-g52-g29p1-wayland-gbm.so。
+
+	  它同时提供 EGL / GLESv1 / GLESv2 / GBM 四套 API，
+	  因此充当 Buildroot 的 libegl/libgles/libgbm provider，
+	  不需要编译 Mesa。
+
+	  头文件与 pkg-config 取自 Rockchip 的 libmali 仓库。
+
+comment "z4os-libmali needs aarch64 and glibc"
+	depends on BR2_aarch64
+	depends on !BR2_TOOLCHAIN_USES_GLIBC
+
+# 声明本包是 libegl / libgles / libgbm 的实现
+# （Buildroot 的虚拟包机制：没有这段会报 "No implementation selected"）
+if BR2_PACKAGE_Z4OS_LIBMALI
+
+config BR2_PACKAGE_PROVIDES_LIBEGL
+	default "z4os-libmali"
+
+config BR2_PACKAGE_PROVIDES_LIBGLES
+	default "z4os-libmali"
+
+config BR2_PACKAGE_PROVIDES_LIBGBM
+	default "z4os-libmali"
+
+endif

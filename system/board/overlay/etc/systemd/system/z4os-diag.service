@@ -1,0 +1,15 @@
+[Unit]
+Description=Z4OS boot diagnostics (systemd state -> /boot)
+# 注意：不要写 Before=sysinit.target —— 会和 basic.target 形成依赖环，
+# systemd 会直接把本单元从启动事务里踢掉，表现为"日志文件从未出现"。
+DefaultDependencies=no
+After=systemd-journald.socket local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/z4os-diag.sh
+RemainAfterExit=yes
+TimeoutStartSec=30
+
+[Install]
+WantedBy=basic.target

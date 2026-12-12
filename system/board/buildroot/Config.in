@@ -1,0 +1,7 @@
+# Z4OS 外部树配置入口
+#
+# kconfig 的 source 不支持通配符（会当成字面路径），每个包必须显式列一行。
+# 加新包时记得在这里补 source。
+
+source "$BR2_EXTERNAL_Z4OS_PATH/package/z4os-libmali/Config.in"
+source "$BR2_EXTERNAL_Z4OS_PATH/package/atk/Config.in"

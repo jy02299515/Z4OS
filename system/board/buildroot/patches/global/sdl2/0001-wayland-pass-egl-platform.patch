@@ -1,0 +1,26 @@
+--- a/src/video/wayland/SDL_waylandopengles.c
++++ b/src/video/wayland/SDL_waylandopengles.c
+@@ -33,6 +33,14 @@
+ 
+ #include "xdg-shell-client-protocol.h"
+ 
++/* Z4OS: SDL 2.30.12 的 wayland 驱动把 platform 传成 0，SDL_egl.c 于是走
++ * eglGetDisplay() 的默认平台探测；libmali 的默认探测不认 Wayland 指针 →
++ * "Could not get EGL display"。显式传 EGL_PLATFORM_WAYLAND_KHR 即可
++ * （libmali 导出 EGL_KHR_platform_wayland，实测 EGL1.5/GLES3.2/Mali-G52）。 */
++#ifndef EGL_PLATFORM_WAYLAND_KHR
++#define EGL_PLATFORM_WAYLAND_KHR 0x31D8
++#endif
++
+ /* EGL implementation of SDL OpenGL ES support */
+ 
+ int Wayland_GLES_LoadLibrary(_THIS, const char *path)
+@@ -40,7 +48,7 @@
+     int ret;
+     SDL_VideoData *data = (SDL_VideoData *)_this->driverdata;
+ 
+-    ret = SDL_EGL_LoadLibrary(_this, path, (NativeDisplayType) data->display, 0);
++    ret = SDL_EGL_LoadLibrary(_this, path, (NativeDisplayType) data->display, EGL_PLATFORM_WAYLAND_KHR);
+ 
+     Wayland_PumpEvents(_this);
+     WAYLAND_wl_display_flush(data->display);

@@ -1,0 +1,20 @@
+[Unit]
+Description=PipeWire Multimedia Service (Z4OS system instance)
+Documentation=https://pipewire.org
+After=dbus.service
+Before=z4os-frontend.service wireplumber.service
+ConditionPathExists=/usr/bin/pipewire
+
+[Service]
+Type=simple
+Environment=XDG_RUNTIME_DIR=/run/z4os
+Environment=PIPEWIRE_RUNTIME_DIR=/run/z4os
+ExecStartPre=/bin/mkdir -p /run/z4os
+ExecStart=/usr/bin/pipewire
+Restart=on-failure
+RestartSec=2
+# root 运行；不做 PrivateTmp（rootfs 只读，/var/tmp 建不出来）
+PrivateTmp=no
+
+[Install]
+WantedBy=multi-user.target

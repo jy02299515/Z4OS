@@ -1,0 +1,20 @@
+[Unit]
+Description=PipeWire Session Manager (WirePlumber, Z4OS system instance)
+Documentation=https://pipewire.pages.freedesktop.org/wireplumber/
+After=pipewire.service dbus.service
+Requires=pipewire.service
+Before=z4os-frontend.service
+ConditionPathExists=/usr/bin/wireplumber
+
+[Service]
+Type=simple
+Environment=XDG_RUNTIME_DIR=/run/z4os
+Environment=PIPEWIRE_RUNTIME_DIR=/run/z4os
+ExecStartPre=/bin/mkdir -p /run/z4os
+ExecStart=/usr/bin/wireplumber
+Restart=on-failure
+RestartSec=2
+PrivateTmp=no
+
+[Install]
+WantedBy=multi-user.target

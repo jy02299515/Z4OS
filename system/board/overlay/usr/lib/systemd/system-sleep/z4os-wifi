@@ -1,0 +1,54 @@
+#!/bin/sh
+# systemd sleep hook：处理 aic8800（USB 外挂 WiFi）在 suspend/resume 后失效的问题
+#
+# 实测（2026-11-27）：systemctl suspend 能进能出，屏幕正常，但 WiFi 彻底没了，
+# 必须重启整机才恢复。原因是 aic8800_fdrv_usb/aic_load_fw_usb 依赖 USB 链路状态，
+# resume 后设备节点还是旧的。
+#
+# 挂在 /usr/lib/systemd/system-sleep/，systemd-suspend.service 会以
+#   <script> pre suspend   和   <script> post suspend
+# 调用。
+#
+# 另外：kmsdrm 前端在 resume 后可能丢 DRM 上下文（黑屏），这里顺手重启前端。
+
+LOG=/data/logs/sleep-hook.log
+
+log() {
+    [ -d /data/logs ] && echo "$(date '+%F %T') $*" >> "$LOG" 2>/dev/null
+}
+
+case "$1" in
+    pre)
+        log "pre $2: 卸载 aic8800 驱动"
+        modprobe -r aic8800_fdrv_usb 2>/dev/null
+        modprobe -r aic_load_fw_usb 2>/dev/null
+        ;;
+    post)
+        log "post $2: 重载 aic8800 驱动"
+        sleep 0.5
+        modprobe aic_load_fw_usb 2>/dev/null
+        sleep 0.3
+        modprobe aic8800_fdrv_usb 2>/dev/null
+
+        # 等 wlan0 出现（最多 6 秒）
+        i=0
+        while [ "$i" -lt 30 ]; do
+            [ -e /sys/class/net/wlan0 ] && break
+            sleep 0.2
+            i=$((i + 1))
+        done
+        if [ -e /sys/class/net/wlan0 ]; then
+            log "wlan0 已回来，重启 z4os-wifi"
+        else
+            log "!! wlan0 没回来（驱动加载失败？）"
+        fi
+        systemctl restart z4os-wifi 2>/dev/null
+
+        # kmsdrm 前端在 resume 后可能黑屏：重启一次最稳
+        if systemctl is-active --quiet z4os-frontend 2>/dev/null; then
+            log "重启 z4os-frontend（刷新 DRM 状态）"
+            systemctl restart z4os-frontend 2>/dev/null
+        fi
+        ;;
+esac
+exit 0

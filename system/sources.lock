@@ -1,0 +1,16 @@
+﻿# 源码固定版本（开源准备）
+#
+# 三个上游源码树均按 commit 固定；用 scripts/fetch-sources.sh 浅克隆到 sources/。
+# 我们的改动以 patch 形式放在 patches/ 下，不修改上游树。
+#
+# 格式：<目录名> <仓库URL> <commit> [分支]
+
+kernel  https://github.com/rockchip-linux/kernel.git  77168c8d5ab82399f65a80e9f807b50ba37cf483
+u-boot  https://github.com/rockchip-linux/u-boot.git  1c535d65b8509f388d09e49fb6961f49fda35a1d
+buildroot https://github.com/buildroot/buildroot.git  2f9129e7909bff6d78ae8cfda3d0e73503dfcac6
+
+# buildroot 版本号：2025.02.20（BR2_VERSION）
+# 说明：
+#   - linux 当前 commit 为 rockchip-linux/kernel 的 develop-6.1 分支（2026-07-29）
+#   - uboot 为 rockchip-linux/u-boot 2017.09 分支（vendor 版，非上游 2017.09）
+#   - 首次拉取用浅克隆（--depth 1）；需要完整历史时删除 sources/ 后加 --full 参数

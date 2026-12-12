@@ -1,0 +1,10 @@
+[Unit]
+Description=Z4OS: write system clock to RTC
+Documentation=file:/etc/systemd/timesyncd.conf
+After=time-sync.target
+
+[Service]
+Type=oneshot
+ExecStart=/sbin/hwclock -u -w
+StandardOutput=journal
+StandardError=journal

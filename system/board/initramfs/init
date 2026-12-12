@@ -1,0 +1,421 @@
+#!/bin/busybox sh
+# Z4OS 最小 init（无串口版）
+# 目标：把"启动到哪一步"落到 boot 分区 + 用震动给即时反馈。
+# 注意：rocknix-joypad 会接管 rumble GPIO，所以所有震动都必须发生在 insmod 之前。
+
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+
+# ── 震动：rumble-gpio = gpio0_15 → 全局编号 15 ─────────────
+GPIO=15
+# 任何退出路径都保证马达关掉（之前出现过"震动不停"）
+trap 'echo 0 > /sys/class/gpio/gpio15/value 2>/dev/null' EXIT INT TERM
+buzz() {
+  n="${1:-1}"; ms="${2:-120}"
+  [ -e "/sys/class/gpio/gpio$GPIO" ] || echo "$GPIO" > /sys/class/gpio/export 2>/dev/null
+  [ -e "/sys/class/gpio/gpio$GPIO/direction" ] || return 0
+  echo out > "/sys/class/gpio/gpio$GPIO/direction" 2>/dev/null
+  i=0
+  while [ "$i" -lt "$n" ]; do
+    echo 1 > "/sys/class/gpio/gpio$GPIO/value" 2>/dev/null
+    sleep 0.1
+    echo 0 > "/sys/class/gpio/gpio$GPIO/value" 2>/dev/null
+    sleep 0.2
+    i=$((i + 1))
+  done
+  echo "$GPIO" > /sys/class/gpio/unexport 2>/dev/null
+}
+
+mount -t proc     proc /proc     2>/dev/null
+mount -t sysfs    sys  /sys      2>/dev/null
+mount -t devtmpfs dev  /dev      2>/dev/null
+mkdir -p /dev/pts /tmp /run /boot
+mount -t devpts devpts /dev/pts 2>/dev/null
+
+buzz 1   # 1 下 = 内核起来了，init 开始跑
+
+# ── 开机画面：背光刚打开、屏幕还是黑的，先画一帧静态 logo ──
+# （动画由 systemd 的 z4os-splash.service 接管，见 /run/z4os/frontend.started）
+if [ -x /sbin/z4os-splash ]; then
+  /sbin/z4os-splash --static 2>/dev/null &
+fi
+
+# ── 强制打开背光（rootfs 里没人设亮度时屏幕会是黑的）──
+for b in /sys/class/backlight/*; do
+  [ -w "$b/brightness" ] || continue
+  max=$(cat "$b/max_brightness" 2>/dev/null || echo 255)
+  want=$(( max * 80 / 100 ))
+  [ "$want" -lt 1 ] && want=200
+  echo "$want" > "$b/brightness" 2>/dev/null && \
+    echo "Z4OS init: backlight $(basename "$b") -> $want/$max" > /dev/kmsg 2>/dev/null
+done
+
+# ── 找 boot 分区 ───────────────────────────────────────────
+BOOTED=""
+for d in /dev/mmcblk2p1 /dev/mmcblk1p1 /dev/mmcblk0p1 /dev/mmcblk2p2 /dev/mmcblk1p2 /dev/sda1 /dev/sdb1; do
+  [ -b "$d" ] || continue
+  if mount -t vfat -o rw "$d" /boot 2>/dev/null; then
+    if [ -f /boot/Image ] || [ -d /boot/extlinux ]; then
+      BOOTED="$d"; break
+    fi
+    umount /boot 2>/dev/null
+  fi
+done
+
+LOG=/boot/z4os-boot.log
+STAGE=/boot/z4os-stage.log
+if [ -n "$BOOTED" ]; then
+  # 保留上一次启动的日志：卡死后重启还能看到停在哪个阶段（排查冷启动卡死用）
+  [ -f "$STAGE" ] && cp -f "$STAGE" "$STAGE.prev" 2>/dev/null
+  : > "$STAGE"
+fi
+
+mark() {   # 渐进记录：每步立刻落盘并 sync，卡死也能看出停在哪
+  [ -n "$BOOTED" ] || return 0
+  echo "$(date -u +%H:%M:%S) $*" >> "$STAGE" 2>/dev/null
+  sync
+}
+
+mark "init start, boot=$BOOTED"
+[ -n "$BOOTED" ] && buzz 2   # 2 下 = boot 分区已挂上
+
+
+# ── 加载外挂模块（带超时，避免卡死）────────────────────────
+MODLOG=/tmp/modlog
+: > "$MODLOG"
+
+# ── 外挂模块：正常启动**不加载**（交给 rootfs 的 /etc/modules-load.d/z4os.conf）──
+# 2026-12-04 实测：冷启动时 USB WiFi 还没枚举完，`insmod aic_load_fw_usb` 会卡在
+# D 状态，`timeout 8` 根本杀不掉 → 整机卡死在开机画面（重启就好）。
+# 用户态加载时有 5~8 秒余量，从未出问题。
+# 只有调试模式（要在 initramfs 里连 WiFi / 停住排查）才需要。
+if [ -f /boot/no-switch-root ] || [ -f /boot/initramfs-net ]; then
+  mark "调试模式：加载外挂模块"
+  for m in rocknix-joypad aic_load_fw_usb aic8800_fdrv_usb; do
+    f=$(find /lib/modules -name "$m.ko" 2>/dev/null | head -1)
+    if [ -z "$f" ]; then
+      mark "insmod $m: NOT FOUND"; echo "$m: NOT FOUND" >> "$MODLOG"; continue
+    fi
+    mark "insmod $m: begin"
+    if timeout 8 insmod "$f" >> "$MODLOG" 2>&1; then
+      mark "insmod $m: OK"; echo "$m: OK" >> "$MODLOG"
+    else
+      mark "insmod $m: FAILED/TIMEOUT"; echo "$m: FAILED/TIMEOUT" >> "$MODLOG"
+    fi
+  done
+  sleep 2
+else
+  mark "跳过外挂模块（正常启动由 rootfs 加载）"
+fi
+
+# ── 在 initramfs 里直接联网 + 起 SSH（不依赖 systemd）────────
+# 这是最可靠的上机通道：initramfs 已经证明能跑，systemd 出问题时还能连进来
+# 日志先写 /tmp：SD 卡偶发写停顿会卡住整个 init（2026-12-06 实测），
+# 正常启动时不再直接往卡上写；调试模式（no-switch-root）才落 /boot。
+if [ -f /boot/no-switch-root ]; then
+  NETLOG=/boot/z4os-net.log
+  exec 9>>"$NETLOG"
+else
+  NETLOG=/tmp/z4os-net.log
+  exec 9>>"$NETLOG"
+fi
+
+say() { echo "$(date -u +%H:%M:%S) $*" >&9; }
+
+say "=== net setup begin ==="
+# 运行时 /lib 实况（排查"库明明在包里却加载不到"）
+say "--- runtime /lib"
+ls -l /lib 2>&1 | head -15 >&9
+say "--- ld-linux"
+ls -l /lib/ld-linux-aarch64.so.1 2>&1 >&9
+export LD_LIBRARY_PATH=/lib:/usr/lib
+say "LD_LIBRARY_PATH=$LD_LIBRARY_PATH"
+# 正常启动不需要 initramfs 连 WiFi：rootfs 的 z4os-wifi.service 会连。
+# 这里只在「调试模式」（/boot/no-switch-root，起 telnet/ssh 用）才等 WiFi，
+# 否则白白等 8 秒 + DHCP，实测占开机时间约 10 秒。
+if [ -e /sys/class/net/wlan0 ] && [ -f /boot/wpa.conf ] && [ -f /boot/no-switch-root ]; then
+  tr -d '\r' < /boot/wpa.conf > /tmp/wpa.src
+  SSID=$(sed -n 's/^SSID=//p' /tmp/wpa.src | head -1)
+  PSK=$(sed -n 's/^PSK=//p'  /tmp/wpa.src | head -1)
+  say "ssid=[$SSID] psk_len=${#PSK}"
+
+  if [ -n "$SSID" ]; then
+    cat > /tmp/wpa.conf <<EOF
+ctrl_interface=/run/wpa_supplicant
+update_config=1
+network={
+    ssid="$SSID"
+    psk="$PSK"
+}
+EOF
+    mkdir -p /run/wpa_supplicant
+    ip link set wlan0 up
+    iw dev wlan0 set power_save off 2>/dev/null
+    say "--- scan (前 5 个 SSID)"
+    iw dev wlan0 scan 2>/dev/null | grep "SSID:" | head -5 >&9
+    pkill -f "wpa_supplicant.*wlan0" 2>/dev/null
+    wpa_supplicant -B -i wlan0 -c /tmp/wpa.conf -f /tmp/wpa.log >&9 2>&1
+    # 等关联完成（wpa_cli 的 socket 路径不一定对，别依赖它判断状态）
+    sleep 8
+    say "--- wpa log 尾部"
+    tail -5 /tmp/wpa.log >&9 2>&1
+    say "--- DHCP"
+    i=0
+    while [ $i -lt 3 ]; do
+      if udhcpc -i wlan0 -b -q -t 6 -T 3 -s /usr/share/udhcpc/default.script >&9 2>&1; then
+        say "dhcp ok (try $i)"; break
+      fi
+      say "dhcp 失败 (try $i)"; sleep 3; i=$((i+1))
+    done
+    # 可选兜底：仅当 /boot/static-net.conf 存在时配置静态地址（格式: IP=192.168.1.50/24 GW=192.168.1.1）
+    if ! ip -4 addr show wlan0 2>/dev/null | grep -q "inet " && [ -f /boot/static-net.conf ]; then
+      # shellcheck disable=SC1091
+      . /boot/static-net.conf
+      if [ -n "${IP:-}" ]; then
+        say "!! 无 DHCP 地址，按 /boot/static-net.conf 配置静态 ${IP}"
+        ip addr add "$IP" dev wlan0 >&9 2>&1
+        [ -n "${GW:-}" ] && ip route add default via "$GW" >&9 2>&1
+      fi
+    fi
+    say "--- ip"
+    ip -4 addr show wlan0 >&9 2>&1
+  fi
+else
+  say "没有 wlan0 或没有 /boot/wpa.conf"
+fi
+
+# SSH / telnet 只在调试模式（no-switch-root）里启动。
+# 正常启动时必须让 systemd 从 rootfs 起 dropbear，否则切根后这些
+# 进程会变成"根被清空"的孤儿，还霸占 22/23 端口。
+if [ -f /boot/no-switch-root ]; then
+  if [ -x /usr/sbin/dropbear ]; then
+    mkdir -p /etc/dropbear
+    [ -f /etc/dropbear/dropbear_ed25519_host_key ] || \
+      /usr/bin/dropbearkey -t ed25519 -f /etc/dropbear/dropbear_ed25519_host_key >&9 2>&1
+    /usr/sbin/dropbear -R -p 22 -P /tmp/dropbear.pid >&9 2>&1
+    say "debug: dropbear started: $(cat /tmp/dropbear.pid 2>/dev/null)"
+  fi
+  /usr/sbin/telnetd -l /bin/sh -p 23 >&9 2>&1
+  say "debug: telnetd started on :23"
+fi
+say "=== net setup end ==="
+exec 9>&-
+
+if [ -n "$BOOTED" ]; then
+  mark "report start"
+  REPORT_DONE=/tmp/.report_done
+  rm -f "$REPORT_DONE"
+  (
+  {
+    echo "===== Z4OS boot report ====="
+    echo "bootdev   : $BOOTED"
+    echo "time      : $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "kernel    : $(uname -r) $(uname -m)"
+    echo "cmdline   : $(cat /proc/cmdline)"
+    echo "model     : $(tr -d '\0' < /proc/device-tree/model 2>/dev/null)"
+    echo "compat    : $(tr -d '\0' < /proc/device-tree/compatible 2>/dev/null | tr '\0' ' ')"
+    echo
+    echo "--- 阶段记录"
+    cat "$STAGE" 2>/dev/null
+    echo
+    echo "--- block devices"
+    cat /proc/partitions
+    echo
+    echo "--- drm"
+    for f in /sys/class/drm/*/status; do echo "$f = $(cat "$f" 2>/dev/null)"; done
+    for f in /sys/class/drm/card*/card*-*/modes; do [ -s "$f" ] && echo "$f = $(head -1 "$f")"; done
+    echo
+    echo "--- drm 相关 dmesg"
+    dmesg | grep -iE "drm|vop|dsi|panel|display-subsystem|component" | tail -30
+    echo
+    echo "--- 背光 / LED"
+    for b in /sys/class/backlight/*; do echo "  $b max=$(cat "$b/max_brightness" 2>/dev/null)"; done
+    ls /sys/class/leds/ 2>/dev/null | sed 's/^/  led: /'
+    echo
+    echo "--- 输入设备"
+    grep -E "^(N|H):" /proc/bus/input/devices 2>/dev/null
+    echo
+    echo "--- 模块加载"
+    cat "$MODLOG" 2>/dev/null
+    echo
+    echo "--- 网络接口"
+    for n in /sys/class/net/*; do echo "  $(basename "$n") mac=$(cat "$n/address" 2>/dev/null)"; done
+    echo
+    echo "--- 已加载模块"
+    awk '{print $1}' /proc/modules | head -20
+    echo
+    echo "--- dmesg tail 300"
+    dmesg | tail -300
+    echo "===== end ====="
+  } > "$LOG" 2>&1
+  sync
+  touch "$REPORT_DONE"
+  ) &
+  RP=$!
+  _g=0
+  while kill -0 "$RP" 2>/dev/null && [ "$_g" -lt 10 ]; do
+    sleep 1
+    _g=$((_g + 1))
+  done
+  if kill -0 "$RP" 2>/dev/null; then
+    # 写卡卡住了（多半是 D 状态，kill 不掉），放弃它继续启动
+    mark "report TIMEOUT (卡 I/O 停顿)，跳过"
+  else
+    mark "report written"
+    [ -n "$BOOTED" ] && buzz 3
+  fi
+fi
+
+# ── 调试模式：卡上存在 no-switch-root 时，停在 initramfs 不切根 ──
+if [ -f /boot/no-switch-root ]; then
+  say "no-switch-root: 停在 initramfs（telnet :23 可用）"
+  # PID1 不能退出；起一个 tty 上的 shell，其余靠 telnet
+  for t in /dev/tty1 /dev/tty0; do
+    [ -c "$t" ] && VT="$t" && break
+  done
+  if [ -n "$VT" ]; then
+    exec <"$VT" >"$VT" 2>&1
+    exec setsid -c /bin/sh -i
+  fi
+  # 没有 VT 也保持 PID1 存活
+  while true; do sleep 3600; done
+fi
+
+# ── 切根前补齐控制台设备节点 ──────────────────────────────
+# 厂商 cmdline 是 console=ttyFIQ0，如果该 tty 没注册，/dev/console 就不存在，
+# systemd 会失去控制台（表现为屏幕只有光标、服务日志全丢）。
+[ -c /dev/console ] || mknod -m 600 /dev/console c 5 1 2>/dev/null
+[ -c /dev/tty0 ]    || mknod -m 620 /dev/tty0    c 4 0 2>/dev/null
+[ -c /dev/tty1 ]    || mknod -m 620 /dev/tty1    c 4 1 2>/dev/null
+say "--- /dev 控制台节点"
+ls -l /dev/console /dev/tty0 /dev/tty1 /dev/ttyFIQ0 2>&1 >&9
+
+# ── 调试：卡上有 debug-systemd 时，在 chroot 里跑 systemd 并抓输出 ──
+if [ -f /boot/debug-systemd ]; then
+  echo "" > /boot/z4os-systemd.log
+  {
+    echo "=== $(date -u +%H:%M:%S) chroot systemd 调试 ==="
+    mkdir -p /sysroot
+    if mount -t squashfs -o ro /dev/mmcblk1p2 /sysroot 2>/dev/null; then
+      echo "rootfs mounted"
+      mkdir -p /sysroot/dev /sysroot/proc /sysroot/sys
+      mount --bind /dev  /sysroot/dev  2>/dev/null
+      mount --bind /proc /sysroot/proc 2>/dev/null
+      mount --bind /sys  /sysroot/sys  2>/dev/null
+      echo "--- 开始运行 systemd（最多 60 秒）---"
+      timeout 60 chroot /sysroot /usr/lib/systemd/systemd --system --unit=multi-user.target 2>&1
+      echo "--- systemd 退出码: $? ---"
+      echo "--- 挂载表 ---"
+      cat /proc/mounts | grep sysroot
+    else
+      echo "!! 挂载 rootfs 失败"
+    fi
+  } >> /boot/z4os-systemd.log 2>&1
+  sync
+fi
+
+# ── 把 /dev/console 指到当前活动 VT，让 systemd 的日志能上屏 ──
+# 厂商 cmdline 是 console=ttyFIQ0，systemd 写 /dev/console 全进了
+# 那个没有显示设备的 fiq 控制台，屏幕上永远只有光标。
+# /dev/tty0 是"当前活动 VT"的别名，绑它最稳。
+if [ -c /dev/tty0 ]; then
+  mount --bind /dev/tty0 /dev/console 2>/dev/null && \
+    echo "Z4OS init: /dev/console -> /dev/tty0 (active VT)" > /dev/kmsg 2>/dev/null
+fi
+# PID1 的 stdout/stderr 也指向 VT，双保险
+if [ -c /dev/tty0 ]; then
+  exec 1>/dev/tty0 2>&1
+fi
+
+# ── 切根：每一步都显式打到 VT，方便无串口时观察 ────────────
+msg() {
+  echo "Z4OS: $*" > /dev/tty0 2>/dev/null
+  echo "$(date -u +%H:%M:%S) $*" >> "$LOG" 2>/dev/null
+}
+
+msg "准备切根（保留 wpa_supplicant 维持联网）"
+
+# 冷启动时 TF 卡枚举可能慢 1~2 秒：先等设备出现，再挂载；挂载失败重试一次
+_wait=0
+while [ "$_wait" -lt 12 ]; do
+  if [ -b /dev/mmcblk2p2 ] || [ -b /dev/mmcblk1p2 ] || [ -b /dev/mmcblk0p2 ]; then
+    break
+  fi
+  mark "等待 rootfs 设备出现 (${_wait}s)"
+  sleep 1
+  _wait=$((_wait + 1))
+done
+
+mount_retry() {
+  mount -t squashfs -o ro "$1" /sysroot 2>/dev/null && return 0
+  mark "挂载 $1 失败，1 秒后重试"
+  sleep 1
+  mount -t squashfs -o ro "$1" /sysroot 2>/dev/null && return 0
+  return 1
+}
+
+for d in /dev/mmcblk2p2 /dev/mmcblk1p2 /dev/mmcblk0p2; do
+  if [ ! -b "$d" ]; then
+    mark "跳过 $d（设备不存在）"
+    continue
+  fi
+  mkdir -p /sysroot
+  mark "mount 尝试 $d"
+  msg "尝试挂载 $d"
+  if mount_retry "$d"; then
+    mark "mounted $d"
+    msg "已挂载 $d"
+    if [ -x /sysroot/sbin/init ] || [ -x /sysroot/usr/sbin/init ] || [ -x /sysroot/init ]; then
+      msg "找到 init，执行 switch_root"
+      echo "switch_root -> $d" >> "$LOG" 2>/dev/null
+      mark "exec switch_root now"
+      sync
+      umount /boot 2>/dev/null
+
+      # 规范写法（dracut/systemd initrd 同款）：
+      # busybox switch_root 只 MS_MOVE 根，不搬 /dev /proc /sys /run。
+      # 所以在 exec 之前把它们搬进新根，systemd 直接复用活的 devtmpfs，
+      # 容错余量最大；/dev/console 的 bind 也随 /dev 一起带过去。
+      # 注意：搬完之后就写不了 /dev/tty0 了，所以这必须是最后一次屏幕输出。
+      if [ ! -f /boot/plain-switch-root ]; then
+        mount --bind /sysroot /sysroot 2>/dev/null
+        for sub in dev proc sys; do
+          [ -d "/sysroot/$sub" ] || mkdir -p "/sysroot/$sub"
+          mount --move "/$sub" "/sysroot/$sub" 2>/dev/null || msg "!! 搬移 /$sub 失败"
+        done
+        # /run 交给 systemd 自己挂（它默认用内存 10% 建 tmpfs）；
+        # initramfs 里的 /run 只是普通目录，搬过去反而会 EINVAL
+        echo "Z4OS: 已搬移 dev/proc/sys/run，执行 switch_root" >&9 2>/dev/null
+      fi
+
+      if [ -x /sysroot/usr/sbin/init ]; then
+        exec switch_root /sysroot /usr/sbin/init
+      else
+        exec switch_root /sysroot /sbin/init
+      fi
+    else
+      msg "!! $d 里没有 init"
+    fi
+    umount /sysroot 2>/dev/null
+  else
+    msg "!! 挂载 $d 失败"
+  fi
+done
+
+# ── 没找到 rootfs：长震 + 红灯 + 救援 shell（tty0，屏幕可见）──
+msg "!! 切根失败，进入救援 shell"
+buzz 6 350
+# 红灯 = 启动失败（蓝灯由 DTB 的 default-state=on 点亮）
+if [ -w /sys/class/leds/power:red/brightness ]; then
+  echo 1 > /sys/class/leds/power:red/brightness 2>/dev/null
+  echo 0 > /sys/class/leds/power:blue/brightness 2>/dev/null
+fi
+VT=""
+for t in /dev/tty0 /dev/tty1 /dev/tty2; do
+  [ -c "$t" ] && VT="$t" && break
+done
+echo "Z4OS init: rescue shell, vt=$VT"
+if [ -n "$VT" ]; then
+  exec <"$VT" >"$VT" 2>&1
+  exec setsid -c /bin/sh -i
+fi
+exec setsid -c /bin/sh -i

@@ -2,8 +2,8 @@
 # 设备截图矩阵（纯 POSIX；用 cat 拉图，不依赖 scp/rsync/timeout）
 # 用法: HOST=root@IP KEY=/path/key sh tools/shots.sh baseline
 set -u
-HOST=${HOST:-root@192.168.1.100}
-KEY=${KEY:-$HOME/.ssh/id_ed25519}
+HOST=${Z4OS_HOST:-${HOST:?请设置 Z4OS_HOST=root@<设备IP>}}
+KEY=${Z4OS_KEY:-${KEY:-$HOME/.ssh/id_ed25519}}
 BINDIR=${BINDIR:-/apps/frontend}
 BIN=${BIN:-z4os-ui}
 OUT=${1:-baseline}

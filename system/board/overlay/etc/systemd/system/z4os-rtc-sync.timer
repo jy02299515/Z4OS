@@ -1,0 +1,10 @@
+[Unit]
+Description=Z4OS: hourly RTC sync
+
+[Timer]
+OnCalendar=hourly
+AccuracySec=5min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

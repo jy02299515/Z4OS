@@ -2,7 +2,7 @@
 # 部署前端到设备：先停服务 → 上传 → 校验 md5 → 替换 → 启动
 # 用法：Z4OS_HOST=root@192.168.1.100 Z4OS_KEY=~/.ssh/id_ed25519 ./tools/deploy-ui.sh [二进制]
 set -u
-HOST=${Z4OS_HOST:-root@192.168.1.100}
+HOST=${Z4OS_HOST:?请设置 Z4OS_HOST=root@<设备IP>}
 KEY=${Z4OS_KEY:-$HOME/.ssh/id_ed25519}
 BIN=${1:-build-dev/z4os-ui}
 SSH="ssh -i $KEY -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10"

@@ -1,0 +1,37 @@
+#!/bin/sh
+# RK817 PMIC 干净断电（systemd 关机最后阶段执行）
+#
+# 背景（2026-11-28 实测 + 源码核对）：
+#   Rockchip BSP 的 rk808.c 里，rk8xx_device_shutdown() 的 switch 只处理
+#   RK801/805/808/816/818，**没有 RK817**；syscore 关机路径也只写
+#   SLPPIN_DN_FUN（需要外部引脚拉低才生效）。mainline 才会给 RK817 写 DEV_OFF。
+#
+#   后果（实测）：
+#     1) 前端 UI 关机后再开机，**要反复按电源键好几次**（PMIC 停在 SLPPIN_DN：
+#        一上电就被引脚条件关掉）
+#     2) 关机后电池仍在漏电（实测 13.7 小时掉 64%）
+#
+# 修法：在关机最末端，通过 /sys/pmic/rk8xx_dbg 直接写 RK817_SYS_CFG(3)=0xF4：
+#   bit[0]   DEV_OFF   = 1   立即软件断电
+#   bit[4:3] SLPPIN_FUNC = 0b00（NULL，不再被引脚条件拉回关机）
+#   其它位保持 0（RST_FUNC/SLPPOL 此时无意义）
+#
+# 注意：这是"最后手段"式的寄存器写，只在 poweroff 时执行，reboot 不动。
+
+LOG=/data/logs/pmic-off.log
+DBG=/sys/pmic/rk8xx_dbg
+
+log() { [ -d /data/logs ] && echo "$(date '+%F %T') $*" >> "$LOG" 2>/dev/null; }
+
+[ "$1" = "poweroff" ] || exit 0
+
+[ -w "$DBG" ] || { log "没有 $DBG，跳过"; exit 0; }
+
+sync
+log "写 RK817 SYS_CFG(3)=0x01 (DEV_OFF, SLPPIN=NULL)"
+echo w f4 01 > "$DBG" 2>/dev/null || log "写入失败"
+
+# 给 PMIC 一点时间执行断电；正常情况下内核到这里就停了
+sleep 1
+log "写完仍在运行（说明 DEV_OFF 没生效，PMIC 未断电）"
+exit 0

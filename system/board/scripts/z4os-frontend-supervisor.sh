@@ -1,0 +1,309 @@
+#!/bin/sh
+# z4os-frontend-supervisor —— 前端守护循环（P0-3 日志 / P0-4 退出码语义 / P0-1 双栈）
+#
+# 退出码契约：
+#   0   正常退出          → 立即重启前端
+#   200 主动让出（起游戏）→ 有 launch.json|launch.sh 就先跑游戏，再立即重启前端
+#   其它 崩溃             → 3 秒后重启；连续 3 次 → 30 秒退避
+#
+# 日志：
+#   /data/logs/frontend.log         supervisor 事件流（超过 1MB 截半）
+#   /data/logs/frontend.last        异常退出时最后 64 行（纯文本，人读）
+#   /data/logs/frontend.exit.json   异常退出时的 {"rc":..,"at":".."}（机器读）
+#   前端自身 stdout/stderr 走 journal（journalctl -u z4os-frontend）
+#
+# 停止语义：systemctl restart/stop = 停止整个会话（前端 + 游戏），见契约 §停止与重启。
+
+set -u
+
+LOG_DIR=/data/logs
+LOG=$LOG_DIR/frontend.log
+LAST=$LOG_DIR/frontend.last
+EXITJ=$LOG_DIR/frontend.exit.json
+mkdir -p "$LOG_DIR" /data/config /run/z4os 2>/dev/null
+chmod 700 /run/z4os 2>/dev/null
+
+export XDG_RUNTIME_DIR=/run/z4os
+export XDG_CACHE_HOME=/run/z4os/cache
+mkdir -p "$XDG_CACHE_HOME" 2>/dev/null
+
+log() {
+    ts=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo "--:--:--")
+    echo "[$ts] $*" | tee -a "$LOG"
+}
+
+rotate() {
+    [ -f "$LOG" ] || return 0
+    sz=$(wc -c < "$LOG" 2>/dev/null || echo 0)
+    if [ "$sz" -gt 1048576 ]; then
+        tail -c 524288 "$LOG" > "$LOG.tmp" 2>/dev/null && mv -f "$LOG.tmp" "$LOG"
+    fi
+}
+
+read_mode() {
+    m=$(head -1 /data/config/frontend.mode 2>/dev/null | tr -d '\r')
+    [ -n "${m:-}" ] || m=kmsdrm
+    case "$m" in
+        kms|kmsdrm) echo kmsdrm ;;
+        wayland|cage) echo wayland ;;
+        weston|x11) echo weston ;;
+        *) echo kmsdrm ;;
+    esac
+}
+
+read_cmd() {
+    c=$(head -1 /data/config/frontend.cmd 2>/dev/null | tr -d '\r')
+    [ -n "${c:-}" ] || c=$(head -1 /boot/frontend.cmd 2>/dev/null | tr -d '\r')
+    echo "$c"
+}
+
+# ── 显示栈：三栈并存、会话级切换（见 docs/平台接口约定.md）────────────
+# needs: kms | wayland | x11（缺省=沿用前端模式）
+# gpu: 选 Mali 用户态驱动版本（launch.json 的 "gpu"，缺省读 /data/config/gpu.default）
+#      可选值来自 /usr/lib/mali/*（如 g29p1 / g24p0），无效则返回空（用系统默认）
+read_gpu() {
+    g=$(sed -n 's/.*"gpu"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /data/config/launch.json 2>/dev/null | head -1)
+    if [ -z "$g" ] && [ -f /data/config/gpu.default ]; then
+        g=$(head -1 /data/config/gpu.default 2>/dev/null | tr -d ' \r\n')
+    fi
+    [ -n "$g" ] || g=g29p1
+    [ -f "/usr/lib/mali/$g/libmali.so.1" ] || g=""
+    echo "$g"
+}
+
+read_needs() {
+    n=$(sed -n 's/.*"needs"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /data/config/launch.json 2>/dev/null | head -1)
+    if [ -z "${n:-}" ]; then
+        case "$(read_mode)" in
+            wayland) n=wayland ;;
+            weston)  n=weston ;;
+            *)       n=kms ;;
+        esac
+    fi
+    case "$n" in kms|wayland|wayland-input|weston|x11) echo "$n" ;; *) echo kms ;; esac
+}
+
+# 写"栈启动失败"记录，前端可读；绝不用别的栈偷偷跑
+stack_fail() {
+    id=$(sed -n 's/.*"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /data/config/launch.json 2>/dev/null | head -1)
+    ts=$(date -Iseconds 2>/dev/null || date)
+    printf '{"id":"%s","rc":-1,"error":"stack:%s","at":"%s"}\n' "${id:-unknown}" "$1" "$ts" \
+        > /data/config/stack-error.json 2>/dev/null
+    rm -f /data/config/launch.json /data/config/launch.sh /data/config/launch.done 2>/dev/null
+    log "!! 目标栈 $1 起不来，已写 stack-error.json（不回落）"
+}
+
+# 等 card0 被释放（切换必须串行）
+wait_card0_free() {
+    i=0
+    while [ "$i" -lt 30 ]; do
+        if ! ls -l /proc/[0-9]*/fd/* 2>/dev/null | grep -q 'dri/card0'; then
+            return 0
+        fi
+        sleep 0.1
+        i=$((i + 1))
+    done
+    return 1
+}
+
+# 起游戏 = 一次会话：建目标栈 → 跑游戏 → 拆栈
+play_in_stack() {
+    st="$1"
+    GCMD="$Z4OS_RUN_GAME /data/config/launch.json"
+
+    # ── 选 Mali 用户态驱动（每应用可不同）──
+    GPUVER=$(read_gpu)
+    if [ -n "$GPUVER" ]; then
+        export LD_LIBRARY_PATH="/usr/lib/mali/$GPUVER${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+        export Z4OS_GPU_BLOB="$GPUVER"
+        # 某些版本自带 ICD（例如 g29p1-11：把上报降级到 1.1 的包装层）
+        if [ -f "/usr/lib/mali/$GPUVER/icd.json" ]; then
+            export VK_ICD_FILENAMES="/usr/lib/mali/$GPUVER/icd.json"
+            log "GPU blob=$GPUVER（自带 ICD）"
+        else
+            log "GPU blob=$GPUVER"
+        fi
+    fi
+    # x11 是 weston 的别名；Z4OS_STACK 报告真实栈名（kms|wayland|weston）
+    case "$st" in x11) st=weston ;; esac
+    export Z4OS_STACK="$st"
+    export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/z4os}"
+    wait_card0_free || log "card0 仍被占用，尝试继续"
+    case "$st" in
+      kms)
+        log "栈=kms（独占 DRM）"
+        SDL_VIDEODRIVER=kmsdrm sh -c "$GCMD"
+        ;;
+      wayland)
+        log "栈=wayland（cage -- 游戏，cage 内含 Xwayland）"
+        # 重要：cage 自身的环境里**不能**有 WAYLAND_DISPLAY，
+        # 否则 wlroots 会判定为 nested 后端（去连别人的显示）而不是接管 DRM，
+        # 报 "Could not connect to remote display" 后秒退。
+        # WAYLAND_DISPLAY / DISPLAY 只给 cage 启动的子进程（游戏）。
+        XKB_CONFIG_ROOT=/usr/share/X11/xkb WLR_LIBINPUT_NO_DEVICES=1 \
+            /usr/bin/cage -- env WAYLAND_DISPLAY=wayland-0 DISPLAY=:0 sh -c "$GCMD"
+        ;;
+      wayland-input)
+        # 与 wayland 相同，但**不禁用 libinput**：允许 gptokeyb 等 uinput 虚拟设备
+        # 被合成器识别（Ruffle/Flash 这类需要"手柄→虚拟鼠标/键盘"的移植）。
+        # 注意：SDL/libretro 类应用自己读 evdev，开了 libinput 会双重输入，
+        # 所以只有声明 needs="wayland-input" 的游戏才走这里。
+        log "栈=wayland-input（cage + libinput，供 gptokeyb 等虚拟输入）"
+        XKB_CONFIG_ROOT=/usr/share/X11/xkb \
+            /usr/bin/cage -- env WAYLAND_DISPLAY=wayland-0 DISPLAY=:0 sh -c "$GCMD"
+        ;;
+      weston|x11)
+        log "栈=$st（weston + XWayland）"
+        /usr/bin/weston --backend=drm --xwayland --socket=wayland-0 \
+                        --idle-time=0 >>"$LOG_DIR/weston.log" 2>&1 &
+        WP=$!
+        i=0
+        while [ "$i" -lt 50 ]; do
+            [ -S /run/z4os/wayland-0 ] && [ -S /tmp/.X11-unix/X0 ] && break
+            sleep 0.1
+            i=$((i + 1))
+        done
+        if [ ! -S /tmp/.X11-unix/X0 ]; then
+            kill $WP 2>/dev/null; wait $WP 2>/dev/null
+            stack_fail x11
+            return 1
+        fi
+        DISPLAY=:0 WAYLAND_DISPLAY=wayland-0 sh -c "$GCMD"
+        RC=$?
+        kill $WP 2>/dev/null; wait $WP 2>/dev/null
+        return $RC
+        ;;
+    esac
+
+}
+
+# 通知开机画面退出（避免和前端抢 DRM）
+splash_handoff() {
+    mkdir -p /run/z4os 2>/dev/null
+    : > /run/z4os/frontend.started 2>/dev/null
+}
+
+run_kmsdrm() {
+    log "mode=kmsdrm 启动: $1"
+    splash_handoff
+    SDL_VIDEODRIVER=kmsdrm sh -c "$1"
+}
+
+run_wayland() {
+    if [ -z "$1" ]; then
+        log "mode=wayland 无前端，cage 空转（改配置后需 restart）"
+        /usr/bin/cage -- /bin/sleep 86400
+        return 0
+    fi
+    log "mode=wayland 启动: cage -- $1"
+    splash_handoff
+    XKB_CONFIG_ROOT=/usr/share/X11/xkb WLR_LIBINPUT_NO_DEVICES=1 \
+        /usr/bin/cage -- sh -c "$1"
+}
+
+run_weston() {
+    log "mode=weston 启动 weston(DRM+XWayland)"
+    /usr/bin/weston --backend=drm --xwayland --socket=wayland-0 \
+                    --idle-time=0 >>"$LOG_DIR/weston.log" 2>&1 &
+    WPID=$!
+    i=0
+    while [ $i -lt 50 ]; do
+        [ -S /run/z4os/wayland-0 ] && break
+        sleep 0.1
+        i=$((i + 1))
+    done
+    if [ -z "$1" ]; then
+        log "mode=weston 无前端，合成器常驻"
+        wait $WPID
+        return $?
+    fi
+    log "mode=weston 运行: $1"
+    splash_handoff
+    DISPLAY=:0 WAYLAND_DISPLAY=wayland-0 SDL_VIDEODRIVER=wayland sh -c "$1"
+    RC=$?
+    log "mode=weston 前端退出 rc=$RC，关闭 weston"
+    kill $WPID 2>/dev/null
+    wait $WPID 2>/dev/null
+    return $RC
+}
+
+BOOT_UP=$(cut -d" " -f1 /proc/uptime 2>/dev/null || echo 0)
+log "=== supervisor 启动 === (uptime=${BOOT_UP}s，即内核启动后这么久)"
+log "platform.json: $([ -f /run/z4os/platform.json ] && echo 已生成 || echo 缺失)"
+
+fail=0
+idle_logged=0
+while :; do
+    rotate
+    MODE=$(read_mode)
+    CMD=$(read_cmd)
+
+    # 没有可用前端（未配置 / 不存在 / 不可执行）→ 用内置兜底 UI，
+    # 保证屏幕永远不是黑的，并把原因显示出来（它自己读 frontend.cmd / exit.json）。
+    FALLBACK=/usr/bin/z4os-fallback-ui
+    USING_FALLBACK=0
+    if [ -z "$CMD" ]; then
+        [ "$idle_logged" = 1 ] || { log "没有配置前端，显示兜底 UI"; idle_logged=1; }
+        CMD=$FALLBACK
+        USING_FALLBACK=1
+    else
+        FIRST=${CMD%% *}
+        case "$FIRST" in
+            /*) [ -x "$FIRST" ] || { log "前端不可执行: $FIRST → 兜底 UI"; CMD=$FALLBACK; USING_FALLBACK=1; } ;;
+            *)  command -v "$FIRST" >/dev/null 2>&1 || { log "前端命令不存在: $FIRST → 兜底 UI"; CMD=$FALLBACK; USING_FALLBACK=1; } ;;
+        esac
+        [ "$CMD" = "$FALLBACK" ] || idle_logged=0
+    fi
+
+    if [ "${USING_FALLBACK:-0}" = 1 ]; then
+        # 兜底 UI 只在 kmsdrm 下跑：不需要合成器，也避开 SDL wayland+software 的段错误
+        MODE_SAVED=$MODE
+        MODE=kmsdrm
+        [ "$MODE_SAVED" = "kmsdrm" ] || log "兜底 UI 改用 kmsdrm 渲染（原模式 $MODE_SAVED，合成器依赖不满足）"
+    fi
+
+    case "$MODE" in
+        kmsdrm)  run_kmsdrm "$CMD" ;;
+        wayland) run_wayland "$CMD" ;;
+        weston)  run_weston "$CMD" ;;
+    esac
+    rc=$?
+
+    if [ "$rc" -eq 200 ]; then
+        log "前端主动让出（rc=200）"
+        fail=0
+        if [ -f /data/config/launch.json ] || [ -f /data/config/launch.sh ]; then
+            RUN_GAME=${Z4OS_RUN_GAME:-/usr/bin/z4os-run-game}
+            [ -x "$RUN_GAME" ] || RUN_GAME="$(dirname "$0")/z4os-run-game.sh"
+            export Z4OS_RUN_GAME="$RUN_GAME"
+            STACK=$(read_needs)
+            log "启动游戏: $(sed -n 's/.*"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /data/config/launch.json 2>/dev/null | head -1)  栈=$STACK"
+            # 子 shell 隔离：play_in_stack 里的 LD_LIBRARY_PATH（GPU blob 选择）
+            # 不会污染 supervisor 之后启动前端的进程环境
+            ( play_in_stack "$STACK" )
+            GRC=$?
+            log "游戏结束 rc=$GRC（栈=$STACK）"
+            # 游戏期间合成器已随游戏退出，回到前端栈由下一轮循环重建
+        else
+            log "没有 launch.json/launch.sh，忽略让出请求"
+        fi
+        continue
+    fi
+
+    if [ "$rc" -eq 0 ]; then
+        log "前端正常退出（rc=0），重启"
+        fail=0
+        continue
+    fi
+
+    fail=$((fail + 1))
+    log "前端异常退出 rc=$rc（连续第 $fail 次）"
+    tail -n 64 "$LOG" > "$LAST" 2>/dev/null
+    printf '{"rc":%s,"at":"%s"}\n' "$rc" "$(date -Iseconds 2>/dev/null)" > "$EXITJ" 2>/dev/null
+    if [ "$fail" -ge 3 ]; then
+        log "连续失败 3 次，退避 30 秒"
+        sleep 30
+    else
+        sleep 3
+    fi
+done

@@ -1,0 +1,16 @@
+[Unit]
+Description=Z4OS wpa_supplicant (独立于前端 cgroup，前端重启不受影响)
+Documentation=file:/usr/bin/z4wifi
+After=network.target
+Before=z4os-wifi.service
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/wpa_supplicant -i wlan0 -c /tmp/wpa.conf -f /tmp/wpa.log
+# 关键：它有自己的 cgroup。前端/临时单元的 cgroup 清理不会波及它。
+# 被 SIGKILL 或异常退出时自动拉起；配置由 z4wifi 在启动前写好。
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

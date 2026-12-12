@@ -1,0 +1,120 @@
+# Z4OS aarch64 defconfig（Buildroot 2025.02.x）
+# 目标：最小可启动系统——systemd + SSH + 音频/Wi-Fi 命令行工具
+# 内核由我们自己编译（见 build/20-kernel.sh），这里不编内核。
+
+# ── 架构 ────────────────────────────────────────────────────
+BR2_aarch64=y
+BR2_cortex_a53=y
+
+# ── 工具链：内部工具链 + glibc（必须显式指定，默认是 uClibc）──
+BR2_TOOLCHAIN_BUILDROOT_GLIBC=y
+BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_6_12=y
+
+# ── 不在这里编内核 ──────────────────────────────────────────
+# BR2_LINUX_KERNEL is not set
+
+# ── init 与基础系统 ────────────────────────────────────────
+BR2_INIT_SYSTEMD=y
+BR2_TARGET_GENERIC_HOSTNAME="z4os"
+BR2_TARGET_GENERIC_ISSUE="Z4OS (RK3562)"
+BR2_TARGET_GENERIC_GETTY_PORT="tty1"
+BR2_TARGET_GENERIC_ROOT_PASSWD="z4os"
+
+# ── 硬件验证所需 ───────────────────────────────────────────
+# 注意：不要开 DROPBEAR_SMALL，它会关掉密码认证
+BR2_PACKAGE_DROPBEAR=y
+BR2_PACKAGE_DROPBEAR_CLIENT=y
+# BR2_PACKAGE_DROPBEAR_SMALL is not set
+BR2_PACKAGE_ALSA_UTILS=y
+BR2_PACKAGE_IW=y
+BR2_PACKAGE_WPA_SUPPLICANT=y
+BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
+BR2_PACKAGE_WPA_SUPPLICANT_WPA_CLIENT_SO=y
+BR2_PACKAGE_LIBDRM=y
+BR2_PACKAGE_KMOD=y
+BR2_PACKAGE_KMOD_TOOLS=y
+BR2_PACKAGE_E2FSPROGS=y
+
+# ── 蓝牙（内核侧已内置 BT_HCIBTUSB/BT_HIDP，只缺用户态）──
+BR2_PACKAGE_DBUS=y
+BR2_PACKAGE_BLUEZ5_UTILS=y
+BR2_PACKAGE_BLUEZ5_UTILS_CLIENT=y
+BR2_PACKAGE_BLUEZ5_UTILS_TOOLS=y
+BR2_PACKAGE_BLUEZ5_UTILS_PLUGINS_HID=y
+
+# ── 根文件系统 ─────────────────────────────────────────────
+BR2_TARGET_ROOTFS_SQUASHFS=y
+BR2_TARGET_ROOTFS_TAR=y
+# BR2_TARGET_ROOTFS_EXT2 is not set
+
+# ── Z4OS_GRAPHICS_MARK：图形栈（Mali blob + Wayland + kiosk 合成器）──
+# libmali 是 C++ 写的闭源 blob，必须开 C++ 支持（会重编工具链）
+# 用我们的 blob 充当 EGL/GLES/GBM provider，不编 Mesa
+BR2_PACKAGE_Z4OS_LIBMALI=y
+BR2_PACKAGE_WAYLAND=y
+BR2_PACKAGE_SEATD=y
+# kiosk 场景用 libseat 的 builtin 后端：直接开 /dev/dri，不需要 daemon/logind
+BR2_PACKAGE_SEATD_BUILTIN=y
+BR2_PACKAGE_CAGE=y
+# cage ???? X11 ????? weston ??
+BR2_PACKAGE_WLROOTS_XWAYLAND=y
+# 音频调试/控制：amixer 设路径与音量，aplay 放测试音
+BR2_PACKAGE_ALSA_UTILS_AMIXER=y
+BR2_PACKAGE_ALSA_UTILS_APLAY=y
+
+# ── Z4OS_FRONTEND_SDL2：前端用 SDL2（Wayland 视频后端）──
+BR2_PACKAGE_SDL2=y
+BR2_PACKAGE_SDL2_OPENGLES=y
+# SDL2 ? X11 ?????? ports ? SDL_VIDEODRIVER=x11?
+BR2_PACKAGE_SDL2_X11=y
+BR2_PACKAGE_SDL2_KMSDRM=y
+# 文本/贴图：SDL2_ttf + 字体 + PNG
+BR2_PACKAGE_SDL2_TTF=y
+BR2_PACKAGE_DEJAVU=y
+BR2_PACKAGE_LIBPNG=y
+
+# ── Z4OS_XWAYLAND：给只认 X11 的模拟器兜底 ──
+# weston 比 sway 轻（不需要 pango/C++），且原生支持 XWayland
+BR2_PACKAGE_XORG7=y
+BR2_PACKAGE_WESTON=y
+BR2_PACKAGE_WESTON_DRM=y
+BR2_PACKAGE_WESTON_XWAYLAND=y
+BR2_PACKAGE_LIBEPOXY=y
+BR2_PACKAGE_XWAYLAND=y
+
+# ── CJK 字体（中文界面必需；DejaVu 没有汉字会显示方块）──
+BR2_PACKAGE_WQY_ZENHEI=y
+BR2_PACKAGE_DOSFSTOOLS=y
+
+# ── 时区：前端 HUD 时钟要显示本地时间（+08:00）──
+BR2_TARGET_TZ_INFO=y
+BR2_TARGET_TZ_ZONELIST="default"
+BR2_TARGET_LOCALTIME="Asia/Shanghai"
+# 联网后自动校时（RTC 保持）
+BR2_PACKAGE_SYSTEMD_TIMESYNCD=y
+BR2_PACKAGE_WESTON_HEADLESS=y
+
+# 全局补丁目录（external tree 内，随 board/ 一起同步，不怕 src/ 被清理）
+BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_Z4OS_PATH)/patches/global"
+
+# TF2 ROM 卡：exFAT 工具（mkfs.exfat / fsck.exfat / dump.exfat）
+BR2_PACKAGE_EXFATPROGS=y
+# ── 依赖补全（2026-11-28 发现 defconfig 曾被截断，这些必须显式列出）──
+BR2_TOOLCHAIN_BUILDROOT_CXX=y
+BR2_PACKAGE_VULKAN_LOADER=y
+BR2_PACKAGE_VULKAN_TOOLS=y
+BR2_PACKAGE_Z4OS_ATK=y
+BR2_PACKAGE_PANGO=y
+BR2_PACKAGE_AT_SPI2_CORE=y
+BR2_PACKAGE_LIBNSS=y
+BR2_PACKAGE_CUPS=y
+BR2_PACKAGE_XLIB_LIBXCOMPOSITE=y
+BR2_PACKAGE_XLIB_LIBXDAMAGE=y
+BR2_PACKAGE_XLIB_LIBXFIXES=y
+BR2_PACKAGE_XLIB_LIBXRANDR=y
+# --- PipeWire????????? + ??? + ?????2026-12-03?---
+BR2_PACKAGE_PIPEWIRE=y
+BR2_PACKAGE_WIREPLUMBER=y
+BR2_PACKAGE_LUA_5_4=y
+BR2_PACKAGE_SBC=y
+BR2_PACKAGE_LUA=y
