@@ -1,0 +1,30 @@
+name: release
+
+# 打 v* tag 时自动建 Release，并附源码包（tar.gz / zip）。
+# 发布说明用 GitHub 自动生成的 changelog；需要手写时在 Release 页面编辑即可。
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 打包源码
+        run: |
+          git archive --format=tar.gz -o "z4os-${GITHUB_REF_NAME}.tar.gz" HEAD
+          git archive --format=zip    -o "z4os-${GITHUB_REF_NAME}.zip" HEAD
+
+      - name: 创建 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            z4os-*.tar.gz
+            z4os-*.zip
+          generate_release_notes: true
