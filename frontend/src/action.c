@@ -68,9 +68,9 @@ void activate(void)
     case 1: tab = f.idx; tab_focus_sync(); dirty = 1; break;
     case 20: case 21: case 22:
         if (power_arm == f.act) {
-            if (f.act == 20) system("z4os-power poweroff >/dev/null 2>&1 &");
-            else if (f.act == 21) system("z4os-power reboot >/dev/null 2>&1 &");
-            else system("z4os-power suspend >/dev/null 2>&1 &");
+            if (f.act == 20) (void)!system("z4os-power poweroff >/dev/null 2>&1 &");
+            else if (f.act == 21) (void)!system("z4os-power reboot >/dev/null 2>&1 &");
+            else (void)!system("z4os-power suspend >/dev/null 2>&1 &");
             power_arm = -1;
         } else {
             power_arm = f.act;

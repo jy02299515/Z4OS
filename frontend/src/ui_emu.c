@@ -115,7 +115,7 @@ void coreopts_load(const char *sys)
         snprintf(c->key, sizeof(c->key), "%s", line);
         snprintf(c->def, sizeof(c->def), "%s", b1 + 1);
         snprintf(c->vals, sizeof(c->vals), "%s", b2 ? b2 + 1 : "");
-        snprintf(c->cur, sizeof(c->cur), "%s", c->def);
+        ccpy(c->cur, sizeof(c->cur), c->def);
         ncopts++;
     }
     fclose(f);

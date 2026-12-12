@@ -15,9 +15,13 @@
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_HDR
 #define STBI_NO_LINEAR
-#include "stb_image.h"
 #define STB_IMAGE_WRITE_IMPLEMENTATION
+/* vendor 实现不需要原型；避免 -Wmissing-prototypes 噪声（仅这两个头） */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmissing-prototypes"
+#include "stb_image.h"
 #include "stb_image_write.h"
+#pragma GCC diagnostic pop
 #include "icons.h"
 #include <errno.h>
 #include <xf86drm.h>

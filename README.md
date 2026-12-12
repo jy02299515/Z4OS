@@ -1,5 +1,10 @@
 # Z4OS
 
+[![system-ci](https://github.com/jy02299515/Z4OS/actions/workflows/ci.yml/badge.svg)](https://github.com/jy02299515/Z4OS/actions/workflows/ci.yml)
+[![frontend-build](https://github.com/jy02299515/Z4OS/actions/workflows/frontend.yml/badge.svg)](https://github.com/jy02299515/Z4OS/actions/workflows/frontend.yml)
+[![license](https://img.shields.io/github/license/jy02299515/Z4OS.svg)](LICENSE)
+[![release](https://img.shields.io/github/v/release/jy02299515/Z4OS.svg)](https://github.com/jy02299515/Z4OS/releases)
+
 Open-source handheld system for **RK3562** devices (dev unit: Xifan NGP45H, 1024×768, Mali-G52, 2 GB):
 **image + frontend + libretro host + device scripts**.
 

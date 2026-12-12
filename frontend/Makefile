@@ -7,7 +7,7 @@ CC      ?= gcc
 PKG     ?= sdl2 SDL2_ttf
 CFLAGS  ?= -O2 -g -Wall -Wextra -Wmissing-prototypes -Wstrict-prototypes \
            -Wno-unused-parameter -Wno-sign-compare
-CFLAGS  += -Iinclude -Ivendor $(shell pkg-config --cflags $(PKG) 2>/dev/null)
+CFLAGS  += -Iinclude -Ivendor $(shell pkg-config --cflags $(PKG) libdrm 2>/dev/null)
 LDLIBS  ?= $(shell pkg-config --libs $(PKG) 2>/dev/null) -ldrm -lm
 
 SRC := $(wildcard src/*.c)

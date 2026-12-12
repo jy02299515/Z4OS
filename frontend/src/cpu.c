@@ -49,7 +49,7 @@ void cpu_status_load(void)
 /* 启动/游戏退出后：按系统标记恢复频率档（不自己判断，避免不一致） */
 
 
-void cpu_boot_sync(void) { system("z4os-cpu-oc boot >/dev/null 2>&1 &"); cpu_status_load(); }
+void cpu_boot_sync(void) { (void)!system("z4os-cpu-oc boot >/dev/null 2>&1 &"); cpu_status_load(); }
 
 /* ---------------- GPU / DDR 调频（Z4OS_GPU_BOOST）----------------
  * 2026-12-04 发现：新基线镜像下 GPU 长期停在 300MHz、DDR 324MHz
