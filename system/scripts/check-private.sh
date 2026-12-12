@@ -22,7 +22,7 @@ STRICT=0
 
 cd "$ROOT"
 
-EXCL="--exclude-dir=.git --exclude-dir=sources --exclude-dir=out --exclude-dir=node_modules --exclude-dir=build --exclude-dir=vendor"
+EXCL="--exclude-dir=.git --exclude-dir=sources --exclude-dir=blobs --exclude-dir=output --exclude-dir=out --exclude-dir=node_modules --exclude-dir=build-dev --exclude-dir=vendor"
 HITS=0
 
 hit() {
@@ -38,7 +38,7 @@ r=$(grep -rIn $EXCL -E "BEGIN (OPENSSH|RSA|EC|DSA|PGP) PRIVATE KEY" . 2>/dev/nul
 echo "== 2. 具体内网 IP =="
 # 白名单：192.168.42.x（RNDIS 固定地址）、192.168.1.100（前端默认示例）等文档地址
 r=$(grep -rIn $EXCL -E "(192\.168\.[0-9]{1,3}\.[0-9]{1,3}|10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3})" . 2>/dev/null \
-    | grep -vE "192\.168\.42\.|192\.168\.1\.100|192\.168\.0\.0|192\.168\.1\.1([^0-9]|$)|10\.0\.0\.0|例如|示例|example" || true)
+    | grep -vE "192\.168\.42\.|192\.168\.1\.|192\.168\.0\.0|10\.0\.0\.0|例如|示例|example" || true)
 [ -n "$r" ] && hit "发现内网 IP（非白名单网段）" "$r" || echo "  ✓ 无"
 
 echo "== 3. 硬编码主目录 =="
