@@ -1,0 +1,87 @@
+/* cpu —— 拆分自 z4os-shell 单文件 */
+#include "z4os.h"
+
+void cpu_set_gov(const char *gov)
+{
+    for (int c = 0; c < 4; c++) {
+        char p[96];
+        snprintf(p, sizeof(p), "/sys/devices/system/cpu/cpu%d/cpufreq/scaling_governor", c);
+        sysfs_write_str(p, gov);
+    }
+}
+
+/* 系统侧状态（V22+）：档位标称频率 / 温度 / 限频原因（变量已在文件头声明） */
+
+
+
+void cpu_status_load(void)
+{
+    char b[8192];
+    FILE *f = fopen("/run/z4os/platform.json", "r");
+    if (!f) f = fopen("/etc/z4os/platform.json", "r");
+    if (!f) return;
+    size_t n = fread(b, 1, sizeof(b) - 1, f);
+    fclose(f); b[n] = 0;
+    char *c = strstr(b, "\"cpu\"");
+    if (!c) return;
+    int nk = json_int(c, "nominal_khz", 0);
+    if (nk > 0) cpu_nominal_khz = nk;
+    int tc = json_int(c, "temp_c", -1);
+    if (tc >= 0) cpu_temp_c = tc;
+    char *m = strstr(c, "\"mode\"");
+    if (m) {
+        char *a = strchr(m, ':');
+        if (a) a = strchr(a, '"');
+        if (a) {
+            char *b2 = strchr(a + 1, '"');
+            if (b2) {
+                char mode[16]; size_t l = (size_t)(b2 - a - 1);
+                if (l >= sizeof(mode)) l = sizeof(mode) - 1;
+                memcpy(mode, a + 1, l); mode[l] = 0;
+                cpu_sys_tier = !strcmp(mode, "saver") ? 0 :
+                               !strcmp(mode, "stock") ? 1 :
+                               !strcmp(mode, "oc")    ? 2 : -1;
+            }
+        }
+    }
+}
+
+/* 启动/游戏退出后：按系统标记恢复频率档（不自己判断，避免不一致） */
+
+
+void cpu_boot_sync(void) { system("z4os-cpu-oc boot >/dev/null 2>&1 &"); cpu_status_load(); }
+
+/* ---------------- GPU / DDR 调频（Z4OS_GPU_BOOST）----------------
+ * 2026-12-04 发现：新基线镜像下 GPU 长期停在 300MHz、DDR 324MHz
+ * （simple_ondemand 的 load 只有 25%，永远不够触发升频），
+ * 导致 PPSSPP / flycast / pcsx 这类 GLES 应用即使 CPU 没吃满也卡。
+ * 对策：进游戏时把 GPU/DDR 锁满频，回前端时还原成 ondemand。 */
+
+
+
+void cpu_boost_for_game(void) { cpu_set_gov("performance"); }
+
+/* 把 CPU 锁在固定频率（先抬上限再抬下限） */
+
+/* 三档：0=省电 1.8G / 1=高频 2.0G / 2=超频 2.2G（V24 起系统侧提供 mode 子命令）
+ * 统一走 z4os-cpu-oc mode <saver|stock|oc>；旧版本回退 safe/off/on。
+ * governor 由系统侧按档位设置（saver=schedutil，stock/oc=performance），前端不再自己写。 */
+
+
+void cpu_mode_apply(void)
+{
+    int mode = set_cpu_mode;
+    if (mode < 0 || mode >= NCPU_MODE) mode = 0;
+    static const char *margs[NCPU_MODE] = { "saver", "stock" };
+    static const char *fargs[NCPU_MODE] = { "safe",  "off" };
+    char cmd[192];
+    /* 后台执行：mode 切换含电压调整 + platform 刷新（v25 约 600ms~数秒），
+     * 同步调用会把 UI 主线程堵住，表现为"切档卡住"。 */
+    snprintf(cmd, sizeof(cmd),
+             "(z4os-cpu-oc mode %s >/dev/null 2>&1 || z4os-cpu-oc %s >/dev/null 2>&1) &",
+             margs[mode], fargs[mode]);
+    if (system(cmd) != 0) { }
+    cpu_refresh_at = SDL_GetTicks() + 2500;    /* 2.5s 后读回真实状态 */
+}
+
+

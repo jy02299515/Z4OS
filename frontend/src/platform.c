@@ -1,0 +1,63 @@
+/* platform —— 拆分自 z4os-shell 单文件 */
+#include "z4os.h"
+
+void load_platform(void)
+{
+    memset(&P, 0, sizeof(P));
+    P.w = 1024; P.h = 768; P.hz = 60;
+    snprintf(P.video_mode, sizeof(P.video_mode), "%s",
+             getenv("SDL_VIDEODRIVER") ? getenv("SDL_VIDEODRIVER") : "kmsdrm");
+    snprintf(P.font_ui, sizeof(P.font_ui), "/usr/share/fonts/wqy-zenhei/wqy-zenhei.ttc");
+    snprintf(P.rom_root, sizeof(P.rom_root), "/media/roms/ROM");
+    snprintf(P.gamepad, sizeof(P.gamepad), "/dev/input/event3");
+
+    FILE *f = fopen("/run/z4os/platform.json", "rb");
+    if (!f) return;
+    char buf[8192];
+    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    P.has_platform = 1;
+    P.w = json_int(buf, "w", P.w);
+    P.h = json_int(buf, "h", P.h);
+    P.hz = json_int(buf, "hz", P.hz);
+    P.rom_mounted = json_int(buf, "rom_mounted", 0);
+    json_str(buf, "video_mode", P.video_mode, sizeof(P.video_mode));
+    json_str(buf, "font_ui", P.font_ui, sizeof(P.font_ui));
+    json_str(buf, "rom_root", P.rom_root, sizeof(P.rom_root));
+    json_str(buf, "rom_layout", P.rom_layout, sizeof(P.rom_layout));
+    json_str(buf, "rom_label", P.rom_label, sizeof(P.rom_label));
+    json_str(buf, "gamepad", P.gamepad, sizeof(P.gamepad));
+    if (strstr(buf, "\"up\":true")) wifi = 1;
+    else if (strstr(buf, "\"up\":false")) wifi = 0;
+    P.brightness_ctl = json_bool(buf, "controllable", 0);
+    P.gamma_size = json_int(buf, "gamma_lut_size", 0);
+}
+
+/* 启动自检：栈溢出检测（原在 app.c，按归属挪到平台层） */
+void check_stack_error(void)
+{
+    const char *path = "/data/config/stack-error.json";
+    FILE *f = fopen(path, "r");
+    if (!f) return;
+    char b[256] = {0};
+    size_t n = fread(b, 1, sizeof(b) - 1, f);
+    fclose(f);
+    b[n] = 0;
+    const char *e = strstr(b, "\"error\"");
+    if (e) {
+        e = strchr(e, ':');
+        if (e) {
+            e++;
+            while (*e == ' ' || *e == '"') e++;
+            char msg[160];
+            size_t i = 0;
+            while (*e && *e != '"' && *e != '}' && i < sizeof(msg) - 1) msg[i++] = *e++;
+            msg[i] = 0;
+            char t[256];
+            snprintf(t, sizeof(t), "显示栈启动失败：%s（请检查日志）", msg);
+            toast_set(t);
+        }
+    }
+    remove(path);
+}

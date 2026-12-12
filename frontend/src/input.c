@@ -1,0 +1,178 @@
+/* input —— 拆分自 z4os-shell 单文件 */
+#include "z4os.h"
+
+void pad_open(void)
+{
+    if (pad_fd < 0) pad_fd = open(P.gamepad, O_RDONLY | O_NONBLOCK);
+}
+
+
+void pad_read(void)
+{
+    if (pad_fd < 0) return;
+    struct input_event ev[64];
+    ssize_t n;
+    while ((n = read(pad_fd, ev, sizeof(ev))) > 0) {
+        int cnt = (int)(n / sizeof(ev[0]));
+        for (int i = 0; i < cnt; i++) {
+            /* 原始状态记录（按键测试页） */
+            if (ev[i].type == EV_KEY && ev[i].code <= KEY_MAX) {
+                pad_raw[ev[i].code] = ev[i].value;
+                if (input_test_open) { dirty = 1; page_dirty = 1; }
+            } else if (ev[i].type == EV_ABS && input_test_open) {
+                if (ev[i].code == ABS_X) pad_ax[0] = ev[i].value;
+                else if (ev[i].code == ABS_Y) pad_ax[1] = ev[i].value;
+                else if (ev[i].code == ABS_RX) pad_ax[2] = ev[i].value;
+                else if (ev[i].code == ABS_RY) pad_ax[3] = ev[i].value;
+                dirty = 1; page_dirty = 1;
+            }
+            /* 按键测试页：独享输入（不驱动前端），只响应 SELECT+START 退出 */
+            if (input_test_open) {
+                if (pad_raw[314] && pad_raw[315]) {
+                    input_test_open = 0;
+                    dirty = 1; page_dirty = 1;
+                }
+                continue;
+            }
+            if (ev[i].type != EV_KEY || ev[i].value != 1) continue;
+            if (power_open) {
+                int pc = ev[i].code;
+                if (!(pc == 304 || pc == 305 || pc == 103 || pc == 108 || pc == 105 || pc == 106 ||
+                      pc == 544 || pc == 545 || pc == 546 || pc == 547)) continue;
+            }
+            last_input = SDL_GetTicks();
+            switch (ev[i].code) {
+            case 305: activate(); sfx_ok_play(); break;     /* 物理 A */
+            case 304: go_back(); sfx_back_play(); break;    /* 物理 B */
+            case 307:
+                if (osk_open) { osk_layer = !osk_layer; dirty = 1; break; }
+                if (core_open) {
+                    core_view = !core_view;
+                    coreopts_visible();
+                    core_sel = 0; core_top = 0;
+                    toast_set(core_view ? "核心设置（全部核心选项）" : "通用设置");
+                    dirty = 1; page_dirty = 1;
+                    break;
+                }
+                fav_toggle_focused();
+                break;
+            case 308:
+                if (core_open) { coreopts_reset(); break; }
+                if (osk_open && osk_purpose == 1) {      /* Wi-Fi 密码：Y = 完成 */
+                    wifi_connect(wifi_pending, osk_text);
+                    osk_open = 0; osk_purpose = 0;
+                    dirty = 1; page_dirty = 1;
+                    break;
+                }
+                if (osk_open) { osk_open = 0; dirty = 1; }
+                else { search_open = !search_open; dirty = 1; }
+                break;
+            case 310: tab = (tab + NTABS - 1) % NTABS; tab_focus_sync(); sfx_move_play(); dirty = 1; break;  /* L1 循环 */
+            case 311: tab = (tab + 1) % NTABS; tab_focus_sync(); sfx_move_play(); dirty = 1; break;          /* R1 循环 */
+            case 312: if (tab == 1) jump_chips(); break;
+            case 313: if (tab == 1) cycle_system(1); break;
+            case 314: overlay = !overlay; dirty = 1; break;
+            case 315:
+                if (osk_open) { osk_open = 0; osk_purpose = 0; dirty = 1; page_dirty = 1; }
+                break;
+            case 103: case 544: nav(0, -1); sfx_move_play(); break;
+            case 108: case 545: nav(0, 1); sfx_move_play(); break;
+            case 105: case 546: nav(-1, 0); sfx_move_play(); break;
+            case 106: case 547: nav(1, 0); sfx_move_play(); break;
+            default: break;
+            }
+        }
+    }
+}
+
+
+void power_open_dev(void)
+{
+    if (pwr_fd < 0) pwr_fd = open("/dev/input/event0", O_RDONLY | O_NONBLOCK);
+}
+
+
+void power_tick(void)
+{
+    if (!pwr_down_at || power_open) return;
+    Uint32 now = SDL_GetTicks();
+    if (now - pwr_down_at >= 1800) {
+        power_open = 1;
+        power_arm = -1;
+        want_power_cancel = 1;
+        page_dirty = 1;
+        dirty = 1;
+        last_input = now;
+    }
+}
+
+
+void power_read(void)
+{
+    if (pwr_fd < 0) return;
+    struct input_event ev[32];
+    ssize_t n;
+    while ((n = read(pwr_fd, ev, sizeof(ev))) > 0) {
+        int cnt = (int)(n / sizeof(ev[0]));
+        for (int i = 0; i < cnt; i++) {
+            if (ev[i].type != EV_KEY || ev[i].code != 116) continue;
+            Uint32 now = SDL_GetTicks();
+            if (ev[i].value == 1) {
+                pwr_down_at = now;
+            } else if (ev[i].value == 0) {
+                if (pwr_down_at && now - pwr_down_at < 1500) toast_set("长按 2 秒打开电源菜单");
+                pwr_down_at = 0;
+            }
+        }
+    }
+}
+
+
+void vol_open_dev(void)
+{
+    if (vol_fd < 0) vol_fd = open("/dev/input/event2", O_RDONLY | O_NONBLOCK);
+}
+
+
+void vol_read(void)
+{
+    if (vol_fd < 0) return;
+    struct input_event ev[32];
+    ssize_t n;
+    while ((n = read(vol_fd, ev, sizeof(ev))) > 0) {
+        int cnt = (int)(n / sizeof(ev[0]));
+        for (int i = 0; i < cnt; i++) {
+            if (ev[i].type != EV_KEY || ev[i].value != 1) continue;
+            if (ev[i].code == 115) set_volume += 5;
+            else if (ev[i].code == 114) set_volume -= 5;
+            else continue;
+            if (set_volume < 0) set_volume = 0;
+            if (set_volume > 100) set_volume = 100;
+            volume_apply();
+            settings_save();
+            vol_osd_until = SDL_GetTicks() + 2000;
+            dirty = 1;
+        }
+    }
+}
+
+
+void draw_volume_osd(void)
+{
+    if (!vol_osd_until || SDL_GetTicks() > vol_osd_until) return;
+    int w = px(300), h = px(72);
+    R p = { (P.w - w) / 2, P.h - px(150), w, h };
+    shadow(p, px(18), px(8), 130);
+    card(p, px(16), C_PANEL);
+    char vb[32];
+    snprintf(vb, sizeof(vb), "音量 %d%%", set_volume);
+    text_cy(vb, p.x + px(20), p.y + px(24), 15, C_TXT);
+    R tr = { p.x + px(20), p.y + px(44), p.w - px(40), px(8) };
+    card(tr, px(4), C_CARD2);
+    if (set_volume > 0) card((R){ tr.x, tr.y, tr.w * set_volume / 100, tr.h }, px(4), C_ACC);
+}
+
+
+
+
+

@@ -1,0 +1,100 @@
+# Z4OS 机种支持总表
+
+> 更新：2026-12-02 01:10
+> 设备：Xifan NGP45H（RK3562 4×A53 / Mali-G52 / 2GB / 1024×768）
+> 前端：z4os-ui（自研 C/SDL2）
+
+## 一、总览
+
+| 项 | 数量 |
+|---|---|
+| 前端展示机种 | **20**（含"全部"标签则 21） |
+| 已验证可玩 | **20 / 20** ✅ |
+| 已配置但未上前端展示 | 6（easyrpg / lynx / pce / ws / r18 / wolf） |
+| 引擎形态 | libretro 核心 **16** + 独立程序 **10** |
+
+## 二、已验证机种（20）
+
+### A. libretro 核心（走 z4run 宿主）
+
+| 机种 | 核心 | 显示 | 存档 | 状态 | 实测/备注 |
+|---|---|---|---|---|---|
+| **GBA** | mgba | KMS | `SAVES/gba/` | ✅ | 正常 |
+| **SFC** | snes9x | KMS | `SAVES/sfc/` | ✅ | 正常 |
+| **FC** | fceumm | KMS | `SAVES/fc/` | ✅ | 正常 |
+| **GB** | gambatte | KMS | `SAVES/gb/` | ✅ | 59fps，音频欠载 0 |
+| **GBC** | gambatte | KMS | `SAVES/gbc/` | ✅ | 正常 |
+| **MD** | genesis_plus_gx | KMS | `SAVES/md/` | ✅ | 正常 |
+| **街机** | fbneo | KMS | `SAVES/fbneo/` | ✅ | 正常 |
+| **PS1** | pcsx_rearmed | KMS | `SAVES/psx/` | ✅ | 铁拳 3 可跑 |
+| **N64** | mupen64plus_next | KMS | `SAVES/n64/` | ✅ | **43~45fps** |
+| **DC** | flycast | KMS | `SAVES/dc/` | ✅ | **49~53fps**；鸦 40fps（CPU 受限） |
+| **SS** | mednafen_saturn | KMS | `SAVES/saturn/` | ✅ | **33.6fps** |
+| **RPGMK** | mkxp-z | KMS | `SAVES/rpgmk/` | ✅ | 正常 |
+
+### B. 独立程序（自带启动器）
+
+| 机种 | 引擎 | 显示 | 存档 | 状态 | 实测/备注 |
+|---|---|---|---|---|---|
+| **NDS** | **DSperate v4.2.0**（GPLv3，内置 FreeBIOS） | **KMSDRM 零拷贝** | `SAVES/nds2/.config/dsperate/` | ✅ 运行正常 | **2026-12-05 从 DraStic 换装**：中文菜单、GPU 3D(Vulkan) 可用、L1+START 呼菜单；旧 DraStic 保留可回滚（见 `Z4OS-NDS-DSperate.md`） |
+| **PSP** | PPSSPP | Wayland + g29p1 Vulkan | `SAVES/ppsspp/` | ✅ | **30fps 满速**（啪嗒砰/战神） |
+| **PS2** | ARMSX2（Qt + **GLES**） | Wayland | `/data/ps2-home` | ✅ | **超频 2.2GHz 后：复杂场景 50fps、简单场景满 60fps**（合金弹头5，2026-12-05 实测）。**分场景**：AVG/2D 日常正常（传颂之物）；**FMV 过场动画卡顿**（IPU 视频解码吃 CPU）。Vulkan 不可用 |
+| **KRKR** | KiriKiri2 | KMS | 游戏目录 | ✅ | 正常 |
+| **ONS** | ONScripter | KMS | `SAVES/ons/` | ✅ | 正常 |
+| **Flash** | Ruffle/flash | Wayland | — | ✅ | 正常 |
+| **Ren'Py** ⭐ | 官方 ARM SDK 8.6.2 | **KMS + GLES** | 游戏目录 `game/saves/` | ✅ | 2026-12-01 打通 |
+| **Wii / GC** ⭐ | Dolphin（ROCKNIX nogui） | Wayland + Vulkan | `/data/dolphin-home` | ✅ | 2026-12-02 打通输入。**分游戏**：**水晶防线R2（WiiWare）** Speed 100% / 50fps（满速）；星之卡比 Wii 60~67% / 35~49fps（CPU 单核受限） |
+
+## 三、已配置待验证（6）
+
+| 机种 | 引擎 | 说明 |
+|---|---|---|
+| **easyrpg** | easyrpg（libretro） | RPG Maker 2000/2003，无素材 |
+| **Lynx** | handy（libretro） | 雅达利 Lynx，无素材 |
+| **PCE** | mednafen_pce_fast | PC Engine，无素材 |
+| **WS** | beetle_wswan | WonderSwan，无素材 |
+| **R18** | NW.js | 独立程序，已配置未系统验证 |
+| **WOLF** | 自研 Rust 运行时 | 另一会话开发中，未集成 |
+
+## 四、关键技术决策（速查）
+
+| 主题 | 结论 |
+|---|---|
+| **显示后端** | libretro 系走 **KMS 直连**（z4run + SDL2 kmsdrm）；独立程序多走 **cage（Wayland）**；Ren'Py 走 KMS + GLES |
+| **GPU 驱动** | 系统默认 **g29p1**（Vulkan 1.3.303 + GLES 3.2）；G24p0 已移除。malisx2 仅备选（Wii/PSP 实测无提升） |
+| **音频** | 纯 **ALSA**（无守护进程）。各引擎音量留余量：z4run 80%、PPSSPP 78%、PCSX2 78%、Dolphin 70% |
+| **音频欠载** | 根因＝核心按帧产音频而帧率不足；z4run 用「缓冲 4096 + 预填 100ms + 欠载保持样本」缓解 |
+| **退出方式** | SELECT+START（z4watch 看护，独立于模拟器） |
+| **存档约定** | libretro 系 `SAVES/<sys>/`；PSP `SAVES/ppsspp`；PS2 `/data/ps2-home`；Wii `/data/dolphin-home`；Ren'Py 跟随游戏目录 |
+
+## 五、性能一览（实测）
+
+| 机种 | 帧率 | 瓶颈判定 |
+|---|---|---|
+| GB / GBA / FC / SFC / MD / 街机 | 满速（~60） | 无 |
+| PS1 | 满速 | 无 |
+| N64 | 43~45 | CPU |
+| SS | 33.6 | CPU |
+| DC | 49~53（重载场景 40） | **CPU 单核** |
+| PSP | 30（满速） | 无 |
+| PS2 | 50~60（合金弹头5，**已开 2.2G 超频**）｜AVG 正常｜**FMV 卡顿** | GPU/CPU 混合；**FMV 是 IPU 软解，CPU 重** |
+| Wii/GC | **分游戏**：水晶防线R2(WiiWare) 50fps@Speed100%；卡比 Wii 35~49（Speed 60~67%） | 重载作品 **CPU 单核（cpu3 100%）**；轻量作品满速 |
+
+## 六、待办
+
+1. ~~WiiWare 小游戏性能测试~~ ✅ 已完成：水晶防线 R2 满速（Speed 100% / 50fps）
+2. 每游戏设置功能（分辨率/后端/音量，见接续点设计草案）
+3. 系统级 ALSA dmix + 大缓冲兜底（建议主线）
+4. 4 个无素材机种补测试（Lynx/PCE/WS/easyrpg）
+5. WOLF 集成（另一会话）
+6. 官方 Dolphin arm64 阻塞点：X11 需要 `VK_KHR_xcb_surface`，当前驱动只有 wayland 表面
+
+
+## 附：评估过但**不做**的机种
+
+| 机种 | 结论 | 理由 |
+|---|---|---|
+| **3DS** | ❌ 不做（2026-12-05 评估） | ①**官方没有 Linux aarch64 构建**（只有 x86_64 AppImage + Android arm64 核心，后者依赖 bionic 无法在 glibc 加载）②2127.0"重大性能更新"里对我们有效的只有**性能回归修复**；Mali +15% 那条是 **Android ADPF 专属**，Linux 用不上 ③需自己交叉编译（CMake≥3.25 + C++20 + Qt6 + oaknut），工具链大概率不满足 ④即便编出来，3DS（2×ARM11@268MHz + PICA200）在 A53@2.2GHz / 2GB 上预期 **5~15fps**，硬件瓶颈无法绕过 |
+| 来源 | 若将来换更强硬件再评估 | `azahar-emu/azahar` 2127.1 release 资产清单、Void/Arch aarch64 打包、`azahar-libretro-android-arm64` 资产 |
+
+> 判断原则：**能官方拿到 aarch64 构建 + 预期能到 20fps 以上** 才值得投入；否则不折腾。

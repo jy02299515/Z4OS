@@ -1,0 +1,41 @@
+# 构建产物
+build/
+build-dev/
+build-out/
+app
+*.o
+*.log
+
+# 测试与截图产物
+out*/
+baseline/
+backups/
+qa_*.bmp
+*.bmp
+*.raw
+fbo_*.raw
+
+# 运行期/配置
+*.state
+*.srm
+settings.json.bak
+
+# ROM / BIOS / 商业素材（绝不能入库）
+/media/roms/
+*.nes *.sfc *.smc *.gb *.gbc *.gba *.md *.gen *.n64 *.z64 *.nds *.3ds
+*.iso *.chd *.cue *.gdi *.cdi *.pbp *.cso *.zip *.7z *.rar
+*.bin *.rom *.fw
+scph*.bin firmware.bin bios*.bin
+
+# 重型可选依赖（不入库）
+vendor/ruffle/
+
+# 系统侧构建产物
+system/output/
+system/buildroot-external/output/
+system/*.img
+system/*.img.zst
+system/*.tar
+system/board/**/Image
+system/board/**/*.dtb
+system/board/**/*.bin

@@ -1,0 +1,88 @@
+# 构建与部署
+
+## 1. 依赖
+
+### 主机（只做语法/主机构建）
+- gcc、make、pkg-config
+- SDL2、SDL2_ttf（`make` 主机目标需要；没装时只能用交叉编译）
+
+### 设备交叉编译
+一份 buildroot sysroot，需包含：
+- SDL2（2.30+）、SDL2_ttf
+- libdrm
+- GLESv2（Mali 用户态驱动由系统镜像提供）
+
+## 2. 环境变量
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `Z4OS_BUILDROOT` | `/path/to/buildroot/output` | buildroot 输出目录（其下有 `host/bin/aarch64-*` 与 `host/aarch64-buildroot-linux-gnu/sysroot`） |
+| `Z4OS_HOST` | `root@192.168.1.100` | 设备 SSH 目标 |
+| `Z4OS_KEY` | `~/.ssh/id_ed25519` | SSH 私钥 |
+| `Z4OS_ROM_ROOT` | 无 | 覆盖 ROM 根（测试用，如 `/tmp/demo-roms`） |
+
+## 3. 构建
+
+```bash
+# 前端
+make dev Z4OS_BUILDROOT=/path/to/buildroot/output
+# 产物 build-dev/z4os-ui
+
+# libretro 宿主
+make dev-z4run Z4OS_BUILDROOT=/path/to/buildroot/output
+# 产物 build-dev/z4run
+```
+
+`make dev` 用 `frontend/src/*.c` 全量编译；`-ffile-prefix-map` 只影响调试 `__FILE__`，便于与旧单文件版对照。
+
+## 4. 部署
+
+```bash
+export Z4OS_HOST=root@<device-ip>
+export Z4OS_KEY=~/.ssh/id_ed25519
+./tools/deploy-ui.sh build-dev/z4os-ui
+```
+
+**部署脚本会先停前端**：不要在前端运行时直接覆盖 `/apps/frontend/z4os-ui`，否则会触发 `Text file busy` 与 supervisor 重启循环。
+
+## 5. 设备侧布局
+
+```
+/apps/frontend/z4os-ui       前端
+/apps/frontend/z4run         libretro 宿主
+/data/config/                设置/会话/最近/收藏
+/media/roms/ROM/<sys>/       游戏（卡可挂到 /media/roms）
+/media/roms/BIOS/            BIOS
+/run/z4os/platform.json      系统侧能力文件
+```
+
+ROM 卡挂载（Z4OS / ROCKNIX / EmuELEC 三布局）由系统侧 `z4os-romcard` 负责，前端只读 `/media/roms/ROM`；参考 `docs/rom-card-compat.md` 与 `system/device/`。
+
+## 6. 测试
+
+```bash
+# 冒烟（13 项：服务/库扫描/封面兜底/设置写盘/存档/残留进程）
+Z4OS_HOST=root@<ip> Z4OS_KEY=~/.ssh/id_ed25519 sh tests/smoke-test.sh
+
+# 截图矩阵 + 像素门禁
+Z4OS_HOST=root@<ip> Z4OS_KEY=~/.ssh/id_ed25519 sh tools/shots.sh baseline
+sh tools/gate.sh baseline out
+```
+
+截图前建议用 `frontend/tools/profile/` 的固定配置覆盖 `/data/config`（`shots.sh` 已内置备份/还原），否则最近/收藏/设置会影响截图结果。
+
+## 7. PS2 / Vulkan（可选）
+
+`system/device/launchers/run_ps2.sh` 是 ARMSX2 启动器参考实现：
+- 需要 malisx2（Mali Vulkan 驱动）+ **libvulkan ≥ 1.3.274**（1.3.262 会在 GS 初始化崩溃）
+- 用 `run-with-malisx2.sh` 生成 ICD，`VK_ICD_FILENAMES` 指向它
+- 大屏模式原生手柄，不要再叠加 gptokeyb（会冲突）
+
+## 8. 常见问题
+
+| 现象 | 原因 / 处理 |
+|---|---|
+| 部署后前端反复重启、`Text file busy` | 二进制被运行中进程占用；先停服务再替换（deploy-ui.sh 已处理） |
+| 游戏页空白 / 机种缺失 | 检查 `/run/z4os/platform.json` 的 `rom_mounted`、`rom_layout`；或 `Z4OS_ROM_ROOT` 是否指对 |
+| 截图是旧画面 | 上次前端未正常退出；确认 `systemctl stop` 后再截 |
+| 中文显示成方块 | 系统缺 `wqy-zenhei.ttc`，或 `frontend/assets/fonts/SourceHanSansLite.ttf` 未随包部署 |

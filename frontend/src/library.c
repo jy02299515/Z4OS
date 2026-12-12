@@ -1,0 +1,260 @@
+/* library —— 拆分自 z4os-shell 单文件 */
+#include "z4os.h"
+
+void xml_tag(const char *s, const char *end, const char *tag, char *out, int n)
+{
+    out[0] = 0;
+    char open[32], close[32];
+    snprintf(open, sizeof(open), "<%s>", tag);
+    snprintf(close, sizeof(close), "</%s>", tag);
+    const char *p = strstr(s, open);
+    if (!p || (end && p > end)) return;
+    p += strlen(open);
+    const char *e = strstr(p, close);
+    if (!e || (end && e > end)) return;
+    int len = (int)(e - p);
+    if (len >= n) len = n - 1;
+    memcpy(out, p, len);
+    out[len] = 0;
+}
+
+
+void parse_gamelist(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    size_t cap = 1 << 20;
+    char *buf = (char *)malloc(cap);
+    if (!buf) { fclose(f); return; }
+    size_t n = fread(buf, 1, cap - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    const char *p = buf;
+    while ((p = strstr(p, "<game>")) != NULL) {
+        const char *e = strstr(p, "</game>");
+        if (!e) break;
+        char pv[300], nv[96], iv[260];
+        xml_tag(p, e, "path", pv, sizeof(pv));
+        xml_tag(p, e, "name", nv, sizeof(nv));
+        xml_tag(p, e, "image", iv, sizeof(iv));
+        if (pv[0] && ngl < 256) {
+            const char *b = strrchr(pv, '/');
+            b = b ? b + 1 : pv;
+            ccpy(glent[ngl].base, sizeof(glent[ngl].base), b);
+            snprintf(glent[ngl].name, sizeof(glent[ngl].name), "%s", nv);
+            snprintf(glent[ngl].img, sizeof(glent[ngl].img), "%s", iv);
+            ngl++;
+        }
+        p = e + 7;
+    }
+    free(buf);
+}
+
+const Uint32 SYSC[NSYS] = { 0xc45cf0, 0x9696af, 0xb08f5a, 0x9a7ab8, 0x7a5cc8, 0x6f8fc0, 0xc07a5a, 0xd08f4f, 0x5f9f8f, 0xe08a5a, 0xc85a5a, 0x5aa0a0, 0x4fb0a0, 0x4f8fd0, 0x8f8fa8, 0xd0a05a, 0x5a8fb0, 0xc07a7a, 0x7a9ac0, 0xc07ac0, 0xa07ac0, 0x8f6fc0, 0x9f8f6f, 0x6fbf9f };
+
+
+int has_rom_ext(const char *name)
+{
+    static const char *exts[] = {
+        ".gba", ".gbc", ".gb", ".sfc", ".smc", ".nes", ".md", ".gen", ".bin",
+        ".cue", ".iso", ".cso", ".chd", ".pbp", ".m3u", ".n64", ".z64", ".nds", ".pce", ".gg",
+        ".sms", ".zip", ".swf",
+        /* 光盘镜像：Dreamcast 常见 .cdi/.gdi，PCECD/土星偶见 .ccd/.mds/.mdf */
+        ".cdi", ".gdi", ".ccd", ".mds", ".mdf",
+        /* GC/Wii（Dolphin）：压缩镜像与可执行格式 */
+        ".rvz", ".wbfs", ".gcm", ".dol", ".elf", ".wad", ".gcz",
+        /* 3DS（Azahar）：.3ds/.cci 是卡带镜像，.cia 是安装包 */
+        ".3ds", ".cci", ".cia", NULL
+    };
+    const char *dot = strrchr(name, '.');
+    if (!dot) return 0;
+    for (int i = 0; exts[i]; i++)
+        if (strcasecmp(dot, exts[i]) == 0) return 1;
+    return 0;
+}
+
+
+int dir_has_file(const char *dir, const char *name)
+{
+    char p[400];
+    snprintf(p, sizeof(p), "%s/%s", dir, name);
+    return access(p, R_OK) == 0;
+}
+
+/* 目录里是否有某个扩展名的文件（Flash 游戏用） */
+
+int dir_has_ext(const char *dir, const char *ext)
+{
+    DIR *d = opendir(dir);
+    if (!d) return 0;
+    struct dirent *e;
+    int found = 0;
+    while ((e = readdir(d))) {
+        if (e->d_name[0] == '.') continue;
+        const char *dot = strrchr(e->d_name, '.');
+        if (dot && strcasecmp(dot, ext) == 0) { found = 1; break; }
+    }
+    closedir(d);
+    return found;
+}
+
+/* 按标志文件判定游戏引擎（与所在目录名无关，方便任意摆放） */
+
+const char *detect_engine(const char *path)
+{
+    /* Ren'Py：game/script.rpyc、renpy/ 目录、*.rpa 归档 */
+    if (dir_has_file(path, "game/script.rpyc") || dir_has_file(path, "game/script.rpy") ||
+        dir_has_file(path, "renpy/common/00start.rpy") || dir_has_ext(path, ".rpa"))
+        return "renpy";
+    /* KiriKiri2：data.xp3 / *.xp3 / startup.tjs */
+    if (dir_has_file(path, "data.xp3") || dir_has_file(path, "startup.tjs") ||
+        dir_has_ext(path, ".xp3"))
+        return "krkr";
+    if (dir_has_file(path, "package.json") || dir_has_file(path, "www/package.json") ||
+        dir_has_file(path, "nw/package.json"))
+        return "rpgmk-mv";                  /* NW.js / RPG Maker MV */
+    if (dir_has_file(path, "Game.ini") || dir_has_file(path, "game.ini") ||
+        dir_has_file(path, "Game.rgss3a") || dir_has_file(path, "Game.rgssad"))
+        return "mkxp";                      /* RPG Maker XP/VX/VX Ace */
+    if (dir_has_file(path, "nscript.dat") || dir_has_file(path, "nscript.___") ||
+        dir_has_file(path, "0.txt"))
+        return "ons";                       /* ONScripter */
+    if (dir_has_file(path, "RPG_RT.ldb") || dir_has_file(path, "RPG_RT.ini"))
+        return "easyrpg";                   /* RPG Maker 2000/2003 */
+    if (dir_has_ext(path, ".swf"))
+        return "flash";                     /* Flash */
+    return NULL;
+}
+
+/* 目录型游戏（RPG Maker / ONS / NW.js / Flash）：按标志文件识别 */
+
+/* 整个目录算一个游戏（rom 就是目录路径） */
+
+void add_game_dir(const char *sysdir, const char *sys, const char *dname)
+{
+    if (ngames >= MAX_GAMES) return;
+    Game *g = &games[ngames];
+    snprintf(g->rom, sizeof(g->rom), "%s/%s", sysdir, dname);
+    snprintf(g->sys, sizeof(g->sys), "%s", sys);
+    /* 分类看所在目录（sys），启动看识别出的引擎（eng） */
+    {
+        const char *eng = detect_engine(g->rom);
+        snprintf(g->eng, sizeof(g->eng), "%s", eng ? eng : sys);
+    }
+    ccpy(g->name, sizeof(g->name), dname);
+    g->img[0] = 0;   /* 封面改为绘制时按需查找（cover_find），避免启动时几万次 stat */
+    ngames++;
+}
+
+
+void add_game_ex(const char *sysdir, const char *sys, const char *fname, int check_size)
+{
+    {
+        char full[512];
+        struct stat st;
+        snprintf(full, sizeof(full), "%s/%s", sysdir, fname);
+        if (stat(full, &st) != 0) return;
+        /* 只对普通 ROM 做"跳过空占位"检查；.gdi/.cue/.ccd/.mds 这类光盘描述文件
+         * 本身就是几十字节的文本（GDI 只有 87 字节），不能按大小过滤 */
+        if (check_size && st.st_size < 4096) return;
+    }
+    if (ngames >= MAX_GAMES) return;
+    Game *g = &games[ngames];
+    snprintf(g->rom, sizeof(g->rom), "%s/%s", sysdir, fname);
+    snprintf(g->sys, sizeof(g->sys), "%s", sys);
+    snprintf(g->eng, sizeof(g->eng), "%s", sys);
+    char base[128];
+    snprintf(base, sizeof(base), "%s", fname);
+    char *dot = strrchr(base, '.');
+    if (dot) *dot = 0;
+    snprintf(g->name, sizeof(g->name), "%s", base);
+    g->img[0] = 0;
+
+    for (int i = 0; i < ngl; i++) {
+        if (strcasecmp(glent[i].base, fname) == 0) {
+            if (glent[i].name[0]) snprintf(g->name, sizeof(g->name), "%s", glent[i].name);
+            if (glent[i].img[0]) {
+                if (glent[i].img[0] == '/')
+                    snprintf(g->img, sizeof(g->img), "%s", glent[i].img);
+                else
+                    snprintf(g->img, sizeof(g->img), "%s/%s", sysdir,
+                             glent[i].img[0] == '.' ? glent[i].img + 2 : glent[i].img);
+            }
+            break;
+        }
+    }
+    if (!g->img[0]) {
+        const char *dirs[] = { "media", "images", "covers", ".", NULL };
+        const char *e = strrchr(fname, '.');
+        char stem[128];
+        snprintf(stem, sizeof(stem), "%s", fname);
+        if (e) stem[e - fname] = 0;
+        for (int i = 0; dirs[i] && !g->img[0]; i++) {
+            const char *cand[4] = { ".png", ".jpg", ".PNG", ".JPG" };
+            for (int k = 0; k < 4 && !g->img[0]; k++) {
+                char p[300];
+                snprintf(p, sizeof(p), "%s/%s/%s%s", sysdir, dirs[i], stem, cand[k]);
+                if (access(p, R_OK) == 0) snprintf(g->img, sizeof(g->img), "%s", p);
+            }
+        }
+    }
+    ngames++;
+}
+
+/* 光盘游戏常见"一个目录 = 一个游戏"（GDI/CUE 需要同目录的 track 文件）：
+ *   ROM/dc/鸦-Karous/disc.gdi + track01.bin ...
+ * 这里把它当一个游戏加入，名字和封面都用目录名（而不是内层的 disc.gdi）。 */
+
+void add_game(const char *sysdir, const char *sys, const char *fname)
+{
+    add_game_ex(sysdir, sys, fname, 1);
+}
+
+
+void add_disc_dir(const char *sysdir, const char *sys, const char *dname)
+{
+    char dpath[400];
+    snprintf(dpath, sizeof(dpath), "%s/%s", sysdir, dname);
+    DIR *sd = opendir(dpath);
+    if (!sd) return;
+    char found[200] = "";
+    struct dirent *se;
+    while ((se = readdir(sd)) != NULL) {
+        if (se->d_name[0] == '.') continue;
+        const char *dot = strrchr(se->d_name, '.');
+        if (!dot) continue;
+        if (!strcasecmp(dot, ".gdi") || !strcasecmp(dot, ".cue") ||
+            !strcasecmp(dot, ".chd") || !strcasecmp(dot, ".cdi") ||
+            !strcasecmp(dot, ".ccd") || !strcasecmp(dot, ".mds")) {
+            ccpy(found, sizeof(found), se->d_name);
+            break;
+        }
+    }
+    closedir(sd);
+    if (!found[0]) return;
+
+    char rel[300];
+    snprintf(rel, sizeof(rel), "%s/%s", dname, found);
+    int before = ngames;
+    add_game_ex(sysdir, sys, rel, 0);   /* 光盘描述文件不做大小检查 */
+    if (ngames <= before) return;
+
+    Game *g = &games[ngames - 1];
+    snprintf(g->name, sizeof(g->name), "%s", dname);
+    g->img[0] = 0;
+    const char *dirs[] = { "media", "images", ".", NULL };
+    const char *cand[4] = { ".png", ".jpg", ".PNG", ".JPG" };
+    for (int i = 0; dirs[i] && !g->img[0]; i++) {
+        for (int k = 0; k < 4 && !g->img[0]; k++) {
+            char p2[400];
+            snprintf(p2, sizeof(p2), "%s/%s/%s%s", sysdir, dirs[i], dname, cand[k]);
+            if (access(p2, R_OK) == 0) snprintf(g->img, sizeof(g->img), "%s", p2);
+        }
+    }
+}
+
+/* ---------------- Ports / APPS（PortMaster 约定）----------------
+ * 目录结构：<dir>/config.json + 启动脚本（config.launch → launch.sh → 任意 *.sh）
+ * config.json 支持字段：label（显示名）、icon（图标）、launch（脚本）、needs（kms|wayland）
+ * 说明：这条约定同时适用于 PortMaster 的 ports 和用户自己放的 APPS。 */
+

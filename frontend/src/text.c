@@ -1,0 +1,155 @@
+/* text —— 拆分自 z4os-shell 单文件 */
+#include "z4os.h"
+
+void load_fonts(void)
+{
+    TTF_Init();
+    /* 开发期可用 /data/fonts/ui.ttf|ttc 覆盖系统字体 */
+    const char *cand[4] = { "/data/fonts/ui.ttf", "/data/fonts/ui.ttc", NULL, NULL };
+    cand[2] = P.font_ui;
+    cand[3] = "/usr/share/fonts/dejavu/DejaVuSans.ttf";
+    for (int i = 0; i < 6; i++) {
+        int size = px(font_px[i]) + 2;
+        for (int k = 0; k < 4 && !fonts[i]; k++)
+            if (cand[k]) fonts[i] = TTF_OpenFontIndex(cand[k], size, 0);
+    }
+}
+
+TTF_Font *font_for(int dp)
+{
+    int best = 0, bd = 9999;
+    for (int i = 0; i < 6; i++) {
+        int d = abs(font_px[i] - dp);
+        if (d < bd) { bd = d; best = i; }
+    }
+    return fonts[best];
+}
+
+SDL_Texture *text_tex_b(const char *s, int dp, Uint32 color, int bold)
+{
+    /* 简易 LRU：满时淘汰最久未用 */
+    for (int i = 0; i < ntex; i++) {
+        if (texc[i].s[0] && texc[i].dp == dp && texc[i].bold == bold && texc[i].color == (color & 0xffffff) && strcmp(texc[i].s, s) == 0) {
+            texc[i].used = tick;
+            return texc[i].t;
+        }
+    }
+    g_text_miss++;
+    Uint32 _g0 = SDL_GetTicks();
+    TTF_Font *f = font_for(dp);
+    if (f) TTF_SetFontStyle(f, TTF_STYLE_NORMAL);
+    if (!f) return NULL;
+    SDL_Color c; col(&c, gcol(color), 255);
+    SDL_Surface *su = TTF_RenderUTF8_Blended(f, s, c);
+    if (!su) return NULL;
+    SDL_Texture *t = SDL_CreateTextureFromSurface(ren, su);
+    int w = su->w, h = su->h;
+    SDL_FreeSurface(su);
+    g_text_ms += SDL_GetTicks() - _g0;
+    if (!t) return NULL;
+
+
+    int slot = -1;
+    for (int i = 0; i < ntex; i++) if (!texc[i].s[0]) { slot = i; break; }
+    if (slot < 0) {
+        if (ntex < MAX_TEXC) slot = ntex++;
+        else {
+            slot = 0;
+            for (int i = 1; i < ntex; i++) if (texc[i].used < texc[slot].used) slot = i;
+            SDL_DestroyTexture(texc[slot].t);
+            texc[slot].t = NULL; texc[slot].s[0] = 0; texc[slot].w = 0;
+        }
+    }
+    texc[slot].t = t; texc[slot].w = w; texc[slot].h = h; texc[slot].used = tick;
+    texc[slot].dp = dp; texc[slot].color = color & 0xffffff; texc[slot].bold = bold;
+    snprintf(texc[slot].s, sizeof(texc[slot].s), "%s", s);
+    return t;
+}
+
+SDL_Texture *text_tex(const char *s, int dp, Uint32 color)
+{
+    return text_tex_b(s, dp, color, 0);
+}
+
+void text_b(const char *s, int x, int y, int dp, Uint32 color)
+{
+    SDL_Texture *t = text_tex_b(s, dp, color, 1);
+    if (!t) return;
+    int tw = text_w(s, dp), th = text_hh(s, dp);
+    SDL_Rect d = { x, y, tw, th };
+    SDL_RenderCopy(ren, t, NULL, &d);
+}
+
+void text(const char *s, int x, int y, int dp, Uint32 color)
+{
+    SDL_Texture *t = text_tex(s, dp, color);
+    if (!t) return;
+    int tw = text_w(s, dp);
+    int th = text_hh(s, dp);
+    SDL_Rect d = { x, y, tw, th };
+    SDL_RenderCopy(ren, t, NULL, &d);
+}
+
+int text_w(const char *s, int dp)
+{
+    /* 只量尺寸，不生成纹理：否则逐字折行会把纹理缓存冲爆 */
+    TTF_Font *f = font_for(dp);
+    if (f) TTF_SetFontStyle(f, TTF_STYLE_NORMAL);
+    if (!f || !s || !s[0]) return 0;
+    int w = 0, h = 0;
+    if (TTF_SizeUTF8(f, s, &w, &h) != 0) return 0;
+    return w;
+}
+
+int text_w_b(const char *s, int dp)
+{
+    TTF_Font *f = font_for(dp);
+    if (!f || !s || !s[0]) return 0;
+    TTF_SetFontStyle(f, TTF_STYLE_BOLD);
+    int w = 0, h = 0;
+    if (TTF_SizeUTF8(f, s, &w, &h) != 0) w = 0;
+    TTF_SetFontStyle(f, TTF_STYLE_NORMAL);
+    return w;
+}
+
+int text_hh(const char *s, int dp)
+{
+    TTF_Font *f = font_for(dp);
+    if (f) TTF_SetFontStyle(f, TTF_STYLE_NORMAL);
+    if (!f || !s || !s[0]) return 0;
+    int w = 0, h = 0;
+    if (TTF_SizeUTF8(f, s, &w, &h) != 0) return 0;
+    return h;
+}
+
+void text_cy(const char *s, int x, int cy, int dp, Uint32 color)
+{
+    text(s, x, cy - text_hh(s, dp) / 2, dp, color);
+}
+
+void text_cy_b(const char *s, int x, int cy, int dp, Uint32 color)
+{
+    text_b(s, x, cy - text_hh(s, dp) / 2, dp, color);
+}
+
+void text_ccy_b(const char *s, int cx, int cy, int dp, Uint32 color)
+{
+    text_b(s, cx - text_w(s, dp) / 2, cy - text_hh(s, dp) / 2, dp, color);
+}
+
+void text_ccy(const char *s, int cx, int cy, int dp, Uint32 color)
+{
+    text_cy(s, cx - text_w(s, dp) / 2, cy, dp, color);
+}
+
+
+
+
+int utf8_len(unsigned char c)
+{
+    if (c < 0x80) return 1;
+    if ((c >> 5) == 6) return 2;
+    if ((c >> 4) == 14) return 3;
+    return 4;
+}
+

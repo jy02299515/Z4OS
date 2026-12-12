@@ -1,0 +1,49 @@
+#ifndef Z4OS_PROTO_SYS_H
+#define Z4OS_PROTO_SYS_H
+/* sys 域函数原型（由 z4os.h 统一包含；依赖 z4os.h 中的类型） */
+const OskKey *const *osk_rows(void);
+int gamma_apply(void);
+void brightness_apply(void);
+void cpu_boost_for_game(void);
+void cpu_boot_sync(void);
+void cpu_mode_apply(void);
+void cpu_set_gov(const char *gov);
+void cpu_status_load(void);
+void devfreq_set(const char *dev, const char *gov, const char *min_freq);
+void draw_volume_osd(void);
+void gamma_init(void);
+void gpu_ddr_boost(void);
+void gpu_ddr_restore(void);
+void hex_unescape(const char *s, char *out, size_t n);
+void idle_apply(void);
+void net_state_load(void);
+void osk_activate(void);
+void osk_draw(void);
+void osk_layout(R panel);
+void osk_nav(int dx, int dy);
+void pad_open(void);
+void pad_read(void);
+void paint_splash(void);
+void power_open_dev(void);
+void power_read(void);
+void power_tick(void);
+void settings_load(void);
+void settings_save(void);
+void sfx_back_play(void);
+void sfx_init(void);
+void sfx_move_play(void);
+void sfx_ok_play(void);
+void sfx_play(int id, Uint32 dedupe_ms);
+void toast_set(const char *s);
+void toast_set_ms(const char *s, Uint32 ms);
+void vol_open_dev(void);
+void vol_read(void);
+void volume_apply(void);
+void vt_set_graphics(int graphics);
+void wifi_clean_ssid(const char *in, char *out, size_t n);
+void wifi_connect(const char *ssid, const char *psk);
+void wifi_scan_read(void);
+void wifi_scan_start(void);
+void wifi_status_load(void);
+
+#endif

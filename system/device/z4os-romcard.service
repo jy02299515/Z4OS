@@ -1,0 +1,16 @@
+[Unit]
+Description=Z4OS ROM card auto-mount (Z4OS / ROCKNIX / EmuELEC compatible)
+Documentation=file:///usr/bin/z4os-romcard.sh
+After=local-fs.target
+Before=z4os-frontend.service
+Wants=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/z4os-romcard.sh mount
+ExecStop=/usr/bin/z4os-romcard.sh umount
+TimeoutStartSec=30
+
+[Install]
+WantedBy=multi-user.target
