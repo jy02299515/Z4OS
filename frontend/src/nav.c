@@ -54,6 +54,7 @@ void tab_focus_sync(void)
 void nav(int dx, int dy)
 {
     if (osk_open) { osk_nav(dx, dy); return; }   /* 键盘优先，否则方向键会跑到下层 */
+    if (files_open) { files_nav(dx, dy); return; }
     if (wifi_open) {
         if (dy) {
             wifi_sel += dy;

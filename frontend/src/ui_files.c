@@ -1,0 +1,620 @@
+/* ui_files —— 文件管理器（只在 ROM 卡内操作） */
+#include "z4os.h"
+
+#define FM_ROOT   "/media/roms"
+#define FM_DIRN   4
+#define FM_ROWS   10
+#define FM_MAXN   2048
+#define FM_PATH   512
+
+typedef struct {
+    char name[224];
+    unsigned char kind;   /* 0 文件 / 1 目录 / 2 上级 */
+    unsigned long long size;
+} FmEnt;
+
+static const char *FM_DIRS[FM_DIRN] = { "ROM", "BIOS", "SAVES", "STATES" };
+
+static FmEnt fm_ent[FM_MAXN];
+static int   fm_n, fm_sel, fm_top;
+static char  fm_cwd[FM_PATH];
+static int   fm_root_sel;
+static int   fm_menu;         /* 0 关 / 1 操作菜单 */
+static int   fm_menu_sel;
+static int   fm_confirm;      /* 0 关 / 1 删除确认 */
+static int   fm_mode;         /* 0 浏览 / 1 复制到… / 2 移动到… */
+static char  fm_pending[FM_PATH];
+static int   fm_pending_dir;
+
+static void fm_load(void);
+
+
+static int fm_in_root(const char *p)
+{
+    if (!p) return 0;
+    if (strncmp(p, FM_ROOT, strlen(FM_ROOT)) != 0) return 0;
+    return (p[strlen(FM_ROOT)] == 0 || p[strlen(FM_ROOT)] == '/');
+}
+
+
+static void fm_join(char *out, size_t n, const char *dir, const char *name)
+{
+    if (!strcmp(name, "..")) {
+        size_t l = strlen(dir);
+        while (l > 0 && dir[l - 1] != '/') l--;
+        if (l > 1) l--;                                  /* 去掉末尾 '/' */
+        if (l == 0) { snprintf(out, n, "%s", FM_ROOT); return; }
+        if (l >= n) l = n - 1;
+        memcpy(out, dir, l);
+        out[l] = 0;
+        return;
+    }
+    size_t dl = strlen(dir), nl = strlen(name);
+    if (dl + nl + 2 > n) {
+        if (n <= 2) { if (n) out[0] = 0; return; }
+        nl = n - dl - 2;
+    }
+    memcpy(out, dir, dl);
+    out[dl] = '/';
+    memcpy(out + dl + 1, name, nl);
+    out[dl + 1 + nl] = 0;
+}
+
+
+static const char *fm_base(const char *p)
+{
+    const char *s = strrchr(p, '/');
+    return s ? s + 1 : p;
+}
+
+
+static int fm_name_ok(const char *s)
+{
+    if (!s || !s[0]) return 0;
+    if (!strcmp(s, ".") || !strcmp(s, "..")) return 0;
+    if (strlen(s) > 180) return 0;
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+        if (*p == '/' || *p < 0x20) return 0;
+    }
+    return 1;
+}
+
+
+static int fm_cmp(const void *a, const void *b)
+{
+    const FmEnt *x = a, *y = b;
+    int xd = (x->kind != 0), yd = (y->kind != 0);
+    if (xd != yd) return yd - xd;                 /* 目录/上级在前 */
+    return strcasecmp(x->name, y->name);
+}
+
+
+static void fm_add(const char *name, int kind, unsigned long long size)
+{
+    if (fm_n >= FM_MAXN) return;
+    snprintf(fm_ent[fm_n].name, sizeof(fm_ent[fm_n].name), "%.200s", name);
+    fm_ent[fm_n].kind = (unsigned char)kind;
+    fm_ent[fm_n].size = size;
+    fm_n++;
+}
+
+
+static void fm_load(void)
+{
+    fm_n = 0;
+    fm_sel = 0;
+    fm_top = 0;
+    if (strcmp(fm_cwd, FM_ROOT) != 0) fm_add("..", 2, 0);
+
+    DIR *d = opendir(fm_cwd);
+    if (d) {
+        struct dirent *e;
+        while ((e = readdir(d)) && fm_n < FM_MAXN) {
+            if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+            if (e->d_name[0] == '.') continue;    /* 隐藏文件不显示 */
+            char p[FM_PATH];
+            fm_join(p, sizeof(p), fm_cwd, e->d_name);
+            struct stat st;
+            if (lstat(p, &st) != 0) continue;
+            if (S_ISDIR(st.st_mode)) fm_add(e->d_name, 1, 0);
+            else fm_add(e->d_name, 0, (unsigned long long)st.st_size);
+        }
+        closedir(d);
+    } else {
+        toast_set("目录打不开，已返回上级");
+        char tmp[FM_PATH];
+        snprintf(tmp, sizeof(tmp), "%s", fm_cwd);
+        char *s = strrchr(tmp, '/');
+        if (s && s != tmp) *s = 0;
+        snprintf(fm_cwd, sizeof(fm_cwd), "%s", tmp);
+        fm_n = 0;
+        if (strcmp(fm_cwd, FM_ROOT) != 0) fm_add("..", 2, 0);
+    }
+    qsort(fm_ent, (size_t)fm_n, sizeof(fm_ent[0]), fm_cmp);
+    if (fm_mode) {
+        while (fm_sel < fm_n && fm_ent[fm_sel].kind == 0) fm_sel++;
+        if (fm_sel >= fm_n) {
+            fm_sel = fm_n ? fm_n - 1 : 0;
+            while (fm_sel > 0 && fm_ent[fm_sel].kind == 0) fm_sel--;
+        }
+    }
+}
+
+
+static void fm_sel_visible(void)
+{
+    if (fm_sel < 0) fm_sel = 0;
+    if (fm_sel >= fm_n) fm_sel = fm_n ? fm_n - 1 : 0;
+    if (fm_sel < fm_top) fm_top = fm_sel;
+    if (fm_sel >= fm_top + FM_ROWS) fm_top = fm_sel - FM_ROWS + 1;
+    if (fm_top < 0) fm_top = 0;
+}
+
+
+static void fm_pick_entry(int i, char *out, size_t n, int *kind)
+{
+    out[0] = 0;
+    *kind = -1;
+    if (i < 0 || i >= fm_n) return;
+    fm_join(out, n, fm_cwd, fm_ent[i].name);
+    *kind = fm_ent[i].kind;
+}
+
+
+void files_open_at(const char *dir)
+{
+    fm_mode = 0;
+    fm_menu = 0;
+    fm_confirm = 0;
+    snprintf(fm_cwd, sizeof(fm_cwd), "%s", (dir && fm_in_root(dir)) ? dir : FM_ROOT);
+    files_open = 1;
+    fm_load();
+    page_dirty = 1;
+    dirty = 1;
+}
+
+
+void files_open_root(void)
+{
+    fm_mode = 0;
+    fm_menu = 0;
+    fm_confirm = 0;
+    fm_root_sel = 0;
+    snprintf(fm_cwd, sizeof(fm_cwd), "%s/ROM", FM_ROOT);
+    struct stat st;
+    if (lstat(fm_cwd, &st) != 0) snprintf(fm_cwd, sizeof(fm_cwd), "%s", FM_ROOT);
+    files_open = 1;
+    fm_load();
+    page_dirty = 1;
+    dirty = 1;
+}
+
+
+void files_close(void)
+{
+    files_open = 0;
+    fm_menu = 0;
+    fm_confirm = 0;
+    fm_mode = 0;
+    page_dirty = 1;
+    dirty = 1;
+}
+
+
+void files_root_step(int d)
+{
+    fm_root_sel = (fm_root_sel + d + FM_DIRN) % FM_DIRN;
+    snprintf(fm_cwd, sizeof(fm_cwd), "%s/%s", FM_ROOT, FM_DIRS[fm_root_sel]);
+    struct stat st;
+    if (lstat(fm_cwd, &st) != 0) snprintf(fm_cwd, sizeof(fm_cwd), "%s", FM_ROOT);
+    fm_mode = 0;
+    fm_menu = 0;
+    fm_confirm = 0;
+    fm_load();
+    page_dirty = 1;
+    dirty = 1;
+}
+
+
+static void fm_enter(void)
+{
+    if (fm_n == 0) return;
+    char p[FM_PATH];
+    int kind;
+    fm_pick_entry(fm_sel, p, sizeof(p), &kind);
+    if (kind == 2 || kind == 1) {
+        if (!fm_in_root(p)) return;
+        snprintf(fm_cwd, sizeof(fm_cwd), "%s", p);
+        fm_load();
+        page_dirty = 1;
+        dirty = 1;
+    } else if (kind == 0) {
+        char sz[32];
+        human_size(fm_ent[fm_sel].size, sz, sizeof(sz));
+        char msg[160];
+        snprintf(msg, sizeof(msg), "%s · %s", fm_ent[fm_sel].name, sz);
+        toast_set(msg);
+        dirty = 1;
+    }
+}
+
+
+static void fm_start_copy(int move)
+{
+    if (fm_n == 0) return;
+    char p[FM_PATH];
+    int kind;
+    fm_pick_entry(fm_sel, p, sizeof(p), &kind);
+    if (kind < 0 || kind == 2) { toast_set("不能复制这个位置"); return; }
+    snprintf(fm_pending, sizeof(fm_pending), "%s", p);
+    fm_pending_dir = (kind == 1);
+    fm_mode = move ? 2 : 1;
+    fm_menu = 0;
+    fm_load();
+    toast_set(move ? "选择目标目录，X 确认移动" : "选择目标目录，X 确认复制");
+    page_dirty = 1;
+    dirty = 1;
+}
+
+
+static void fm_copy_here(void)
+{
+    if (fm_mode == 0 || !fm_pending[0]) return;
+    char dst[FM_PATH];
+    fm_join(dst, sizeof(dst), fm_cwd, fm_base(fm_pending));
+    if (!strcmp(dst, fm_pending)) { toast_set("源和目标是同一个位置"); return; }
+    if (fm_pending_dir) {
+        size_t pl = strlen(fm_pending);
+        if (!strncmp(dst, fm_pending, pl) && (dst[pl] == '/' || dst[pl] == 0)) {
+            toast_set("不能复制/移动到自身目录里");
+            return;
+        }
+    }
+    int rc = (fm_mode == 2) ? fops_move(fm_pending, dst) : fops_copy(fm_pending, dst);
+    toast_set(rc == 0 ? (fm_mode == 2 ? "已移动" : "已复制") : "操作失败（空间不足或文件被占用）");
+    fm_mode = 0;
+    fm_pending[0] = 0;
+    fm_load();
+    page_dirty = 1;
+    dirty = 1;
+}
+
+
+static void fm_start_rename(void)
+{
+    if (fm_n == 0) return;
+    char p[FM_PATH];
+    int kind;
+    fm_pick_entry(fm_sel, p, sizeof(p), &kind);
+    if (kind < 0 || kind == 2) return;
+    snprintf(fm_pending, sizeof(fm_pending), "%s", p);
+    snprintf(osk_text, sizeof(osk_text), "%s", fm_ent[fm_sel].name);
+    osk_len = (int)strlen(osk_text);
+    osk_open = 1;
+    osk_layer = 0;
+    osk_focus = 100;
+    osk_purpose = 12;
+    fm_menu = 0;
+    page_dirty = 1;
+    dirty = 1;
+}
+
+
+static void fm_start_mkdir(void)
+{
+    if (fm_mode) return;
+    osk_text[0] = 0;
+    osk_len = 0;
+    osk_open = 1;
+    osk_layer = 0;
+    osk_focus = 100;
+    osk_purpose = 13;
+    fm_menu = 0;
+    page_dirty = 1;
+    dirty = 1;
+}
+
+
+void files_new_folder(void)
+{
+    if (!files_open) return;
+    fm_start_mkdir();
+}
+
+
+void files_osk_done(void)
+{
+    if (!files_open) return;
+    if (osk_purpose == 12) {
+        char dst[FM_PATH];
+        fm_join(dst, sizeof(dst), fm_cwd, osk_text);
+        if (!fm_name_ok(osk_text)) toast_set("名字不合法");
+        else if (!strcmp(dst, fm_pending)) toast_set("名字没有变化");
+        else toast_set(fops_rename(fm_pending, dst) == 0 ? "已重命名" : "重命名失败");
+    } else if (osk_purpose == 13) {
+        char dst[FM_PATH];
+        fm_join(dst, sizeof(dst), fm_cwd, osk_text);
+        if (!fm_name_ok(osk_text)) toast_set("名字不合法");
+        else toast_set(fops_mkdir(dst) == 0 ? "已新建文件夹" : "新建失败（可能已存在）");
+    }
+    osk_purpose = 0;
+    fm_load();
+    page_dirty = 1;
+    dirty = 1;
+}
+
+
+static void fm_delete_now(void)
+{
+    int rc = fops_delete(fm_pending);
+    toast_set(rc == 0 ? "已删除" : "删除失败（文件可能被占用）");
+    fm_confirm = 0;
+    fm_menu = 0;
+    fm_load();
+    page_dirty = 1;
+    dirty = 1;
+}
+
+
+static void fm_menu_run(int i)
+{
+    switch (i) {
+    case 0: fm_start_copy(0); break;
+    case 1: fm_start_copy(1); break;
+    case 2: fm_start_rename(); break;
+    case 3:
+        if (fm_n == 0) return;
+        {
+            char p[FM_PATH];
+            int kind;
+            fm_pick_entry(fm_sel, p, sizeof(p), &kind);
+            if (kind < 0 || kind == 2) return;
+            snprintf(fm_pending, sizeof(fm_pending), "%s", p);
+        }
+        fm_confirm = 1;
+        fm_menu = 0;
+        page_dirty = 1;
+        dirty = 1;
+        break;
+    case 4: fm_start_mkdir(); break;
+    default: fm_menu = 0; page_dirty = 1; dirty = 1; break;
+    }
+}
+
+
+void files_menu_key(void)
+{
+    if (!files_open) return;
+    if (fm_confirm) return;
+    if (fm_menu) {
+        fm_menu = 0;
+        page_dirty = 1;
+        dirty = 1;
+        return;
+    }
+    if (fm_mode) { fm_copy_here(); return; }
+    fm_menu = 1;
+    fm_menu_sel = 0;
+    page_dirty = 1;
+    dirty = 1;
+}
+
+
+void files_activate(void)
+{
+    if (fm_confirm) { fm_delete_now(); return; }
+    if (fm_menu) { fm_menu_run(fm_menu_sel); return; }
+    if (fm_mode) { fm_enter(); return; }
+    fm_enter();
+}
+
+
+void files_back(void)
+{
+    if (fm_confirm) {
+        fm_confirm = 0;
+    } else if (fm_menu) {
+        fm_menu = 0;
+    } else if (fm_mode) {
+        fm_mode = 0;
+        fm_pending[0] = 0;
+        fm_load();
+    } else if (strcmp(fm_cwd, FM_ROOT) != 0) {
+        char tmp[FM_PATH];
+        snprintf(tmp, sizeof(tmp), "%s", fm_cwd);
+        char *s = strrchr(tmp, '/');
+        if (s && s != tmp) *s = 0;
+        snprintf(fm_cwd, sizeof(fm_cwd), "%s", tmp);
+        fm_load();
+    } else {
+        files_close();
+        return;
+    }
+    page_dirty = 1;
+    dirty = 1;
+}
+
+
+void files_nav(int dx, int dy)
+{
+    (void)dx;
+    if (fm_confirm) return;
+    if (fm_menu) {
+        if (dy) {
+            fm_menu_sel += dy;
+            if (fm_menu_sel < 0) fm_menu_sel = 0;
+            if (fm_menu_sel > 5) fm_menu_sel = 5;
+        }
+        page_dirty = 1;
+        dirty = 1;
+        return;
+    }
+    if (dy) {
+        fm_sel += dy;
+        if (fm_mode) {
+            while (fm_sel >= 0 && fm_sel < fm_n && fm_ent[fm_sel].kind == 0) fm_sel += dy;
+            if (fm_sel < 0) fm_sel = 0;
+            if (fm_sel >= fm_n) fm_sel = fm_n ? fm_n - 1 : 0;
+        }
+        fm_sel_visible();
+        page_dirty = 1;
+        dirty = 1;
+    }
+}
+
+
+/* ---------------- 绘制 ---------------- */
+
+static void fm_fit(char *out, size_t n, const char *in, int maxw, int size)
+{
+    snprintf(out, n, "%s", in);
+    if (text_w(out, size) <= maxw) return;
+    size_t len = strlen(out);
+    while (len > 0 && text_w(out, size) > maxw) {
+        do { len--; } while (len > 0 && ((unsigned char)out[len] & 0xC0) == 0x80);
+        out[len] = 0;
+    }
+    if (len + 3 < n) strcat(out, "…");
+    if (text_w(out, size) > maxw && len > 0) {
+        do { len--; } while (len > 0 && ((unsigned char)out[len] & 0xC0) == 0x80);
+        out[len] = 0;
+        if (len + 3 < n) strcat(out, "…");
+    }
+}
+
+
+static void fm_line(Uint32 col, int x1, int y1, int x2, int y2)
+{
+    SDL_SetRenderDrawColor(ren, (col >> 16) & 0xff, (col >> 8) & 0xff, col & 0xff, 255);
+    SDL_RenderDrawLine(ren, x1, y1, x2, y2);
+    SDL_RenderDrawLine(ren, x1 + 1, y1, x2 + 1, y2);
+}
+
+
+static void fm_icon_folder(int x, int y, Uint32 col)
+{
+    R tab  = { x + 2, y + 2, px(10), px(7) };
+    R body = { x + 1, y + 6, px(22), px(15) };
+    card_border(tab, px(2), col, px(1));
+    card_border(body, px(3), col, px(2));
+}
+
+
+static void fm_icon_file(int x, int y, Uint32 col)
+{
+    R body = { x + 4, y + 2, px(16), px(21) };
+    card_border(body, px(2), col, px(2));
+    fm_line(col, x + 12, y + 3, x + 12, y + 9);
+    fm_line(col, x + 12, y + 9, x + 19, y + 9);
+    fm_line(col, x + 7, y + 14, x + 17, y + 14);
+    fm_line(col, x + 7, y + 18, x + 17, y + 18);
+}
+
+
+static void fm_draw_row(R row, const FmEnt *e, int focused)
+{
+    if (focused) {
+        card(row, px(10), C_CARD2);
+        card_border(row, px(10), C_ACC, 2);
+    }
+    int iy = row.y + (row.h - px(24)) / 2;
+    if (e->kind) fm_icon_folder(row.x + px(14), iy, C_ACC);
+    else fm_icon_file(row.x + px(14), iy, 0x9aa4b8);
+
+    char name[224], fit[224];
+    snprintf(name, sizeof(name), "%s", e->name);
+    fm_fit(fit, sizeof(fit), name, row.w - px(150), 15);
+    text_cy(fit, row.x + px(52), row.y + row.h / 2, 15, focused ? C_TXT : 0xd6dcea);
+
+    if (e->kind == 0) {
+        char sz[32];
+        human_size(e->size, sz, sizeof(sz));
+        text_cy(sz, row.x + row.w - px(18) - text_w(sz, 11), row.y + row.h / 2, 11, C_DIM);
+    }
+}
+
+
+void page_files(void)
+{
+    if (!files_open) return;
+
+    int pw = px(760), ph = px(512);
+    R p = { (P.w - pw) / 2, (P.h - ph) / 2, pw, ph };
+    shadow(p, px(18), px(10), 120);
+    card(p, px(18), 0x151922);
+    card_border(p, px(18), C_LINE, 2);
+
+    text_b("文件管理", p.x + px(28), p.y + px(20), 20, C_TXT);
+
+    char path[FM_PATH + 32];
+    if (!strcmp(fm_cwd, FM_ROOT)) {
+        snprintf(path, sizeof(path), "ROM 卡");
+    } else {
+        const char *rel = fm_cwd + strlen(FM_ROOT);
+        while (*rel == '/') rel++;
+        snprintf(path, sizeof(path), "ROM 卡 / %s", rel);
+    }
+    char fitp[FM_PATH + 32];
+    fm_fit(fitp, sizeof(fitp), path, p.w - px(320), 12);
+    text(fitp, p.x + px(28), p.y + px(48), 12, C_DIM);
+
+    int count = fm_n - (strcmp(fm_cwd, FM_ROOT) != 0 ? 1 : 0);
+    char cnt[32];
+    snprintf(cnt, sizeof(cnt), "%d 项", count);
+    text(cnt, p.x + p.w - px(28) - text_w(cnt, 12), p.y + px(48), 12, C_DIM);
+
+    rectv((R){ p.x + px(20), p.y + px(70), p.w - px(40), 1 }, C_LINE);
+
+    int top = p.y + px(80), bottom = p.y + p.h - px(44);
+    int rh = (bottom - top) / FM_ROWS;
+    for (int i = 0; i < FM_ROWS; i++) {
+        int idx = fm_top + i;
+        if (idx >= fm_n) break;
+        if (fm_mode && fm_ent[idx].kind == 0) continue;   /* 选目标目录时只显示目录 */
+        R row = { p.x + px(16), top + i * rh + px(2), p.w - px(32), rh - px(4) };
+        fm_draw_row(row, &fm_ent[idx], idx == fm_sel);
+    }
+    if (fm_n == 0) {
+        text_cy("（空目录）", p.x + px(28), top + rh / 2, 14, C_DIM);
+    }
+
+    char foot[160];
+    if (fm_mode) {
+        snprintf(foot, sizeof(foot), "X %s到此   B 取消", fm_mode == 2 ? "移动" : "复制");
+    } else {
+        snprintf(foot, sizeof(foot), "L1 / R1 切换 ROM / BIOS / SAVES / STATES");
+    }
+    text(foot, p.x + px(28), p.y + p.h - px(30), 12, C_DIM);
+
+    if (fm_menu) {
+        const char *items[] = { "复制", "移动", "重命名", "删除", "新建文件夹", "取消" };
+        R m = { p.x + p.w - px(300), p.y + px(76), px(272), px(6 * 44 + 16) };
+        shadow(m, px(16), px(8), 120);
+        card(m, px(14), 0x1b2230);
+        card_border(m, px(14), C_LINE, 2);
+        for (int i = 0; i < 6; i++) {
+            R r = { m.x + px(8), m.y + px(8) + i * px(44), m.w - px(16), px(40) };
+            if (i == fm_menu_sel) { card(r, px(8), C_CARD2); card_border(r, px(8), C_ACC, 2); }
+            text_cy(items[i], r.x + px(14), r.y + r.h / 2, 14, i == fm_menu_sel ? C_TXT : 0xd6dcea);
+        }
+    }
+
+    if (fm_confirm) {
+        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(ren, 0, 0, 0, 150);
+        SDL_Rect full = { 0, 0, P.w, P.h };
+        SDL_RenderFillRect(ren, &full);
+        int cw = px(520), chh = px(220);
+        R c = { (P.w - cw) / 2, (P.h - chh) / 2, cw, chh };
+        shadow(c, px(18), px(10), 130);
+        card(c, px(18), 0x151922);
+        card_border(c, px(18), C_ACC, 2);
+        text_b("删除", c.x + px(26), c.y + px(20), 18, C_TXT);
+        char nm[240];
+        fm_fit(nm, sizeof(nm), fm_base(fm_pending), c.w - px(52), 14);
+        text(nm, c.x + px(26), c.y + px(70), 14, C_TXT);
+        text(fm_pending_dir ? "目录及其中所有文件都会被删除，不可恢复" : "文件将被删除，不可恢复",
+             c.x + px(26), c.y + px(102), 12, C_AMBER);
+        text("A 确认删除    B 取消", c.x + px(26), c.y + chh - px(36), 13, C_DIM);
+    }
+}

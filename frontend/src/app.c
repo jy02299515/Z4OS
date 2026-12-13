@@ -16,7 +16,6 @@
 #define STBI_NO_HDR
 #define STBI_NO_LINEAR
 #define STB_IMAGE_WRITE_IMPLEMENTATION
-/* vendor 实现不需要原型；避免 -Wmissing-prototypes 噪声（仅这两个头） */
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wmissing-prototypes"
 #include "stb_image.h"
@@ -133,6 +132,7 @@ int emu_top, soft_top;          /* 首行 */
 int  about_open, about_top;
 int  sysinfo_open;
 int  dirs_open, dirs_top;
+int  files_open;
 char dirs_lines[200][128];
 int  dirs_n = -1;
 int  input_test_open;
@@ -400,6 +400,12 @@ int main(int argc, char **argv)
     }
     if (getenv("Z4OS_SYSINFO")) { tab = 4; sysinfo_open = 1; }
     if (getenv("Z4OS_DIRS")) { tab = 4; dirs_open = 1; }
+    if (getenv("Z4OS_FILES")) {
+        tab = 4;
+        const char *fd = getenv("Z4OS_FILES_DIR");
+        if (fd && fd[0]) files_open_at(fd); else files_open_root();
+        if (getenv("Z4OS_FILES_MENU")) files_menu_key();
+    }
     if (getenv("Z4OS_INPUTTEST")) { tab = 4; input_test_open = 1; }
     if (getenv("Z4OS_OSK_SHIFT")) { overlay = 1; set_cat = 3; osk_purpose = 1; osk_open = 1; osk_layer = 1; osk_focus = 100; }
     if (getenv("Z4OS_NET")) { overlay = 1; set_cat = 3; }

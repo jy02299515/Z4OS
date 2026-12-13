@@ -4,6 +4,7 @@
 void activate(void)
 {
     if (osk_open) { osk_activate(); return; }   /* 键盘优先，否则 A 会去连 Wi-Fi */
+    if (files_open) { files_activate(); return; }
     if (wifi_open) {
         if (wifi_n == 0) { wifi_scan_start(); return; }
         int k = wifi_sel;
@@ -140,6 +141,7 @@ void activate(void)
         else if (f.idx == 1) { dirs_open = 1; dirs_top = 0; page_dirty = 1; dirty = 1; }
         else if (f.idx == 2) { memset(pad_raw, 0, sizeof(pad_raw)); memset(pad_ax, 0, sizeof(pad_ax)); input_test_open = 1; page_dirty = 1; dirty = 1; }
         else if (f.idx == 3) { about_open = 1; about_top = 0; page_dirty = 1; dirty = 1; }
+        else if (f.idx == 4) { files_open_root(); }
         break;
     case 18:
         if (f.idx >= 0 && f.idx < NEMUS) {
@@ -169,6 +171,7 @@ void go_back(void)
     if (osk_open) { if (osk_len > 0) osk_text[--osk_len] = 0; dirty = 1; page_dirty = 1; return; }
     if (wifi_open) { wifi_open = 0; dirty = 1; page_dirty = 1; return; }
     if (input_test_open) { input_test_open = 0; dirty = 1; page_dirty = 1; return; }
+    if (files_open) { files_back(); return; }
     if (dirs_open) { dirs_open = 0; dirty = 1; page_dirty = 1; return; }
     if (sysinfo_open) { sysinfo_open = 0; dirty = 1; page_dirty = 1; return; }
     if (about_open) { about_open = 0; dirty = 1; page_dirty = 1; return; }

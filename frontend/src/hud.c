@@ -90,31 +90,31 @@ void hud_bottom(void)
     int cy = bar.y + bar.h / 2;
 
     int x = bar.x + px(18), r = px(12);
-    aa_circle(x + r, cy, r, 0x54c07a);
-    text_ccy_b("A", x + r, cy, 14, 0x0b1a10);
-    x += r * 2 + px(8);
-    text_cy_b("确认", x, cy, 14, 0xb9c2d4);
-    x += text_w("确认", 14) + px(18);
-    aa_circle(x + r, cy, r, 0xe0605f);
-    text_ccy_b("B", x + r, cy, 14, 0x1a0b0b);
-    x += r * 2 + px(8);
-    text_cy_b("返回", x, cy, 14, 0xb9c2d4);
-    x += text_w("返回", 14) + px(18);
-    aa_circle(x + r, cy, r, 0xe0a94f);
-    text_ccy_b("Y", x + r, cy, 14, 0x1a1405);
-    x += r * 2 + px(8);
-    text_cy_b("搜索", x, cy, 14, 0xb9c2d4);
-    x += text_w("搜索", 14) + px(18);
-    aa_circle(x + r, cy, r, 0x5aa8e0);
-    text_ccy_b("X", x + r, cy, 14, 0x06131c);
-    x += r * 2 + px(8);
-    text_cy_b("收藏", x, cy, 14, 0xb9c2d4);
+    const char *la = files_open ? "进入" : "确认";
+    const char *lb = "返回";
+    const char *ly = files_open ? "新建" : "搜索";
+    const char *lx = files_open ? "操作" : "收藏";
+    struct { Uint32 col, fg; const char *key; const char *lbl; } keys[4] = {
+        { 0x54c07a, 0x0b1a10, "A", la },
+        { 0xe0605f, 0x1a0b0b, "B", lb },
+        { 0xe0a94f, 0x1a1405, "Y", ly },
+        { 0x5aa8e0, 0x06131c, "X", lx },
+    };
+    for (int i = 0; i < 4; i++) {
+        aa_circle(x + r, cy, r, keys[i].col);
+        text_ccy_b(keys[i].key, x + r, cy, 14, keys[i].fg);
+        x += r * 2 + px(8);
+        text_cy_b(keys[i].lbl, x, cy, 14, 0xb9c2d4);
+        x += text_w(keys[i].lbl, 14) + px(18);
+    }
 
-    /* 右侧：齿轮 + SELECT */
-    const char *st = "SELECT";
-    int sx = bar.x + bar.w - px(18) - text_w(st, 14);
-    text_cy_b(st, sx, cy, 14, 0x9aa4b8);
-    icon_draw(ICON_GEAR, sx - px(15), cy, px(18), 0x9aa4b8);
+    /* 右侧：齿轮 + SELECT（文件管理器里 SELECT 不可用，隐藏） */
+    if (!files_open) {
+        const char *st = "SELECT";
+        int sx = bar.x + bar.w - px(18) - text_w(st, 14);
+        text_cy_b(st, sx, cy, 14, 0x9aa4b8);
+        icon_draw(ICON_GEAR, sx - px(15), cy, px(18), 0x9aa4b8);
+    }
 
     if (toast[0] && SDL_GetTicks() < toast_until) {
         int tw2 = text_w(toast, 17) + px(32);

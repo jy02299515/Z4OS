@@ -108,6 +108,9 @@ void osk_activate(void)
         if (osk_purpose == 1) {
             wifi_connect(wifi_pending, osk_text);
             osk_open = 0; osk_purpose = 0;   /* 列表保留，显示连接进度 */
+        } else if (osk_purpose == 12 || osk_purpose == 13) {
+            osk_open = 0;
+            files_osk_done();
         } else {
             osk_open = 0;
         }

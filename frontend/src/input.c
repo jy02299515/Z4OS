@@ -46,6 +46,7 @@ void pad_read(void)
             case 304: go_back(); sfx_back_play(); break;    /* 物理 B */
             case 307:
                 if (osk_open) { osk_layer = !osk_layer; dirty = 1; break; }
+                if (files_open) { files_menu_key(); break; }
                 if (core_open) {
                     core_view = !core_view;
                     coreopts_visible();
@@ -64,14 +65,15 @@ void pad_read(void)
                     dirty = 1; page_dirty = 1;
                     break;
                 }
-                if (osk_open) { osk_open = 0; dirty = 1; }
+                if (osk_open) { osk_open = 0; osk_purpose = 0; dirty = 1; page_dirty = 1; }
+                else if (files_open) { files_new_folder(); }
                 else { search_open = !search_open; dirty = 1; }
                 break;
-            case 310: tab = (tab + NTABS - 1) % NTABS; tab_focus_sync(); sfx_move_play(); dirty = 1; break;  /* L1 循环 */
-            case 311: tab = (tab + 1) % NTABS; tab_focus_sync(); sfx_move_play(); dirty = 1; break;          /* R1 循环 */
+            case 310: if (osk_open) break; if (files_open) { files_root_step(-1); sfx_move_play(); break; } tab = (tab + NTABS - 1) % NTABS; tab_focus_sync(); sfx_move_play(); dirty = 1; break;  /* L1 循环 */
+            case 311: if (osk_open) break; if (files_open) { files_root_step(1); sfx_move_play(); break; } tab = (tab + 1) % NTABS; tab_focus_sync(); sfx_move_play(); dirty = 1; break;          /* R1 循环 */
             case 312: if (tab == 1) jump_chips(); break;
             case 313: if (tab == 1) cycle_system(1); break;
-            case 314: overlay = !overlay; dirty = 1; break;
+            case 314: if (files_open) break; overlay = !overlay; dirty = 1; break;
             case 315:
                 if (osk_open) { osk_open = 0; osk_purpose = 0; dirty = 1; page_dirty = 1; }
                 break;
