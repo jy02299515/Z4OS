@@ -7,7 +7,11 @@ void soft_add(const char *label, const char *sub, const char *script,
     if (nsofts >= MAX_SOFTS) return;
     if (script && script[0] && access(script, X_OK) != 0) return;
     Soft *s = &softs[nsofts++];
-    snprintf(s->label, sizeof(s->label), "%s", label);
+    {
+        char disp[64];
+        utf8_display(label, disp, sizeof(disp));
+        snprintf(s->label, sizeof(s->label), "%s", disp);
+    }
     snprintf(s->sub, sizeof(s->sub), "%s", sub ? sub : "");
     snprintf(s->script, sizeof(s->script), "%s", script ? script : "");
     snprintf(s->needs, sizeof(s->needs), "%s", (needs && needs[0]) ? needs : "wayland");

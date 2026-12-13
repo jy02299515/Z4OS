@@ -1,6 +1,69 @@
 /* library —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
 
+/* 判断是否为合法 UTF-8（GBK 文件名会出现非法序列） */
+int utf8_valid(const char *s)
+{
+    const unsigned char *p = (const unsigned char *)s;
+    while (*p) {
+        if (*p < 0x80) { p++; continue; }
+        int n;
+        if ((*p & 0xE0) == 0xC0) { n = 1; if (*p < 0xC2) return 0; }
+        else if ((*p & 0xF0) == 0xE0) n = 2;
+        else if ((*p & 0xF8) == 0xF0) { n = 3; if (*p > 0xF4) return 0; }
+        else return 0;
+        p++;
+        for (int i = 0; i < n; i++, p++)
+            if ((*p & 0xC0) != 0x80) return 0;
+    }
+    return 1;
+}
+
+/* GBK 双字节 → Unicode 码点；返回 0 表示无效 */
+static unsigned gbk_uni(unsigned char l, unsigned char t)
+{
+    if (l < 0x81 || l > 0xFE) return 0;
+    if (t < 0x40 || t > 0xFE || t == 0x7F) return 0;
+    int idx = (l - 0x81) * 190 + (t < 0x7F ? t - 0x40 : t - 0x80 + 63);
+    return GBK_UNI[idx];
+}
+
+static char *put_utf8(char *o, char *end, unsigned cp)
+{
+    if (cp < 0x80) { if (o < end) *o++ = (char)cp; }
+    else if (cp < 0x800) {
+        if (o + 1 < end) { *o++ = (char)(0xC0 | (cp >> 6)); *o++ = (char)(0x80 | (cp & 0x3F)); }
+    } else {
+        if (o + 2 < end) {
+            *o++ = (char)(0xE0 | (cp >> 12));
+            *o++ = (char)(0x80 | ((cp >> 6) & 0x3F));
+            *o++ = (char)(0x80 | (cp & 0x3F));
+        }
+    }
+    return o;
+}
+
+/* 显示名：合法 UTF-8 原样；否则按 GBK 解码（系统没有 gconv，自带表）。
+ * 只用于显示，ROM 路径仍用原始字节。 */
+void utf8_display(const char *in, char *out, size_t n)
+{
+    if (!n) return;
+    if (utf8_valid(in)) { snprintf(out, n, "%s", in); return; }
+    const unsigned char *p = (const unsigned char *)in;
+    char *o = out, *end = out + n - 1;
+    while (*p) {
+        if (*p < 0x80) { *o++ = (char)*p++; continue; }
+        if (*p == 0x80) { o = put_utf8(o, end, 0x20AC); p++; continue; }
+        if (p[1]) {
+            unsigned u = gbk_uni(p[0], p[1]);
+            if (u) { o = put_utf8(o, end, u); p += 2; continue; }
+        }
+        *o++ = '?';
+        p++;
+    }
+    *o = 0;
+}
+
 void xml_tag(const char *s, const char *end, const char *tag, char *out, int n)
 {
     out[0] = 0;
@@ -141,7 +204,7 @@ void add_game_dir(const char *sysdir, const char *sys, const char *dname)
         const char *eng = detect_engine(g->rom);
         snprintf(g->eng, sizeof(g->eng), "%s", eng ? eng : sys);
     }
-    ccpy(g->name, sizeof(g->name), dname);
+    utf8_display(dname, g->name, sizeof(g->name));
     g->img[0] = 0;   /* 封面改为绘制时按需查找（cover_find），避免启动时几万次 stat */
     ngames++;
 }
@@ -167,12 +230,12 @@ void add_game_ex(const char *sysdir, const char *sys, const char *fname, int che
     snprintf(base, sizeof(base), "%s", fname);
     char *dot = strrchr(base, '.');
     if (dot) *dot = 0;
-    snprintf(g->name, sizeof(g->name), "%s", base);
+    utf8_display(base, g->name, sizeof(g->name));
     g->img[0] = 0;
 
     for (int i = 0; i < ngl; i++) {
         if (strcasecmp(glent[i].base, fname) == 0) {
-            if (glent[i].name[0]) snprintf(g->name, sizeof(g->name), "%s", glent[i].name);
+            if (glent[i].name[0]) utf8_display(glent[i].name, g->name, sizeof(g->name));
             if (glent[i].img[0]) {
                 if (glent[i].img[0] == '/')
                     snprintf(g->img, sizeof(g->img), "%s", glent[i].img);
@@ -240,7 +303,7 @@ void add_disc_dir(const char *sysdir, const char *sys, const char *dname)
     if (ngames <= before) return;
 
     Game *g = &games[ngames - 1];
-    snprintf(g->name, sizeof(g->name), "%s", dname);
+    utf8_display(dname, g->name, sizeof(g->name));
     g->img[0] = 0;
     const char *dirs[] = { "media", "images", ".", NULL };
     const char *cand[4] = { ".png", ".jpg", ".PNG", ".JPG" };

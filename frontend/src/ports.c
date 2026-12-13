@@ -53,7 +53,11 @@ void add_port_dir(const char *dir, const char *dirname, const char *sys)
     snprintf(g->rom, sizeof(g->rom), "%s", script);
     snprintf(g->sys, sizeof(g->sys), "%s", sys);
     snprintf(g->eng, sizeof(g->eng), "%s", sys);
-    ccpy(g->name, sizeof(g->name), label[0] ? label : dirname);
+    {
+        char disp[256];
+        utf8_display(label[0] ? label : dirname, disp, sizeof(disp));
+        ccpy(g->name, sizeof(g->name), disp);
+    }
     g->img[0] = 0;
     if (icon[0]) {
         if (icon[0] == '/') snprintf(g->img, sizeof(g->img), "%s", icon);
