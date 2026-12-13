@@ -1,0 +1,61 @@
+{
+  "batch": 3,
+  "share_globals": false,
+  "modules": {
+    "ui_home": [
+      "grid_fr",
+      "home_row",
+      "page_home",
+      "page_search"
+    ],
+    "ui_games": [
+      "page_games"
+    ],
+    "ui_apps": [
+      "page_apps"
+    ],
+    "ui_emu": [
+      "core_label",
+      "sys_label",
+      "focus_is",
+      "coreopts_index_scan",
+      "coreopts_load",
+      "coreopts_reset",
+      "coreopts_save",
+      "coreopts_step",
+      "page_coreopts",
+      "tile_scrollbar",
+      "page_emu",
+      "grid_nav"
+    ],
+    "ui_settings": [
+      "setting_slider",
+      "page_settings"
+    ],
+    "ui_power": [
+      "page_power"
+    ],
+    "ui_sysinfo": [
+      "human_size",
+      "fs_usage",
+      "page_sysinfo"
+    ],
+    "ui_about": [
+      "page_about",
+      "about_load"
+    ],
+    "ui_other": [
+      "page_other"
+    ],
+    "ui_wifi": [
+      "page_wifi"
+    ],
+    "ui_dirs": [
+      "dirs_load",
+      "page_dirs"
+    ],
+    "ui_inputtest": [
+      "page_input_test"
+    ]
+  }
+}

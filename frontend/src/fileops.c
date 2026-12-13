@@ -53,7 +53,29 @@ int fops_rename(const char *from, const char *to)
 }
 
 
-static int copy_file(const char *src, const char *dst)
+static unsigned long long total_size(const char *path, int depth)
+{
+    if (depth > 32) return 0;
+    struct stat st;
+    if (lstat(path, &st) != 0) return 0;
+    if (!S_ISDIR(st.st_mode)) return (unsigned long long)st.st_size;
+    DIR *d = opendir(path);
+    if (!d) return 0;
+    unsigned long long sum = 0;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        char sub[1024];
+        snprintf(sub, sizeof(sub), "%s/%s", path, e->d_name);
+        sum += total_size(sub, depth + 1);
+    }
+    closedir(d);
+    return sum;
+}
+
+
+static int copy_file_p(const char *src, const char *dst, FopsProg cb, void *ud,
+                       unsigned long long *done, unsigned long long total, const char *disp)
 {
     int in = open(src, O_RDONLY);
     if (in < 0) return -1;
@@ -75,10 +97,19 @@ static int copy_file(const char *src, const char *dst)
             off += w;
         }
         if (rc != 0) break;
+        *done += (unsigned long long)n;
+        if (cb) cb(disp, *done, total, ud);
     }
     close(in);
     if (close(out) != 0) rc = -1;
     return rc;
+}
+
+
+static int copy_file(const char *src, const char *dst)
+{
+    unsigned long long done = 0;
+    return copy_file_p(src, dst, NULL, NULL, &done, 1, src);
 }
 
 
@@ -106,6 +137,32 @@ static int copy_rec(const char *src, const char *dst, int depth)
 }
 
 
+static int copy_rec_p(const char *src, const char *dst, int depth, FopsProg cb, void *ud,
+                      unsigned long long *done, unsigned long long total, const char *disp)
+{
+    if (depth > 32) { errno = ELOOP; return -1; }
+    struct stat st;
+    if (lstat(src, &st) != 0) return -1;
+    if (!S_ISDIR(st.st_mode)) return copy_file_p(src, dst, cb, ud, done, total, disp);
+
+    if (mkdir(dst, 0775) != 0 && errno != EEXIST) return -1;
+    DIR *d = opendir(src);
+    if (!d) return -1;
+    struct dirent *e;
+    int rc = 0;
+    while ((e = readdir(d))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        char s[1024], t[1024], disp2[1024];
+        snprintf(s, sizeof(s), "%s/%s", src, e->d_name);
+        snprintf(t, sizeof(t), "%s/%s", dst, e->d_name);
+        snprintf(disp2, sizeof(disp2), "%s/%s", disp, e->d_name);
+        if (copy_rec_p(s, t, depth + 1, cb, ud, done, total, disp2) != 0) { rc = -1; break; }
+    }
+    closedir(d);
+    return rc;
+}
+
+
 int fops_copy(const char *src, const char *dst)
 {
     if (!src || !dst) { errno = EINVAL; return -1; }
@@ -113,10 +170,30 @@ int fops_copy(const char *src, const char *dst)
 }
 
 
+int fops_copy_p(const char *src, const char *dst, FopsProg cb, void *ud)
+{
+    if (!src || !dst) { errno = EINVAL; return -1; }
+    unsigned long long total = total_size(src, 0);
+    unsigned long long done = 0;
+    const char *disp = src;
+    if (cb) cb(disp, 0, total ? total : 1, ud);
+    int rc = copy_rec_p(src, dst, 0, cb, ud, &done, total ? total : 1, disp);
+    if (cb) cb(disp, done, total ? total : 1, ud);
+    return rc;
+}
+
+
 int fops_move(const char *src, const char *dst)
 {
+    return fops_move_p(src, dst, NULL, NULL);
+}
+
+
+int fops_move_p(const char *src, const char *dst, FopsProg cb, void *ud)
+{
+    if (!src || !dst) { errno = EINVAL; return -1; }
     if (rename(src, dst) == 0) return 0;
     if (errno != EXDEV) return -1;
-    if (fops_copy(src, dst) != 0) return -1;
+    if (fops_copy_p(src, dst, cb, ud) != 0) return -1;
     return fops_delete(src);
 }

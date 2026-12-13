@@ -1,0 +1,12 @@
+{
+  "batch": "4b",
+  "share_globals": false,
+  "modules": {
+    "render": [
+      "render",
+      "bg_build",
+      "prewarm_step",
+      "prewarm_pages"
+    ]
+  }
+}

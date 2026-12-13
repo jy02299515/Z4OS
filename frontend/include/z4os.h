@@ -98,6 +98,7 @@ typedef struct { int r; Uint32 color; SDL_Texture *t; } Circ;
 typedef struct { int w, h, alpha, radius; SDL_Texture *t; } Grad;
 typedef struct { const char *label; const char *sub; const char *script; const char *needs; } EmuEnt;
 typedef struct { const char *label; const char *out; float w; int kind; } OskKey;
+typedef void (*FopsProg)(const char *name, unsigned long long done, unsigned long long total, void *ud);
 
 typedef struct { char path[256]; SDL_Texture *t; } IccEnt;
 

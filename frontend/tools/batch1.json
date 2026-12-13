@@ -1,0 +1,86 @@
+{
+  "batch": 1,
+  "share_globals": true,
+  "export_ccpy": true,
+  "modules": {
+    "sysfs": [
+      "read_int_file",
+      "read_has",
+      "refresh_status",
+      "sysfs_write_str"
+    ],
+    "json": [
+      "json_int",
+      "json_str",
+      "json_bool",
+      "json_str_of",
+      "json_int_of",
+      "json_field"
+    ],
+    "platform": [
+      "load_platform"
+    ],
+    "gfx": [
+      "px",
+      "clut_build",
+      "gcol",
+      "setc",
+      "fillr",
+      "rectv",
+      "rectv_a",
+      "inside_rr_xy",
+      "inside_inner",
+      "rr_tex_ex",
+      "card",
+      "card_border",
+      "card_alpha",
+      "shadow_tex",
+      "shadow",
+      "shadow_side",
+      "aa_circle",
+      "grad_tex",
+      "gradient_scrim",
+      "color_apply"
+    ],
+    "text": [
+      "load_fonts",
+      "font_for",
+      "text_tex_b",
+      "text_tex",
+      "text_b",
+      "text",
+      "text_w",
+      "text_w_b",
+      "text_hh",
+      "text_cy",
+      "text_cy_b",
+      "text_ccy_b",
+      "text_ccy",
+      "utf8_len"
+    ],
+    "theme": [
+      "icon_tex",
+      "icon_draw",
+      "col"
+    ],
+    "i18n": [
+      "zh_strip",
+      "zh_load",
+      "zh_key",
+      "zh_val"
+    ],
+    "coreopts": [
+      "common_load",
+      "copt_is_common",
+      "coreopts_visible"
+    ],
+    "display": [
+      "disp_label_of",
+      "disp_val_of",
+      "disp_opt",
+      "disp_json_key",
+      "disp_load",
+      "disp_save"
+    ]
+  }
+}

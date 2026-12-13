@@ -405,6 +405,7 @@ int main(int argc, char **argv)
         const char *fd = getenv("Z4OS_FILES_DIR");
         if (fd && fd[0]) files_open_at(fd); else files_open_root();
         if (getenv("Z4OS_FILES_MENU")) files_menu_key();
+        if (getenv("Z4OS_FILES_PROG")) files_progtest();
     }
     if (getenv("Z4OS_INPUTTEST")) { tab = 4; input_test_open = 1; }
     if (getenv("Z4OS_OSK_SHIFT")) { overlay = 1; set_cat = 3; osk_purpose = 1; osk_open = 1; osk_layer = 1; osk_focus = 100; }

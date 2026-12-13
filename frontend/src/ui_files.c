@@ -27,6 +27,7 @@ static char  fm_pending[FM_PATH];
 static int   fm_pending_dir;
 
 static void fm_load(void);
+static void fm_fit(char *out, size_t n, const char *in, int maxw, int size);
 
 
 static int fm_in_root(const char *p)
@@ -65,6 +66,65 @@ static const char *fm_base(const char *p)
 {
     const char *s = strrchr(p, '/');
     return s ? s + 1 : p;
+}
+
+
+static int fm_prog_active;
+static unsigned long long fm_prog_done, fm_prog_total;
+static char fm_prog_name[256];
+static Uint32 fm_prog_t;
+
+static void fm_draw_progress(int move)
+{
+    R panel = { (P.w - px(620)) / 2, (P.h - px(230)) / 2, px(620), px(230) };
+    shadow(panel, px(18), px(10), 140);
+    card(panel, px(18), 0x151922);
+    card_border(panel, px(18), C_LINE, 2);
+
+    text_b(move ? "正在移动" : "正在复制", panel.x + px(28), panel.y + px(22), 18, C_TXT);
+
+    char fit[256];
+    fm_fit(fit, sizeof(fit), fm_prog_name[0] ? fm_prog_name : "正在统计大小…", panel.w - px(56), 12);
+    text(fit, panel.x + px(28), panel.y + px(62), 12, C_DIM);
+
+    unsigned long long total = fm_prog_total ? fm_prog_total : 1;
+    int pct = (int)(fm_prog_done * 100 / total);
+    if (pct > 100) pct = 100;
+    R track = { panel.x + px(28), panel.y + px(102), panel.w - px(56), px(18) };
+    card(track, px(9), C_CARD2);
+    if (pct > 0) {
+        R fill = { track.x, track.y, track.w * pct / 100, track.h };
+        if (fill.w < px(18)) fill.w = px(18);
+        card(fill, px(9), C_ACC);
+    }
+
+    char sz[96];
+    if (fm_prog_total == 0) snprintf(sz, sizeof(sz), "准备中…");
+    else {
+        char a[24], b[24];
+        human_size(fm_prog_done, a, sizeof(a));
+        human_size(fm_prog_total, b, sizeof(b));
+        snprintf(sz, sizeof(sz), "%.20s / %.20s   %d%%", a, b, pct);
+    }
+    text(sz, panel.x + px(28), panel.y + px(132), 12, C_DIM);
+    text("请勿关机或拔卡", panel.x + panel.w - px(28) - text_w("请勿关机或拔卡", 11),
+         panel.y + px(132), 11, C_DIM);
+}
+
+
+static void fm_prog_cb(const char *name, unsigned long long done, unsigned long long total, void *ud)
+{
+    (void)ud;
+    fm_prog_done = done;
+    if (total) fm_prog_total = total;
+    if (name && name[0]) snprintf(fm_prog_name, sizeof(fm_prog_name), "%.200s", fm_base(name));
+    Uint32 now = SDL_GetTicks();
+    if (now - fm_prog_t < 80) return;
+    fm_prog_t = now;
+    last_input = now;
+    SDL_PumpEvents();
+    fm_draw_progress(fm_mode == 2);
+    SDL_RenderPresent(ren);
 }
 
 
@@ -180,9 +240,7 @@ void files_open_root(void)
     fm_menu = 0;
     fm_confirm = 0;
     fm_root_sel = 0;
-    snprintf(fm_cwd, sizeof(fm_cwd), "%s/ROM", FM_ROOT);
-    struct stat st;
-    if (lstat(fm_cwd, &st) != 0) snprintf(fm_cwd, sizeof(fm_cwd), "%s", FM_ROOT);
+    snprintf(fm_cwd, sizeof(fm_cwd), "%s", FM_ROOT);
     files_open = 1;
     fm_load();
     page_dirty = 1;
@@ -270,7 +328,16 @@ static void fm_copy_here(void)
             return;
         }
     }
-    int rc = (fm_mode == 2) ? fops_move(fm_pending, dst) : fops_copy(fm_pending, dst);
+    fm_prog_active = 1;
+    fm_prog_done = 0;
+    fm_prog_total = 0;
+    snprintf(fm_prog_name, sizeof(fm_prog_name), "正在统计大小…");
+    fm_prog_t = 0;
+    fm_draw_progress(fm_mode == 2);
+    SDL_RenderPresent(ren);
+    int rc = (fm_mode == 2) ? fops_move_p(fm_pending, dst, fm_prog_cb, NULL)
+                            : fops_copy_p(fm_pending, dst, fm_prog_cb, NULL);
+    fm_prog_active = 0;
     toast_set(rc == 0 ? (fm_mode == 2 ? "已移动" : "已复制") : "操作失败（空间不足或文件被占用）");
     fm_mode = 0;
     fm_pending[0] = 0;
@@ -310,6 +377,18 @@ static void fm_start_mkdir(void)
     osk_focus = 100;
     osk_purpose = 13;
     fm_menu = 0;
+    page_dirty = 1;
+    dirty = 1;
+}
+
+
+void files_progtest(void)
+{
+    fm_mode = 0;
+    fm_prog_active = 1;
+    fm_prog_done = 12345678ULL;
+    fm_prog_total = 45678901ULL;
+    snprintf(fm_prog_name, sizeof(fm_prog_name), "SEVEN DAYS Strange Locked-Room Life.ISO");
     page_dirty = 1;
     dirty = 1;
 }
@@ -538,6 +617,11 @@ void page_files(void)
 {
     if (!files_open) return;
 
+    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(ren, 0, 0, 0, 170);
+    SDL_Rect full = { 0, 0, P.w, P.h };
+    SDL_RenderFillRect(ren, &full);
+
     int pw = px(760), ph = px(512);
     R p = { (P.w - pw) / 2, (P.h - ph) / 2, pw, ph };
     shadow(p, px(18), px(10), 120);
@@ -598,6 +682,8 @@ void page_files(void)
             text_cy(items[i], r.x + px(14), r.y + r.h / 2, 14, i == fm_menu_sel ? C_TXT : 0xd6dcea);
         }
     }
+
+    if (fm_prog_active) fm_draw_progress(fm_mode == 2);
 
     if (fm_confirm) {
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);

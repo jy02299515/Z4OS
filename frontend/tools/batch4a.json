@@ -1,0 +1,26 @@
+{
+  "batch": "4a",
+  "share_globals": false,
+  "modules": {
+    "nav": [
+      "reg",
+      "focus_reset",
+      "cx_of",
+      "cy_of",
+      "jump_chips",
+      "cycle_system",
+      "focus_find",
+      "tab_focus_sync",
+      "nav"
+    ],
+    "action": [
+      "activate",
+      "go_back"
+    ],
+    "launch": [
+      "launch_game",
+      "need_of_sys",
+      "gpu_of_sys"
+    ]
+  }
+}

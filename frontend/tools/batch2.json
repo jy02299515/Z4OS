@@ -1,0 +1,135 @@
+{
+  "batch": 2,
+  "share_globals": false,
+  "modules": {
+    "library": [
+      "xml_tag",
+      "parse_gamelist",
+      "has_rom_ext",
+      "dir_has_file",
+      "dir_has_ext",
+      "detect_engine",
+      "add_game_dir",
+      "add_game_ex",
+      "add_game",
+      "add_disc_dir"
+    ],
+    "ports": [
+      "port_find_script",
+      "add_port_dir",
+      "add_port_script",
+      "scan_port_dirs",
+      "icon_fill_tex"
+    ],
+    "apps_scan": [
+      "soft_add",
+      "scan_apps_dir",
+      "scan_softs",
+      "scan_sys_dir",
+      "sys_rank",
+      "cmp_games",
+      "scan_library",
+      "launch_script"
+    ],
+    "cover": [
+      "pool_cmp",
+      "pool_scan",
+      "cover_pool_path",
+      "warm_covers",
+      "cover_thumb_path",
+      "downscale_rgba",
+      "cover_get",
+      "draw_cover",
+      "cover_title"
+    ],
+    "hud": [
+      "clock_str",
+      "draw_battery",
+      "hud_top",
+      "hud_bottom"
+    ],
+    "favorites": [
+      "favs_load",
+      "fav_find",
+      "favs_save",
+      "fav_toggle_focused",
+      "ci_contains",
+      "sys_count",
+      "chip_ok",
+      "refilter",
+      "cmp_str",
+      "build_index"
+    ],
+    "recent": [
+      "recent_load",
+      "recent_save",
+      "recent_push",
+      "session_save",
+      "session_load"
+    ],
+    "input": [
+      "pad_open",
+      "pad_read",
+      "power_open_dev",
+      "power_tick",
+      "power_read",
+      "vol_open_dev",
+      "vol_read",
+      "draw_volume_osd"
+    ],
+    "settings": [
+      "settings_load",
+      "settings_save",
+      "idle_apply",
+      "volume_apply",
+      "brightness_apply"
+    ],
+    "gamma": [
+      "gamma_init",
+      "gamma_apply"
+    ],
+    "sfx": [
+      "sfx_init",
+      "sfx_play",
+      "sfx_move_play",
+      "sfx_ok_play",
+      "sfx_back_play"
+    ],
+    "toast": [
+      "toast_set",
+      "toast_set_ms"
+    ],
+    "osk": [
+      "osk_rows",
+      "osk_layout",
+      "osk_draw",
+      "osk_nav",
+      "osk_activate"
+    ],
+    "wifi": [
+      "hex_unescape",
+      "wifi_clean_ssid",
+      "wifi_status_load",
+      "wifi_scan_start",
+      "wifi_scan_read",
+      "wifi_connect",
+      "net_state_load"
+    ],
+    "vt": [
+      "vt_set_graphics",
+      "paint_splash"
+    ],
+    "cpu": [
+      "cpu_set_gov",
+      "cpu_status_load",
+      "cpu_boot_sync",
+      "cpu_boost_for_game",
+      "cpu_mode_apply"
+    ],
+    "gpu": [
+      "devfreq_set",
+      "gpu_ddr_boost",
+      "gpu_ddr_restore"
+    ]
+  }
+}
