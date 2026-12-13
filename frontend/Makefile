@@ -8,7 +8,7 @@ PKG     ?= sdl2 SDL2_ttf
 CFLAGS  ?= -O2 -g -Wall -Wextra -Wmissing-prototypes -Wstrict-prototypes \
            -Wno-unused-parameter -Wno-sign-compare
 CFLAGS  += -Iinclude -Ivendor $(shell pkg-config --cflags $(PKG) libdrm 2>/dev/null)
-LDLIBS  ?= $(shell pkg-config --libs $(PKG) 2>/dev/null) -ldrm -lm
+LDLIBS  ?= $(shell pkg-config --libs $(PKG) 2>/dev/null) -ldrm -lm -lpthread
 
 SRC := $(wildcard src/*.c)
 OBJ := $(SRC:src/%.c=build/%.o)
@@ -28,7 +28,7 @@ DEV_CC      ?= $(BR_HOST)/bin/aarch64-buildroot-linux-gnu-gcc
 DEV_SYSROOT ?= $(BR_HOST)/aarch64-buildroot-linux-gnu/sysroot
 DEV_CFLAGS  := -O2 -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare \
                -Iinclude -I"$(CURDIR)/vendor" -ffile-prefix-map=src/app.c=z4os-shell.c -ffile-prefix-map=$(CURDIR)/src/app.c=z4os-shell.c -I$(DEV_SYSROOT)/usr/include -I$(DEV_SYSROOT)/usr/include/SDL2 -I$(DEV_SYSROOT)/usr/include/libdrm
-DEV_LIBS    := -L$(DEV_SYSROOT)/usr/lib -lSDL2 -lSDL2_ttf -lGLESv2 -ldrm -lm
+DEV_LIBS    := -L$(DEV_SYSROOT)/usr/lib -lSDL2 -lSDL2_ttf -lGLESv2 -ldrm -lm -lpthread
 dev:
 	mkdir -p build-dev
 	$(DEV_CC) $(DEV_CFLAGS) $(SRC) -o build-dev/z4os-ui $(DEV_LIBS)

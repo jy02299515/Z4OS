@@ -562,6 +562,7 @@ int main(int argc, char **argv)
         }
         power_read();
         power_tick();
+        files_tick();
         vol_read();
         if ((autolaunch_idx >= 0 || autolaunch_sys[0]) && SDL_GetTicks() >= autolaunch_at) {
             int ai = autolaunch_idx;

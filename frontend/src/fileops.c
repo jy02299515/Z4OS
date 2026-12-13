@@ -1,6 +1,8 @@
 /* fileops —— 文件管理器的文件系统操作（只用于 ROM 卡） */
 #include "z4os.h"
 
+volatile int fops_cancel;   /* 1 = 请求取消复制 */
+
 int fops_isdir(const char *path)
 {
     struct stat st;
@@ -87,6 +89,7 @@ static int copy_file_p(const char *src, const char *dst, FopsProg cb, void *ud,
     static unsigned char buf[256 * 1024];
     int rc = 0;
     for (;;) {
+        if (fops_cancel) { rc = -2; break; }
         ssize_t n = read(in, buf, sizeof(buf));
         if (n == 0) break;
         if (n < 0) { rc = -1; break; }
@@ -141,6 +144,7 @@ static int copy_rec_p(const char *src, const char *dst, int depth, FopsProg cb, 
                       unsigned long long *done, unsigned long long total, const char *disp)
 {
     if (depth > 32) { errno = ELOOP; return -1; }
+    if (fops_cancel) return -2;
     struct stat st;
     if (lstat(src, &st) != 0) return -1;
     if (!S_ISDIR(st.st_mode)) return copy_file_p(src, dst, cb, ud, done, total, disp);

@@ -1,5 +1,6 @@
 /* ui_files —— 文件管理器（只在 ROM 卡内操作） */
 #include "z4os.h"
+#include <pthread.h>
 
 #define FM_ROOT   "/media/roms"
 #define FM_DIRN   4
@@ -73,6 +74,10 @@ static int fm_prog_active;
 static unsigned long long fm_prog_done, fm_prog_total;
 static char fm_prog_name[256];
 static Uint32 fm_prog_t;
+static pthread_t fm_th;
+static volatile int fm_thread_running, fm_thread_done, fm_thread_rc, fm_cancel_req;
+static int fm_thread_move;
+static char fm_thread_src[FM_PATH], fm_thread_dst[FM_PATH];
 
 static void fm_draw_progress(int move)
 {
@@ -122,9 +127,8 @@ static void fm_prog_cb(const char *name, unsigned long long done, unsigned long 
     if (now - fm_prog_t < 80) return;
     fm_prog_t = now;
     last_input = now;
-    SDL_PumpEvents();
-    fm_draw_progress(fm_mode == 2);
-    SDL_RenderPresent(ren);
+    page_dirty = 1;
+    dirty = 1;
 }
 
 
@@ -261,6 +265,7 @@ void files_close(void)
 
 void files_root_step(int d)
 {
+    if (fm_thread_running) return;
     fm_root_sel = (fm_root_sel + d + FM_DIRN) % FM_DIRN;
     snprintf(fm_cwd, sizeof(fm_cwd), "%s/%s", FM_ROOT, FM_DIRS[fm_root_sel]);
     struct stat st;
@@ -315,9 +320,50 @@ static void fm_start_copy(int move)
 }
 
 
+static void *fm_copy_worker(void *arg)
+{
+    (void)arg;
+    int rc = fm_thread_move ? fops_move_p(fm_thread_src, fm_thread_dst, fm_prog_cb, NULL)
+                            : fops_copy_p(fm_thread_src, fm_thread_dst, fm_prog_cb, NULL);
+    fm_thread_rc = rc;
+    fm_thread_done = 1;
+    return NULL;
+}
+
+
+void files_tick(void)
+{
+    if (!fm_thread_running) return;
+    if (fm_cancel_req) fops_cancel = 1;
+    if (!fm_thread_done) return;
+
+    pthread_join(fm_th, NULL);
+    fm_thread_running = 0;
+    fm_prog_active = 0;
+    int rc = fm_thread_rc;
+    if (rc == -2) {
+        fops_delete(fm_thread_dst);        /* 清理半截文件/目录 */
+        toast_set("已取消复制");
+    } else if (rc == 0) {
+        if (fm_thread_move) fops_delete(fm_thread_src);
+        toast_set(fm_thread_move ? "已移动" : "已复制");
+    } else {
+        toast_set("操作失败（空间不足或卡被拔出）");
+    }
+    fops_cancel = 0;
+    fm_cancel_req = 0;
+    fm_mode = 0;
+    fm_pending[0] = 0;
+    fm_load();
+    page_dirty = 1;
+    dirty = 1;
+}
+
+
 static void fm_copy_here(void)
 {
     if (fm_mode == 0 || !fm_pending[0]) return;
+    if (fm_thread_running) return;
     char dst[FM_PATH];
     fm_join(dst, sizeof(dst), fm_cwd, fm_base(fm_pending));
     if (!strcmp(dst, fm_pending)) { toast_set("源和目标是同一个位置"); return; }
@@ -328,20 +374,24 @@ static void fm_copy_here(void)
             return;
         }
     }
-    fm_prog_active = 1;
+
+    snprintf(fm_thread_src, sizeof(fm_thread_src), "%s", fm_pending);
+    snprintf(fm_thread_dst, sizeof(fm_thread_dst), "%s", dst);
+    fm_thread_move = (fm_mode == 2);
+    fm_thread_done = 0;
+    fm_thread_rc = 0;
+    fm_cancel_req = 0;
+    fops_cancel = 0;
     fm_prog_done = 0;
     fm_prog_total = 0;
-    snprintf(fm_prog_name, sizeof(fm_prog_name), "正在统计大小…");
+    fm_prog_name[0] = 0;
     fm_prog_t = 0;
-    fm_draw_progress(fm_mode == 2);
-    SDL_RenderPresent(ren);
-    int rc = (fm_mode == 2) ? fops_move_p(fm_pending, dst, fm_prog_cb, NULL)
-                            : fops_copy_p(fm_pending, dst, fm_prog_cb, NULL);
-    fm_prog_active = 0;
-    toast_set(rc == 0 ? (fm_mode == 2 ? "已移动" : "已复制") : "操作失败（空间不足或文件被占用）");
-    fm_mode = 0;
-    fm_pending[0] = 0;
-    fm_load();
+    if (pthread_create(&fm_th, NULL, fm_copy_worker, NULL) != 0) {
+        toast_set("无法启动复制线程");
+        return;
+    }
+    fm_thread_running = 1;
+    fm_prog_active = 1;
     page_dirty = 1;
     dirty = 1;
 }
@@ -397,6 +447,7 @@ void files_progtest(void)
 void files_new_folder(void)
 {
     if (!files_open) return;
+    if (fm_thread_running) return;
     fm_start_mkdir();
 }
 
@@ -464,6 +515,7 @@ static void fm_menu_run(int i)
 void files_menu_key(void)
 {
     if (!files_open) return;
+    if (fm_thread_running) return;
     if (fm_confirm) return;
     if (fm_menu) {
         fm_menu = 0;
@@ -481,6 +533,7 @@ void files_menu_key(void)
 
 void files_activate(void)
 {
+    if (fm_thread_running) return;
     if (fm_confirm) { fm_delete_now(); return; }
     if (fm_menu) { fm_menu_run(fm_menu_sel); return; }
     if (fm_mode) { fm_enter(); return; }
@@ -490,6 +543,13 @@ void files_activate(void)
 
 void files_back(void)
 {
+    if (fm_thread_running) {
+        fm_cancel_req = 1;
+        fops_cancel = 1;
+        toast_set("正在取消…");
+        dirty = 1;
+        return;
+    }
     if (fm_confirm) {
         fm_confirm = 0;
     } else if (fm_menu) {
