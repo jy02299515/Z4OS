@@ -168,7 +168,12 @@ void activate(void)
 void go_back(void)
 {
     /* 键盘优先：B = 退格，不能把下层的列表/页面关掉 */
-    if (osk_open) { if (osk_len > 0) osk_text[--osk_len] = 0; dirty = 1; page_dirty = 1; return; }
+    if (osk_open) {         /* B = 关闭键盘（退格用键盘上的虚拟键） */
+        osk_open = 0;
+        osk_purpose = 0;
+        dirty = 1; page_dirty = 1;
+        return;
+    }
     if (wifi_open) { wifi_open = 0; dirty = 1; page_dirty = 1; return; }
     if (input_test_open) { input_test_open = 0; dirty = 1; page_dirty = 1; return; }
     if (files_open) { files_back(); return; }
