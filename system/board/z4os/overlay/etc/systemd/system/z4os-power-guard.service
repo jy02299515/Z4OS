@@ -1,0 +1,18 @@
+[Unit]
+Description=Z4OS power policy: low-battery guard (warn 5% / poweroff 1%)
+# 电池耗尽时 PMIC 欠压会直接死机，需要这一层提前优雅关机。
+# 逻辑在 z4os-power.sh guard（电源策略单一入口）。
+After=multi-user.target
+DefaultDependencies=no
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/z4os-power.sh guard
+Restart=always
+RestartSec=5
+# 关机时不要被它拖住
+KillMode=process
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target

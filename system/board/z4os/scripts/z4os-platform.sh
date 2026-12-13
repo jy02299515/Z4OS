@@ -93,6 +93,16 @@ fi
 BATT=/sys/class/power_supply/battery
 [ -d "$BATT" ] || BATT=""
 
+# ?????????????????????? z4os-power-guard ? /run/z4os/battery-low?
+BAT_CAP=$(cat "$BATT/capacity" 2>/dev/null || echo 0)
+BAT_UV=$(cat "$BATT/voltage_now" 2>/dev/null || echo 0)
+BAT_ST=$(cat "$BATT/status" 2>/dev/null || echo Unknown)
+BAT_AC=$(cat /sys/class/power_supply/ac/online 2>/dev/null || echo 0)
+BAT_CHARGING=false
+{ [ "$BAT_AC" = "1" ] || [ "$BAT_ST" = "Charging" ] || [ "$BAT_ST" = "Full" ]; } && BAT_CHARGING=true
+BAT_LOW=false
+[ -f /run/z4os/battery-low ] && BAT_LOW=true
+
 # Mali 用户态驱动版本（多版本共存，可 per-app 选择）
 GPU_BLOBS=""
 GPU_DEFAULT=""
@@ -249,6 +259,8 @@ cat > "$TMP" <<EOF
   "rom_layout": "$ROM_LAYOUT",
   "rom_label": "$ROM_LABEL",
   "battery": "$BATT",
+  "battery_state": { "cap": $BAT_CAP, "voltage_uv": $BAT_UV, "status": "$BAT_ST",
+                     "charging": $BAT_CHARGING, "low": $BAT_LOW },
   "gpu":     { "gles": "$GLES", "vulkan": "$VK", "vulkan_safe": "$VK_SAFE",
                "blobs": $GPU_BLOBS, "default": "$GPU_DEFAULT",
                "vulkan_push_descriptor": $VK_PUSH, "vulkan_descriptor_indexing": $VK_DI },

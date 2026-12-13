@@ -81,7 +81,7 @@ ATF / OP-TEE / DDR init / Mali libmali 均为闭源或再分发受限，**仓库
 
 | 项 | 处理 |
 |---|---|
-| initramfs 里写死的家用网段 `192.168.1.x` | 改为 `/boot/static-net.conf` 可选配置 |
+| initramfs 里写死的家用网段 `192.168.31.x` | 改为 `/boot/static-net.conf` 可选配置 |
 | `tools/test-mali-blob.sh` 写死设备 IP | 改环境变量 `Z4OS_IP` |
 | `board/scripts/usb-gadget.sh` 固定 MAC | 改为每次开机随机生成（02: 本地管理） |
 | `frontend/Makefile` 的 `/home/<user>` 路径 | 改 `$(HOME)` / `BR_HOST`（前端侧文件，已代为修正） |

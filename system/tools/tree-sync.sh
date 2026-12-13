@@ -12,7 +12,7 @@
 set -uo pipefail
 
 W="$HOME/z4os"
-G="${Z4OS_SRC:-$HOME/z4os}"
+G="/mnt/g/DSH工作区/Z4OS"
 DIRS="build board tools"
 MODE="${1:-check}"
 
