@@ -193,6 +193,59 @@ const char *detect_engine(const char *path)
 
 /* 整个目录算一个游戏（rom 就是目录路径） */
 
+static int ci_has(const char *hay, const char *needle)
+{
+    if (!needle[0]) return 1;
+    size_t nl = strlen(needle);
+    for (const char *p = hay; *p; p++) {
+        size_t i = 0;
+        while (i < nl && p[i] && tolower((unsigned char)p[i]) == tolower((unsigned char)needle[i])) i++;
+        if (i == nl) return 1;
+    }
+    return 0;
+}
+
+
+/* 搜索匹配：原文子串（忽略大小写）或拼音首字母子串。
+ * 例：塞尔达 → "sed"；超级马里奥 → "cjmwa"；Super Mario → "supermario"。 */
+int search_match(const char *name, const char *q)
+{
+    if (!name || !q || !q[0]) return 1;
+    if (ci_has(name, q)) return 1;
+
+    char ini[256];
+    size_t n = 0;
+    const unsigned char *p = (const unsigned char *)name;
+    while (*p && n + 2 < sizeof(ini)) {
+        if (*p < 0x80) {
+            if (isalnum(*p)) ini[n++] = (char)tolower(*p);
+            p++;
+            continue;
+        }
+        unsigned cp = 0;
+        int len = 0;
+        if ((*p & 0xE0) == 0xC0) { cp = *p & 0x1F; len = 2; }
+        else if ((*p & 0xF0) == 0xE0) { cp = *p & 0x0F; len = 3; }
+        else if ((*p & 0xF8) == 0xF0) { cp = *p & 0x07; len = 4; }
+        else { p++; continue; }
+        if (len > 1) {
+            for (int i = 1; i < len; i++) {
+                if ((p[i] & 0xC0) != 0x80) { len = 0; break; }
+                cp = (cp << 6) | (p[i] & 0x3F);
+            }
+        }
+        if (len == 0) { p++; continue; }
+        if (cp >= 0x3400 && cp <= 0x9FFF) {
+            unsigned char v = PY_INIT[cp - 0x3400];
+            if (v) ini[n++] = (char)('a' + v - 1);
+        }
+        p += len;
+    }
+    ini[n] = 0;
+    return ci_has(ini, q);
+}
+
+
 void add_game_dir(const char *sysdir, const char *sys, const char *dname)
 {
     if (ngames >= MAX_GAMES) return;

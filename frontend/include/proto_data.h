@@ -33,6 +33,8 @@ void add_game_ex(const char *sysdir, const char *sys, const char *fname, int che
 extern const unsigned short GBK_UNI[23940];
 int utf8_valid(const char *s);
 void utf8_display(const char *in, char *out, size_t n);
+extern const unsigned char PY_INIT[27648];
+int search_match(const char *name, const char *q);
 void add_port_dir(const char *dir, const char *dirname, const char *sys);
 void add_port_script(const char *script, const char *stem, const char *base);
 void build_index(void);

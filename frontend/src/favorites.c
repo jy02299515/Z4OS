@@ -96,7 +96,7 @@ void refilter(void)
     const char *want = (sel_chip == 0) ? "" : ROMSYS[sel_chip];
     for (int i = 0; i < ngames; i++) {
         if (want[0] && strcasecmp(games[i].sys, want) != 0) continue;
-        if (search_str[0] && !ci_contains(games[i].name, search_str)) continue;
+        if (search_str[0] && !search_match(games[i].name, search_str)) continue;
         filt[nfilt++] = i;
     }
     if (sel_game >= nfilt) sel_game = nfilt ? nfilt - 1 : 0;
