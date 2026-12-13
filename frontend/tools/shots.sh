@@ -61,9 +61,9 @@ shot core_ztest   Z4OS_TAB=3 Z4OS_CORE=ztest
 shot coreview_ztest Z4OS_TAB=3 Z4OS_CORE=ztest Z4OS_COREVIEW=1
 
 # B 级（用固定 profile 后确定，容差 0.05%）
-shot settings     Z4OS_OVERLAY=1
-shot setlock_0    Z4OS_SETLOCK=0
-shot setlock_5    Z4OS_SETLOCK=5
+shot settings     Z4OS_TAB=0 Z4OS_OVERLAY=1
+shot setlock_0    Z4OS_TAB=0 Z4OS_SETLOCK=0
+shot setlock_5    Z4OS_TAB=0 Z4OS_SETLOCK=5
 shot tab0         Z4OS_TAB=0
 shot tab1         Z4OS_TAB=1
 
@@ -71,10 +71,10 @@ shot tab1         Z4OS_TAB=1
 shot tab2         Z4OS_TAB=2
 shot tab3         Z4OS_TAB=3
 shot tab4         Z4OS_TAB=4
-shot power        Z4OS_POWER=1
-shot sysinfo      Z4OS_SYSINFO=1
-shot net          Z4OS_NET=1
-shot toast        Z4OS_TOAST=hello
-shot wifi         Z4OS_WIFI=1
+shot power        Z4OS_TAB=0 Z4OS_POWER=1
+shot sysinfo      Z4OS_TAB=0 Z4OS_SYSINFO=1
+shot net          Z4OS_TAB=0 Z4OS_NET=1
+shot toast        Z4OS_TAB=0 Z4OS_TOAST=hello
+shot wifi         Z4OS_TAB=0 Z4OS_WIFI=1
 
 echo "  完成 → $OUT/"
