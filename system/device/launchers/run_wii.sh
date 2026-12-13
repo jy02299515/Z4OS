@@ -51,15 +51,24 @@ else
     echo "dolphin: 缺少 gptokeyb，输入可能无效" >&2
 fi
 
-# Z4OS_SAVES_SWITCH：有卡 → 存档/NAND 放卡；无卡 → 回落 /data 默认
+# Z4OS_SAVES_SWITCH：有卡 → GC/Wii 存档目录软链到卡；无卡 → 换回 /data 真实目录
 INI="$HOME_DIR/.config/dolphin-emu/Dolphin.ini"
+GC="$HOME_DIR/.local/share/dolphin-emu/GC"
+WII="$HOME_DIR/.local/share/dolphin-emu/Wii"
+CARD=/media/roms/SAVES/dolphin
 if grep -q '"rom_mounted": *true' /run/z4os/platform.json 2>/dev/null && [ -d /media/roms/SAVES ]; then
-    mkdir -p /media/roms/SAVES/dolphin/gci /media/roms/SAVES/dolphin/wii 2>/dev/null
-    sed -i 's|^MemcardAPath = .*|MemcardAPath = /media/roms/SAVES/dolphin/MemoryCardA.JAP.raw|' "$INI" 2>/dev/null
-    sed -i 's|^MemcardBPath = .*|MemcardBPath = /media/roms/SAVES/dolphin/MemoryCardB.JAP.raw|' "$INI" 2>/dev/null
-    sed -i 's|^NANDRootPath = .*|NANDRootPath = /media/roms/SAVES/dolphin/wii|' "$INI" 2>/dev/null
-    sed -i 's|^GCIFolderAPath = .*|GCIFolderAPath = /media/roms/SAVES/dolphin/gci|' "$INI" 2>/dev/null
+    mkdir -p "$CARD/gc" "$CARD/wii" "$CARD/gci" 2>/dev/null
+    if [ -e "$GC" ] && [ ! -L "$GC" ]; then cp -a "$GC/." "$CARD/gc/" 2>/dev/null; rm -rf "$GC"; fi
+    if [ -e "$WII" ] && [ ! -L "$WII" ]; then cp -a "$WII/." "$CARD/wii/" 2>/dev/null; rm -rf "$WII"; fi
+    [ -L "$GC" ] || ln -s "$CARD/gc" "$GC"
+    [ -L "$WII" ] || ln -s "$CARD/wii" "$WII"
+    sed -i 's|^MemcardAPath = .*|MemcardAPath = /media/roms/SAVES/dolphin/gc/MemoryCardA.JAP.raw|' "$INI" 2>/dev/null
+    sed -i 's|^MemcardBPath = .*|MemcardBPath = /media/roms/SAVES/dolphin/gc/MemoryCardB.JAP.raw|' "$INI" 2>/dev/null
+    sed -i 's|^NANDRootPath = .*|NANDRootPath = '"$CARD"'/wii|' "$INI" 2>/dev/null
+    sed -i 's|^GCIFolderAPath = .*|GCIFolderAPath = '"$CARD"'/gci|' "$INI" 2>/dev/null
 else
+    [ -L "$GC" ] && { rm -f "$GC"; mkdir -p "$GC"; }
+    [ -L "$WII" ] && { rm -f "$WII"; mkdir -p "$WII"; }
     sed -i 's|^MemcardAPath = .*|MemcardAPath = |' "$INI" 2>/dev/null
     sed -i 's|^MemcardBPath = .*|MemcardBPath = |' "$INI" 2>/dev/null
     sed -i 's|^NANDRootPath = .*|NANDRootPath = |' "$INI" 2>/dev/null
