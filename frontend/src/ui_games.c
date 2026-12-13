@@ -6,8 +6,8 @@ void search_open_osk(void)
 {
     if (osk_open || files_open || core_open || about_open || sysinfo_open || input_test_open || dirs_open) return;
     tab = 1;
-    snprintf(osk_text, sizeof(osk_text), "%s", search_str);
-    osk_len = (int)strlen(osk_text);
+    osk_text[0] = 0;             /* 每次重新搜索都从空开始 */
+    osk_len = 0;
     osk_open = 1;
     osk_layer = 0;
     osk_focus = 100;
