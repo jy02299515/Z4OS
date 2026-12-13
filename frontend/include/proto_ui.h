@@ -15,6 +15,9 @@ void coreopts_save(void);
 void coreopts_step(int dir);
 void dirs_load(void);
 void fs_usage(const char *path, char *out, size_t n);
+void storage_trim_dir(const char *dir, unsigned long long max_bytes, unsigned long long low_bytes,
+                      int max_files, int low_files);
+void storage_trim_all(void);
 int fops_isdir(const char *path);
 int fops_mkdir(const char *path);
 int fops_delete(const char *path);

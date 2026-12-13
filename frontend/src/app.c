@@ -289,6 +289,7 @@ int main(int argc, char **argv)
     signal(SIGINT, on_term);
 
     load_platform();
+    storage_trim_all();   /* 日志/缩略图配额（启动时裁剪可再生数据） */
     {
         const char *ov = getenv("Z4OS_ROM_ROOT");
         if (ov && ov[0]) snprintf(P.rom_root, sizeof(P.rom_root), "%s", ov);
