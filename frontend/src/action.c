@@ -48,18 +48,6 @@ void activate(void)
         }
         if (sf.act == 10) { set_cat = sf.idx; page_dirty = 1; dirty = 1; return; }
     }
-    if (search_open) {
-        if (nfocus == 0) return;
-        Focus f = focus[focus_idx];
-        if (f.act == 11) {
-            if (f.idx == 0) search_str[0] = 0;
-            else snprintf(search_str, sizeof(search_str), "%s", idx_labels[f.idx - 1]);
-            search_open = 0;
-            sel_game = 0;
-            dirty = 1;
-        }
-        return;
-    }
     if (nfocus == 0) return;
     Focus f = focus[focus_idx];
     if (getenv("Z4OS_TRACE_ACT"))
@@ -186,7 +174,6 @@ void go_back(void)
     }
     if (power_open) { power_open = 0; focus_idx = 0; if (tab == 1) want_game_focus = sel_game; page_dirty = 1; dirty = 1; return; }
     if (setting_lock) { setting_lock = 0; setting_lock_idx = -1; page_dirty = 1; dirty = 1; return; }
-    if (search_open) { search_open = 0; dirty = 1; return; }
     if (overlay) {
         if (nfocus > 0 && focus_idx < nfocus) {
             int act = focus[focus_idx].act;
@@ -197,6 +184,10 @@ void go_back(void)
         }
         overlay = 0;
         dirty = 1;
+        return;
+    }
+    if (tab == 1 && search_str[0]) {
+        search_apply("");
         return;
     }
     if (tab != 0) { tab = 0; focus_idx = 0; dirty = 1; return; }

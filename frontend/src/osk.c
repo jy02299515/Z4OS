@@ -111,6 +111,9 @@ void osk_activate(void)
         } else if (osk_purpose == 12 || osk_purpose == 13) {
             osk_open = 0;
             files_osk_done();
+        } else if (osk_purpose == 14) {
+            osk_open = 0;
+            search_apply(osk_text);
         } else {
             osk_open = 0;
         }

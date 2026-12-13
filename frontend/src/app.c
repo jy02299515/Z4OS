@@ -473,6 +473,35 @@ int main(int argc, char **argv)
             P.w, P.h, P.video_mode, SDL_GetCurrentVideoDriver(), info.name,
             pad_fd >= 0 ? "evdev" : "none", fonts[0] ? "ok" : "missing", ngames);
 
+    if (getenv("Z4OS_SEARCH")) {
+        tab = 1;
+        search_apply(getenv("Z4OS_SEARCH"));
+    }
+    if (getenv("Z4OS_BENCH_FLIP")) {
+        tab = 1;
+        sel_chip = 0;
+        const char *bc = getenv("Z4OS_BENCH_CHIP");
+        if (bc && bc[0]) {
+            for (int i = 0; i < NSYS; i++)
+                if (!strcasecmp(SYS[i], bc)) { sel_chip = i; break; }
+        }
+        refilter();
+        int n = atoi(getenv("Z4OS_BENCH_FLIP"));
+        if (n > 0 && nfilt > 0) {
+            for (int i = 0; i < n; i++) {
+                sel_game = (i * 4) % nfilt;
+                g_fr = (sel_game / 4) * 4;
+                page_dirty = 1;
+                dirty = 1;
+                Uint32 f0 = SDL_GetTicks();
+                render();
+                Uint32 fd = SDL_GetTicks() - f0;
+                if (i % 10 == 0 || fd > 150)
+                    fprintf(stderr, "z4os-shell: flip %d game=%d %ums ncov=%d ntex=%d cards=%d\n",
+                            i, sel_game, fd, ncov, ntex, ncards);
+            }
+        }
+    }
     if (getenv("Z4OS_BENCH")) {
         Uint32 b0 = SDL_GetTicks();
         Uint32 worst = 0;
@@ -602,7 +631,7 @@ int main(int argc, char **argv)
                 case SDLK_TAB: overlay = !overlay; dirty = 1; break;
                 case SDLK_q: tab = (tab + NTABS - 1) % NTABS; tab_focus_sync(); dirty = 1; break;
                 case SDLK_e: tab = (tab + 1) % NTABS; tab_focus_sync(); dirty = 1; break;
-                case SDLK_y: search_open = !search_open; dirty = 1; break;
+                case SDLK_y: search_open_osk(); break;
                 case SDLK_x: fav_toggle_focused(); break;
                 case SDLK_LEFTBRACKET: if (tab == 1) jump_chips(); break;
                 case SDLK_RIGHTBRACKET: if (tab == 1) cycle_system(1); break;

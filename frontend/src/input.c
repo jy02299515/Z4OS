@@ -67,7 +67,7 @@ void pad_read(void)
                 }
                 if (osk_open) { osk_open = 0; osk_purpose = 0; dirty = 1; page_dirty = 1; }
                 else if (files_open) { files_new_folder(); }
-                else { search_open = !search_open; dirty = 1; }
+                else { search_open_osk(); }
                 break;
             case 310: if (osk_open) break; if (files_open) { files_root_step(-1); sfx_move_play(); break; } tab = (tab + NTABS - 1) % NTABS; tab_focus_sync(); sfx_move_play(); dirty = 1; break;  /* L1 循环 */
             case 311: if (osk_open) break; if (files_open) { files_root_step(1); sfx_move_play(); break; } tab = (tab + 1) % NTABS; tab_focus_sync(); sfx_move_play(); dirty = 1; break;          /* R1 循环 */

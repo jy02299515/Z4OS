@@ -49,6 +49,8 @@ void page_input_test(void);
 void page_other(void);
 void page_power(void);
 void page_search(void);
+void search_open_osk(void);
+void search_apply(const char *s);
 void page_settings(void);
 void page_sysinfo(void);
 void page_wifi(void);

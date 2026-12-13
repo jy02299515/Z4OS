@@ -47,8 +47,7 @@ void render(void)
         if (tab != ltab || sel_chip != lchip || grid_fr() != lgame || search_open != lsearch ||
             overlay != lover || ngames != lng || nfav != lfav) {
             page_dirty = 1;
-            ltab = tab; lchip = sel_chip; lgame = grid_fr(); lsearch = search_open;
-            lover = overlay; lng = ngames; lfav = nfav;
+            ltab = tab; lchip = sel_chip; lgame = grid_fr();             lover = overlay; lng = ngames; lfav = nfav;
         }
         if (!page_tex)
             page_tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, P.w, P.h);
@@ -61,8 +60,7 @@ void render(void)
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
             SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
             SDL_RenderClear(ren);
-            if (search_open) page_search();
-            else {
+            {
                 if (tab == 0) page_home();
                 else if (tab == 1) page_games();
                 else if (tab == 2) page_apps();

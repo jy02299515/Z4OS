@@ -1,6 +1,47 @@
 /* ui_games —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
 
+/* 打开搜索键盘（Y / 键盘 Y）：预填当前关键词 */
+void search_open_osk(void)
+{
+    if (osk_open || files_open || core_open || about_open || sysinfo_open || input_test_open || dirs_open) return;
+    tab = 1;
+    snprintf(osk_text, sizeof(osk_text), "%s", search_str);
+    osk_len = (int)strlen(osk_text);
+    osk_open = 1;
+    osk_layer = 0;
+    osk_focus = 100;
+    osk_purpose = 14;
+    page_dirty = 1;
+    dirty = 1;
+}
+
+
+/* 应用搜索词：空串 = 清除；跨全部机种，焦点落到第一个结果 */
+void search_apply(const char *text)
+{
+    snprintf(search_str, sizeof(search_str), "%s", text ? text : "");
+    search_open = 0;
+    if (search_str[0]) {
+        sel_chip = 0;                 /* 全部机种 */
+        tab = 1;
+    }
+    refilter();
+    sel_game = 0;
+    g_fr = 0;
+    want_chip_focus = -1;
+    want_game_focus = nfilt > 0 ? 0 : -1;
+    page_dirty = 1;
+    dirty = 1;
+    if (search_str[0]) {
+        char msg[96];
+        snprintf(msg, sizeof(msg), "搜索「%s」：%d 个", search_str, nfilt);
+        toast_set(msg);
+    } else {
+        toast_set("已清除搜索");
+    }
+}
+
 void page_games(void)
 {
     int top = px(78);
@@ -16,10 +57,16 @@ void page_games(void)
     int x0 = gx0;
     g_rows_vis = rows_vis;
 
-    char cnt[48];
+    char cnt[96];
     refilter();
-    snprintf(cnt, sizeof(cnt), "共 %d 个", nfilt);
-    text_cy(cnt, P.w - px(34) - text_w(cnt, 14), top + px(6), 13, C_DIM);
+    if (search_str[0]) {
+        char kw[40];
+        snprintf(kw, sizeof(kw), "%s", search_str);
+        snprintf(cnt, sizeof(cnt), "搜索：%s · 共 %d 个", kw, nfilt);
+    } else {
+        snprintf(cnt, sizeof(cnt), "共 %d 个", nfilt);
+    }
+    text_cy(cnt, P.w - px(34) - text_w(cnt, 13), top + px(6), 13, C_DIM);
 
     int side_h = grid_h;
     R side = { px(14), gy, px(104), side_h };
