@@ -102,7 +102,7 @@ void cover_thumb_path(const char *src, char *out, size_t n)
     for (const unsigned char *p = (const unsigned char *)src; p && *p; p++) {
         h ^= *p; h *= 16777619UL;
     }
-    snprintf(out, n, "/data/cache/coverthumb/%08lx.png", h & 0xffffffffUL);
+    snprintf(out, n, "/data/cache/coverthumb/%08lx.jpg", h & 0xffffffffUL);
 }
 
 /* 简单 box 滤波降采样（RGBA） */
@@ -167,7 +167,7 @@ SDL_Texture *cover_get(const char *path)
             free(crop);
             if (access("/data/cache", F_OK) != 0) mkdir("/data/cache", 0755);
             if (access("/data/cache/coverthumb", F_OK) != 0) mkdir("/data/cache/coverthumb", 0755);
-            if (!stbi_write_png(thumb, COVER_TW, COVER_TH, 4, small, COVER_TW * 4))
+            if (!stbi_write_jpg(thumb, COVER_TW, COVER_TH, 4, small, 85))
                 fprintf(stderr, "z4os-shell: 缩略图写入失败 %s\n", thumb);
             data = small; tw = COVER_TW; th = COVER_TH;
         } else {
