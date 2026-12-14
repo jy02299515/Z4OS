@@ -137,6 +137,15 @@ static int vw_load_image(const char *path)
 }
 
 
+unsigned viewer_ui_fp(void)
+{
+    unsigned h = 2166136261u;
+    h = (h ^ (unsigned)vw_mode) * 16777619u;
+    h = (h ^ (unsigned)vw_top) * 16777619u;
+    return h;
+}
+
+
 void viewer_close(void)
 {
     if (vw_img) { SDL_DestroyTexture(vw_img); vw_img = NULL; }

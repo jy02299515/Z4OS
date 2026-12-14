@@ -51,7 +51,33 @@ void tab_focus_sync(void)
 }
 
 
-void nav(int dx, int dy)
+static void nav_impl(int dx, int dy);
+
+static unsigned nav_fp(void)
+{
+    unsigned h = 2166136261u;
+#define NAV_MIX(v) do { h = (h ^ (unsigned)(v)) * 16777619u; } while (0)
+    NAV_MIX(focus_idx); NAV_MIX(tab); NAV_MIX(sel_game); NAV_MIX(sel_chip);
+    NAV_MIX(sel_emu); NAV_MIX(sel_tile); NAV_MIX(sel_core);
+    NAV_MIX(g_fr); NAV_MIX(osk_focus); NAV_MIX(osk_layer);
+    NAV_MIX(wifi_sel); NAV_MIX(dirs_top); NAV_MIX(about_top);
+    NAV_MIX(core_sel); NAV_MIX(core_top); NAV_MIX(core_lock); NAV_MIX(core_view);
+    NAV_MIX(setting_lock); NAV_MIX(setting_lock_idx);
+    NAV_MIX(set_brightness); NAV_MIX(set_volume);
+    NAV_MIX(set_gamma_r); NAV_MIX(set_gamma_g); NAV_MIX(set_gamma_b);
+    NAV_MIX(set_standby); NAV_MIX(set_cpu_mode);
+    h = (h ^ files_ui_fp()) * 16777619u;
+    h = (h ^ viewer_ui_fp()) * 16777619u;
+    for (int i = 0; i < ncopts; i++) {
+        const unsigned char *p = (const unsigned char *)copts[i].cur;
+        while (p && *p) { h = (h ^ *p++) * 16777619u; }
+    }
+#undef NAV_MIX
+    return h;
+}
+
+
+static void nav_impl(int dx, int dy)
 {
     if (osk_open) { osk_nav(dx, dy); return; }   /* 键盘优先，否则方向键会跑到下层 */
     if (viewer_open) { viewer_nav(dx, dy); return; }
@@ -220,3 +246,11 @@ void nav(int dx, int dy)
 }
 
 
+
+
+void nav(int dx, int dy)
+{
+    unsigned a = nav_fp();
+    nav_impl(dx, dy);
+    nav_moved = (nav_fp() != a);
+}

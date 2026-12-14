@@ -31,6 +31,8 @@ void page_about(void);
 void page_apps(void);
 void page_coreopts(void);
 void page_dirs(void);
+unsigned files_ui_fp(void);
+unsigned viewer_ui_fp(void);
 void page_files(void);
 int viewer_open_path(const char *path);
 void viewer_close(void);

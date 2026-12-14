@@ -238,6 +238,19 @@ void files_open_at(const char *dir)
 }
 
 
+unsigned files_ui_fp(void)
+{
+    unsigned h = 2166136261u;
+    h = (h ^ (unsigned)fm_sel) * 16777619u;
+    h = (h ^ (unsigned)fm_top) * 16777619u;
+    h = (h ^ (unsigned)fm_mode) * 16777619u;
+    h = (h ^ (unsigned)fm_menu) * 16777619u;
+    h = (h ^ (unsigned)fm_menu_sel) * 16777619u;
+    h = (h ^ (unsigned)fm_confirm) * 16777619u;
+    return h;
+}
+
+
 void files_open_root(void)
 {
     fm_mode = 0;

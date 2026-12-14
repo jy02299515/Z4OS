@@ -134,6 +134,7 @@ int  sysinfo_open;
 int  dirs_open, dirs_top;
 int  files_open;
 int  viewer_open;
+int  nav_moved;
 char dirs_lines[200][128];
 int  dirs_n = -1;
 int  input_test_open;

@@ -125,6 +125,7 @@ extern int g_prewarm;
 extern unsigned g_text_miss, g_card_miss;
 extern Focus focus[MAX_FOCUS];
 extern int nfocus, focus_idx;
+extern int nav_moved;
 extern int running, dirty;
 extern int tab, sel_game, sel_chip, sel_emu, sel_tile, sel_core;
 extern int filt[MAX_GAMES];

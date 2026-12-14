@@ -26,7 +26,7 @@ void pad_repeat_tick(void)
     h_next = now + interval;
     h_count++;
     nav(h_dx, h_dy);
-    sfx_move_play();
+    if (nav_moved) sfx_move_play();
     last_input = now;
 }
 
@@ -126,10 +126,10 @@ void pad_read(void)
             case 315:
                 if (osk_open) { osk_open = 0; osk_purpose = 0; dirty = 1; page_dirty = 1; }
                 break;
-            case 103: case 544: nav(0, -1); sfx_move_play(); break;
-            case 108: case 545: nav(0, 1); sfx_move_play(); break;
-            case 105: case 546: nav(-1, 0); sfx_move_play(); break;
-            case 106: case 547: nav(1, 0); sfx_move_play(); break;
+            case 103: case 544: nav(0, -1); if (nav_moved) sfx_move_play(); break;
+            case 108: case 545: nav(0, 1); if (nav_moved) sfx_move_play(); break;
+            case 105: case 546: nav(-1, 0); if (nav_moved) sfx_move_play(); break;
+            case 106: case 547: nav(1, 0); if (nav_moved) sfx_move_play(); break;
             default: break;
             }
         }
