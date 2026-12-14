@@ -21,8 +21,8 @@ void pad_repeat_tick(void)
     if (!h_code) return;
     Uint32 now = SDL_GetTicks();
     if ((Sint32)(now - h_next) < 0) return;
-    Uint32 held = now - h_start;
-    Uint32 interval = held > 2500 ? 70 : 110;
+    (void)h_start;
+    Uint32 interval = 180;              /* 2026-12-15: 110/70 太快，改恒定 180ms */
     h_next = now + interval;
     h_count++;
     nav(h_dx, h_dy);
