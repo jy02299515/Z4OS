@@ -1,6 +1,35 @@
 /* input —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
 
+static int h_code, h_dx, h_dy, h_count;
+static Uint32 h_start, h_next;
+
+static int dpad_dir(int code, int *dx, int *dy)
+{
+    *dx = 0; *dy = 0;
+    if (code == 103 || code == 544) *dy = -1;
+    else if (code == 108 || code == 545) *dy = 1;
+    else if (code == 105 || code == 546) *dx = -1;
+    else if (code == 106 || code == 547) *dx = 1;
+    else return 0;
+    return 1;
+}
+
+
+void pad_repeat_tick(void)
+{
+    if (!h_code) return;
+    Uint32 now = SDL_GetTicks();
+    if ((Sint32)(now - h_next) < 0) return;
+    Uint32 held = now - h_start;
+    Uint32 interval = held > 2500 ? 70 : 110;
+    h_next = now + interval;
+    h_count++;
+    nav(h_dx, h_dy);
+    last_input = now;
+}
+
+
 void pad_open(void)
 {
     if (pad_fd < 0) pad_fd = open(P.gamepad, O_RDONLY | O_NONBLOCK);
@@ -34,6 +63,18 @@ void pad_read(void)
                 }
                 continue;
             }
+            if (ev[i].type == EV_KEY && ev[i].value == 0 && ev[i].code == h_code) {
+                /* 松手：若还有别的方向键按着，切换到它继续连发 */
+                int nc = 0, nx = 0, ny = 0;
+                for (int k = 0; k < 8 && !nc; k++) {
+                    static const int codes[8] = { 103, 108, 105, 106, 544, 545, 546, 547 };
+                    if (codes[k] != h_code && codes[k] <= KEY_MAX && pad_raw[codes[k]] == 1 &&
+                        dpad_dir(codes[k], &nx, &ny)) nc = codes[k];
+                }
+                if (nc) h_code = nc, h_dx = nx, h_dy = ny;
+                else h_code = 0;
+                continue;
+            }
             if (ev[i].type != EV_KEY || ev[i].value != 1) continue;
             if (power_open) {
                 int pc = ev[i].code;
@@ -41,6 +82,13 @@ void pad_read(void)
                       pc == 544 || pc == 545 || pc == 546 || pc == 547)) continue;
             }
             last_input = SDL_GetTicks();
+            {
+                int ddx = 0, ddy = 0;
+                if (dpad_dir(ev[i].code, &ddx, &ddy)) {
+                    h_code = ev[i].code; h_dx = ddx; h_dy = ddy;
+                    h_start = last_input; h_next = last_input + 400; h_count = 0;
+                }
+            }
             switch (ev[i].code) {
             case 305: activate(); sfx_ok_play(); break;     /* 物理 A */
             case 304: go_back(); sfx_back_play(); break;    /* 物理 B */
@@ -144,6 +192,18 @@ void vol_read(void)
     while ((n = read(vol_fd, ev, sizeof(ev))) > 0) {
         int cnt = (int)(n / sizeof(ev[0]));
         for (int i = 0; i < cnt; i++) {
+            if (ev[i].type == EV_KEY && ev[i].value == 0 && ev[i].code == h_code) {
+                /* 松手：若还有别的方向键按着，切换到它继续连发 */
+                int nc = 0, nx = 0, ny = 0;
+                for (int k = 0; k < 8 && !nc; k++) {
+                    static const int codes[8] = { 103, 108, 105, 106, 544, 545, 546, 547 };
+                    if (codes[k] != h_code && codes[k] <= KEY_MAX && pad_raw[codes[k]] == 1 &&
+                        dpad_dir(codes[k], &nx, &ny)) nc = codes[k];
+                }
+                if (nc) h_code = nc, h_dx = nx, h_dy = ny;
+                else h_code = 0;
+                continue;
+            }
             if (ev[i].type != EV_KEY || ev[i].value != 1) continue;
             if (ev[i].code == 115) set_volume += 5;
             else if (ev[i].code == 114) set_volume -= 5;

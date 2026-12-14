@@ -23,6 +23,7 @@ void osk_layout(R panel);
 void osk_nav(int dx, int dy);
 void pad_open(void);
 void pad_read(void);
+void pad_repeat_tick(void);
 void paint_splash(void);
 void power_open_dev(void);
 void power_read(void);

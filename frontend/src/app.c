@@ -548,6 +548,7 @@ int main(int argc, char **argv)
         int wait_ms = (now0 - last_input < 2000) ? 16 : 200;
         poll(pfds, npfd, wait_ms);
         pad_read();
+        pad_repeat_tick();
         /* CPU 切档后延迟刷新（后台命令，避免阻塞 UI） */
         if (cpu_refresh_at && (Sint32)(SDL_GetTicks() - cpu_refresh_at) >= 0) {
             cpu_refresh_at = 0;
