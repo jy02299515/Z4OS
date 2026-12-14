@@ -69,11 +69,11 @@ void pad_read(void)
                 else if (files_open) { files_new_folder(); }
                 else { search_open_osk(); }
                 break;
-            case 310: if (osk_open) break; if (files_open) { files_root_step(-1); sfx_move_play(); break; } tab = (tab + NTABS - 1) % NTABS; tab_focus_sync(); sfx_move_play(); dirty = 1; break;  /* L1 循环 */
-            case 311: if (osk_open) break; if (files_open) { files_root_step(1); sfx_move_play(); break; } tab = (tab + 1) % NTABS; tab_focus_sync(); sfx_move_play(); dirty = 1; break;          /* R1 循环 */
+            case 310: if (osk_open) break; if (viewer_open) { viewer_page(-1); sfx_move_play(); break; } if (files_open) { files_root_step(-1); sfx_move_play(); break; } tab = (tab + NTABS - 1) % NTABS; tab_focus_sync(); sfx_move_play(); dirty = 1; break;  /* L1 循环 */
+            case 311: if (osk_open) break; if (viewer_open) { viewer_page(1); sfx_move_play(); break; } if (files_open) { files_root_step(1); sfx_move_play(); break; } tab = (tab + 1) % NTABS; tab_focus_sync(); sfx_move_play(); dirty = 1; break;          /* R1 循环 */
             case 312: if (tab == 1) jump_chips(); break;
             case 313: if (tab == 1) cycle_system(1); break;
-            case 314: if (files_open) break; overlay = !overlay; dirty = 1; break;
+            case 314: if (files_open || viewer_open) break; overlay = !overlay; dirty = 1; break;
             case 315:
                 if (osk_open) { osk_open = 0; osk_purpose = 0; dirty = 1; page_dirty = 1; }
                 break;

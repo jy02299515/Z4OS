@@ -292,6 +292,7 @@ static void fm_enter(void)
         page_dirty = 1;
         dirty = 1;
     } else if (kind == 0) {
+        if (viewer_open_path(p)) { page_dirty = 1; dirty = 1; return; }
         char sz[32];
         human_size(fm_ent[fm_sel].size, sz, sizeof(sz));
         char msg[160];

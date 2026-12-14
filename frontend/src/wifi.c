@@ -66,7 +66,7 @@ void wifi_status_load(void)
 
 void wifi_scan_start(void)
 {
-    /* 系统侧 z4wifi 负责网卡/supplicant/解码；前端只跑命令读结果 */
+    /* 主线 z4wifi 负责网卡/supplicant/解码；前端只跑命令读结果 */
     if (system("sh -c 'z4wifi scan > /tmp/z4wifi_scan.txt 2>/dev/null' &") != 0) { }
     wifi_scanning = 1;
     wifi_scan_t0 = SDL_GetTicks();

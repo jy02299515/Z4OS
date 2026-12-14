@@ -133,6 +133,7 @@ int  about_open, about_top;
 int  sysinfo_open;
 int  dirs_open, dirs_top;
 int  files_open;
+int  viewer_open;
 char dirs_lines[200][128];
 int  dirs_n = -1;
 int  input_test_open;
@@ -474,6 +475,10 @@ int main(int argc, char **argv)
             P.w, P.h, P.video_mode, SDL_GetCurrentVideoDriver(), info.name,
             pad_fd >= 0 ? "evdev" : "none", fonts[0] ? "ok" : "missing", ngames);
 
+    if (getenv("Z4OS_VIEWER")) {
+        tab = 4;
+        viewer_open_path(getenv("Z4OS_VIEWER"));
+    }
     if (getenv("Z4OS_SEARCH")) {
         tab = 1;
         search_apply(getenv("Z4OS_SEARCH"));

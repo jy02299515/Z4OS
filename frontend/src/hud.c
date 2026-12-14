@@ -22,7 +22,8 @@ void draw_battery(int x, int cy, int w, int h, int pct, Uint32 col)
     int filled = (pct + 24) / 25;
     if (filled < 0) filled = 0;
     if (filled > 4) filled = 4;
-    for (int i = 0; i < 4; i++) {
+    int nkeys = viewer_open ? 2 : 4;
+    for (int i = 0; i < nkeys; i++) {
         R q = { body.x + pad + i * (cell + gap), body.y + pad, cell, body.h - 2 * pad };
         if (i < filled) rectv(q, col);
         else rectv_a(q, col, 70);
@@ -90,7 +91,7 @@ void hud_bottom(void)
     int cy = bar.y + bar.h / 2;
 
     int x = bar.x + px(18), r = px(12);
-    const char *la = files_open ? "进入" : "确认";
+    const char *la = viewer_open ? (viewer_is_text() ? "下一页" : "返回") : (files_open ? "进入" : "确认");
     const char *lb = "返回";
     const char *ly = files_open ? "新建" : "搜索";
     const char *lx = files_open ? "操作" : "收藏";
@@ -100,7 +101,8 @@ void hud_bottom(void)
         { 0xe0a94f, 0x1a1405, "Y", ly },
         { 0x5aa8e0, 0x06131c, "X", lx },
     };
-    for (int i = 0; i < 4; i++) {
+    int nkeys = viewer_open ? 2 : 4;
+    for (int i = 0; i < nkeys; i++) {
         aa_circle(x + r, cy, r, keys[i].col);
         text_ccy_b(keys[i].key, x + r, cy, 14, keys[i].fg);
         x += r * 2 + px(8);
@@ -109,7 +111,7 @@ void hud_bottom(void)
     }
 
     /* 右侧：齿轮 + SELECT（文件管理器里 SELECT 不可用，隐藏） */
-    if (!files_open) {
+    if (!files_open && !viewer_open) {
         const char *st = "SELECT";
         int sx = bar.x + bar.w - px(18) - text_w(st, 14);
         text_cy_b(st, sx, cy, 14, 0x9aa4b8);

@@ -76,7 +76,7 @@ void cpu_mode_apply(void)
     static const char *fargs[NCPU_MODE] = { "safe",  "off" };
     char cmd[192];
     /* 后台执行：mode 切换含电压调整 + platform 刷新（v25 约 600ms~数秒），
-     * 同步调用会把 UI 系统侧程堵住，表现为"切档卡住"。 */
+     * 同步调用会把 UI 主线程堵住，表现为"切档卡住"。 */
     snprintf(cmd, sizeof(cmd),
              "(z4os-cpu-oc mode %s >/dev/null 2>&1 || z4os-cpu-oc %s >/dev/null 2>&1) &",
              margs[mode], fargs[mode]);

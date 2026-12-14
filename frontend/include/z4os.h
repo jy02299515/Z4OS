@@ -190,6 +190,7 @@ extern int about_open, about_top;
 extern int sysinfo_open;
 extern int dirs_open, dirs_top;
 extern int files_open;
+extern int viewer_open;
 extern char dirs_lines[200][128];
 extern int dirs_n;
 extern int input_test_open;

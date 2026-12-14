@@ -4,6 +4,7 @@
 void activate(void)
 {
     if (osk_open) { osk_activate(); return; }   /* 键盘优先，否则 A 会去连 Wi-Fi */
+    if (viewer_open) { if (viewer_is_text()) viewer_page(1); else viewer_close(); return; }
     if (files_open) { files_activate(); return; }
     if (wifi_open) {
         if (wifi_n == 0) { wifi_scan_start(); return; }
@@ -164,6 +165,7 @@ void go_back(void)
     }
     if (wifi_open) { wifi_open = 0; dirty = 1; page_dirty = 1; return; }
     if (input_test_open) { input_test_open = 0; dirty = 1; page_dirty = 1; return; }
+    if (viewer_open) { viewer_close(); return; }
     if (files_open) { files_back(); return; }
     if (dirs_open) { dirs_open = 0; dirty = 1; page_dirty = 1; return; }
     if (sysinfo_open) { sysinfo_open = 0; dirty = 1; page_dirty = 1; return; }

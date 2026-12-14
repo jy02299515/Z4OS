@@ -65,7 +65,7 @@ void render(void)
                 else if (tab == 1) page_games();
                 else if (tab == 2) page_apps();
                 else if (tab == 3) { page_emu(); if (core_open) page_coreopts(); }
-                else { page_other(); if (about_open) page_about(); if (sysinfo_open) page_sysinfo(); if (dirs_open) page_dirs(); if (input_test_open) page_input_test(); if (files_open) page_files(); }
+                else { page_other(); if (about_open) page_about(); if (sysinfo_open) page_sysinfo(); if (dirs_open) page_dirs(); if (input_test_open) page_input_test(); if (files_open) page_files(); if (viewer_open) page_viewer(); }
                 if (overlay) { focus_reset(); page_settings(); }
                 if (wifi_open) page_wifi();
             }
@@ -88,7 +88,7 @@ void render(void)
         if (t >= 0 && t != focus_idx) focus_idx = t;
     }
     if (nfocus > 0 && focus_idx >= nfocus) focus_idx = 0;
-    if (nfocus > 0 && !core_open && !about_open && !sysinfo_open && !input_test_open && !wifi_open && !dirs_open && !files_open) {   /* 模态窗口（核心设置/关于）自己画高亮，否则焦点框会压上去 */
+    if (nfocus > 0 && !core_open && !about_open && !sysinfo_open && !input_test_open && !wifi_open && !dirs_open && !files_open && !viewer_open) {   /* 模态窗口（核心设置/关于）自己画高亮，否则焦点框会压上去 */
         R r = focus[focus_idx].r;
         int _fact = focus[focus_idx].act;
         if ((overlay && (_fact == 10 || _fact == 12 || _fact == 13 || _fact == 14)) || (_fact >= 20 && _fact <= 23)) {
