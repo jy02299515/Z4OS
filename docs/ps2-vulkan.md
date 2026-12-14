@@ -28,7 +28,7 @@
 | 隐式层 | `VkLayer_window_system_integration.json`（ARM WSI） |
 | **驱动 A：g29p1**（系统默认） | `arm_release_ver g29p1-12eac0`；**声明 apiVersion 1.3.303**；有 `sync2`、`dynamic_rendering`；**缺 `VK_EXT_descriptor_indexing`、缺 `VK_KHR_push_descriptor`** |
 | **驱动 B：malisx2 0.6.1** | Mesa 27 系独立实现（走 kbase `/dev/mali0`）；`driverInfo v1.r44p1-malisx2.0.6.1`；**device apiVersion 1.1.368**；**有 `VK_KHR_push_descriptor` (rev2)**、`VK_KHR_dynamic_rendering`、`dynamic_rendering_local_read`、`VK_KHR_wayland_surface`（rev6）、xcb、xlib、headless |
-| GPU 档位管理 | `z4os-gpu list|run`：现有 g29p1（默认）+ g29p1-11（Vulkan 1.1 视图）；g24p0 已被主线移除 |
+| GPU 档位管理 | `z4os-gpu list|run`：现有 g29p1（默认）+ g29p1-11（Vulkan 1.1 视图）；g24p0 已被系统侧移除 |
 
 ### ARMSX2 相关
 

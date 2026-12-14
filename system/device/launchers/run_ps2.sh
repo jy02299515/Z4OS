@@ -74,15 +74,6 @@ for p in $(ls /proc | grep -E '^[0-9]+$'); do
     [ "$(cat /proc/$p/comm 2>/dev/null)" = "gptokeyb" ] && kill -9 "$p" 2>/dev/null
 done
 
-# Z4OS_SAVES_SWITCH：有卡 → 存档放卡；无卡 → 回落 /data（相对路径）
-if grep -q '"rom_mounted": *true' /run/z4os/platform.json 2>/dev/null && [ -d /media/roms/SAVES ]; then
-    mkdir -p /media/roms/SAVES/ps2/memcards /media/roms/SAVES/ps2/sstates 2>/dev/null
-    sed -i 's|^MemoryCards = .*|MemoryCards = /media/roms/SAVES/ps2/memcards|' "$INI" 2>/dev/null
-    sed -i 's|^Savestates = .*|Savestates = /media/roms/SAVES/ps2/sstates|' "$INI" 2>/dev/null
-else
-    sed -i 's|^MemoryCards = .*|MemoryCards = memcards|' "$INI" 2>/dev/null
-    sed -i 's|^Savestates = .*|Savestates = sstates|' "$INI" 2>/dev/null
-fi
 echo "ps2: game=${GAME:-<界面>} qt=${QT_QPA_PLATFORM} vk=${VK_MODE}"
 if [ -n "$GAME" ]; then
     $RUN /apps/frontend/z4watch "$ROOT/AppRun" -batch -fastboot "$GAME"

@@ -3,7 +3,7 @@
 #
 # 凭据来源（按优先级）：
 #   1) /data/config/wpa.conf   用户在机器上连过的网络（由 z4wifi 维护）
-#   2) /boot/wpa.conf          工厂默认值（主线所有，前端禁止写）
+#   2) /boot/wpa.conf          工厂默认值（系统侧所有，前端禁止写）
 # 全过程写入 /boot/z4os-wifi.log，便于无串口时排查。
 #
 # v14（2026-12-06）：

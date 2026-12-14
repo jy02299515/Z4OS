@@ -81,8 +81,9 @@ temp() {
 
 # 实测等效频率（GHz）。注意：这是 120ms 的瞬时采样，空载时会很低（正常降频）
 measure_ghz() {
+    # 2026-12-14: cpuclk 改为 PMU 版，输出「实测 NNNN MHz」→ 转成 GHz 数值
     bin=$(cpuclk_bin) || { echo ""; return 0; }
-    "$bin" 120000000 2>/dev/null | sed -n 's/.*-> \([0-9.]*\) GHz.*/\1/p'
+    "$bin" 300 2>/dev/null | awk 'match($0, /[0-9]+ MHz/) { m=substr($0, RSTART, RLENGTH-4); printf "%.3f", m/1000; exit }'
 }
 
 verify_or_fallback() {
@@ -91,9 +92,9 @@ verify_or_fallback() {
     sleep 1
     ghz=$(measure_ghz)
     [ -n "$ghz" ] || return 0
-    if awk -v g="$ghz" 'BEGIN{exit !(g < 0.30)}'; then
+    if awk -v g="$ghz" 'BEGIN{exit !(g < 1.20)}'; then
         set_max "$SAFE_MAX"
-        echo "⚠ 高频档 ${want} 失效：实测 ${ghz} GHz（应 >0.35）→ 已回退 ${SAFE_MAX} MHz"
+        echo "⚠ 高频档 ${want} 失效：实测 ${ghz} GHz（应 >1.2）→ 已回退 ${SAFE_MAX} MHz"
         echo "$(date '+%Y-%m-%dT%H:%M:%S%z') fallback want=$want ghz=$ghz -> $SAFE_MAX" >> "$LOG" 2>/dev/null
         return 1
     fi
@@ -240,6 +241,15 @@ do_mode() {
     return 0
 }
 
+# 2026-12-14 实测：低电量（≤25%）时首次切到 2016 会掉到 ~390-590MHz；
+# 先切 1800 再切 2016（经过一次 OPP 切换）即可恢复到 ~2GHz。
+# 用在开机应用标准档/超频档的地方。
+set_high_toggle() {
+    set_max 1800000
+    sleep 1
+    set_max "$1"
+}
+
 do_boot() {
     if [ -f "$NOOC" ]; then
         echo "安全模式：/boot/no-oc 存在，保持标准档"
@@ -261,13 +271,13 @@ do_boot() {
                 break
             fi
             set_gov_perf
-            set_max "$MAX_OC"
+            set_high_toggle "$MAX_OC"
             verify_or_fallback "$MAX_OC" || true
             oc_apply_uv || true
             echo "开机应用：超频档 $(($(cur_max) / 1000)) MHz"
             ;;
         *)
-            set_max "$MAX_STOCK"
+            set_high_toggle "$MAX_STOCK"
             verify_or_fallback "$MAX_STOCK" || true
             echo "开机应用：标准档 $(($(cur_max) / 1000)) MHz"
             ;;

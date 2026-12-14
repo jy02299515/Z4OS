@@ -1,6 +1,6 @@
 ﻿# system/ —— 系统侧（Z4OS System）
 
-> 由主线维护。前端（`frontend/`）只依赖这里产出的镜像、设备脚本与 `platform.json`。
+> 由系统侧维护。前端（`frontend/`）只依赖这里产出的镜像、设备脚本与 `platform.json`。
 
 ## 目录
 

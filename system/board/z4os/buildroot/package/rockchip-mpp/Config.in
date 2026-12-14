@@ -1,0 +1,9 @@
+config BR2_PACKAGE_ROCKCHIP_MPP
+	bool "rockchip-mpp"
+	help
+	  Rockchip Media Process Platform (MPP) — hardware video codec library
+	  for the VPU (rkvdec/rkvenc).
+
+	  Needed by FFmpeg's rkmpp decoders: h264_rkmpp, hevc_rkmpp, vp8_rkmpp,
+	  vp9_rkmpp (FFmpeg configure --enable-rkmpp, needs rockchip_mpp >= 1.3.7
+	  and libdrm).

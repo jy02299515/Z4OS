@@ -1141,7 +1141,7 @@ int main(int argc, char **argv)
         }
     }
     /* mkxp-z 的 WASM 沙箱 Ruby 递归很深，8MB 默认栈会溢出（表现为无输出直接死）。
-     * 主线程栈在 exec 时确定，所以抬高 RLIMIT_STACK 后 re-exec 自己一次。 */
+     * 系统侧程栈在 exec 时确定，所以抬高 RLIMIT_STACK 后 re-exec 自己一次。 */
     {
         struct rlimit rl;
         if (getrlimit(RLIMIT_STACK, &rl) == 0) {

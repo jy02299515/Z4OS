@@ -172,5 +172,5 @@ sh frontend/tools/gate.sh baseline out
 ### 参与
 
 - 提交前：跑 `frontend/tests/smoke-test.sh` 与 `frontend/tools/gate.sh`；代码要求 `-Wall -Wextra` **0 警告**
-- `system/` 由主线维护；板级/驱动改动请附 dmesg 与测试记录
+- `system/` 由系统侧维护；板级/驱动改动请附 dmesg 与测试记录
 - 大改动请附截图（`Z4OS_SHOT=/tmp/x.png Z4OS_SHOT_EXIT=1`）

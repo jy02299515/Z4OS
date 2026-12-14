@@ -5,3 +5,4 @@
 
 source "$BR2_EXTERNAL_Z4OS_PATH/package/z4os-libmali/Config.in"
 source "$BR2_EXTERNAL_Z4OS_PATH/package/atk/Config.in"
+source "$BR2_EXTERNAL_Z4OS_PATH/package/rockchip-mpp/Config.in"

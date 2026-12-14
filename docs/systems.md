@@ -84,7 +84,7 @@
 
 1. ~~WiiWare 小游戏性能测试~~ ✅ 已完成：水晶防线 R2 满速（Speed 100% / 50fps）
 2. 每游戏设置功能（分辨率/后端/音量，见接续点设计草案）
-3. 系统级 ALSA dmix + 大缓冲兜底（建议主线）
+3. 系统级 ALSA dmix + 大缓冲兜底（建议系统侧）
 4. 4 个无素材机种补测试（Lynx/PCE/WS/easyrpg）
 5. WOLF 集成（另一会话）
 6. 官方 Dolphin arm64 阻塞点：X11 需要 `VK_KHR_xcb_surface`，当前驱动只有 wayland 表面

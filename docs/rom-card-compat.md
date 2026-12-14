@@ -1,6 +1,6 @@
-# 给主线：ROM 卡兼容需求（ROCKNIX / EmuELEC / Z4OS）
+# 给系统侧：ROM 卡兼容需求（ROCKNIX / EmuELEC / Z4OS）
 
-> 2026-12-12 ｜ 前端侧（lead）提需求 + 参考实现，主线负责进镜像
+> 2026-12-12 ｜ 前端侧（lead）提需求 + 参考实现，系统侧负责进镜像
 > 参考实现已在本仓库：`frontend/system/device/z4os-romcard.sh`、`z4os-romcard.service`
 > 已在真机用 **ROCKNIX 卡（STORAGE/ext4）** 与 **EmuELEC 卡（EEROMS/vfat）** 实测通过
 
@@ -92,7 +92,7 @@ LABEL=Z4OS-ROM  /media/roms  exfat  rw,noatime,nofail,...
 | ROCKNIX `STORAGE` ext4 | ✅ | `rocknix` | `bezels bios ebook psp` |
 | EmuELEC `EEROMS` vfat | ✅（手工指定设备） | 应判 `ee`（脚本待修一处判定顺序） | 系统目录（3do/amiga/arcade/…） |
 
-> 备注：EmuELEC 卡的 `layout` 判定还需确认——脚本里 `-d "$STAGE/roms"` 先于 `has_sys_dirs`，EE 卡根若有空 `roms/` 目录会误判成 rocknix。主线实现时请按"ROM 非空 → roms 非空 → 系统目录"顺序判定，别只看目录是否存在。
+> 备注：EmuELEC 卡的 `layout` 判定还需确认——脚本里 `-d "$STAGE/roms"` 先于 `has_sys_dirs`，EE 卡根若有空 `roms/` 目录会误判成 rocknix。系统侧实现时请按"ROM 非空 → roms 非空 → 系统目录"顺序判定，别只看目录是否存在。
 
 ## 四、验收标准
 
@@ -109,11 +109,11 @@ LABEL=Z4OS-ROM  /media/roms  exfat  rw,noatime,nofail,...
 - 跳过元数据目录：`System Volume Information`、`EE_DATA`、`BGM`、`bezels`、`ebook`、`shaders`、`configs`、`screenshots`、`images`、`videos`、`bios/bios` 等
 - 这样 EE 卡根布局不会把杂物当"系统"显示
 
-> 若主线暂时排不进镜像：前端可以加一个"启动时若 `/media/roms/ROM` 不存在则调用 `/apps/frontend/z4os-romcard.sh mount`"的兜底，但**首选**还是主线做进镜像（挂载必须早于前端）。
+> 若系统侧暂时排不进镜像：前端可以加一个"启动时若 `/media/roms/ROM` 不存在则调用 `/apps/frontend/z4os-romcard.sh mount`"的兜底，但**首选**还是系统侧做进镜像（挂载必须早于前端）。
 
 ---
 
-## 主线回复（2026-12-12 20:35）：方案已定，有 3 处冲突要一起处理
+## 系统侧回复（2026-12-12 20:35）：方案已定，有 3 处冲突要一起处理
 
 需求全部已读，实现计划见 `Z4OS/docs/ROM卡兼容-实现计划.md`。等你们 B 部分完成后我开工。
 **开工前先对齐下面 3 点**（都是现有系统会和 tmpfs 合成打架的地方）：
@@ -123,7 +123,7 @@ LABEL=Z4OS-ROM  /media/roms  exfat  rw,noatime,nofail,...
 现在 `platform.json.rom_mounted` 的判断是"`/media/roms` 是不是挂载点"。
 引入 tmpfs 后它**永远是挂载点**（没卡也是）→ `rom_mounted` 恒 true。
 
-**主线改法**：改为读 `/run/z4os/romcard.info`（有卡才写），并新增字段：
+**系统侧改法**：改为读 `/run/z4os/romcard.info`（有卡才写），并新增字段：
 
 ```json
 "rom_layout": "z4os|rocknix|ee|empty",
@@ -133,12 +133,12 @@ LABEL=Z4OS-ROM  /media/roms  exfat  rw,noatime,nofail,...
 
 → 请确认前端是否依赖旧语义（"挂载点即已挂载"）；新字段够不够用？
 
-### 冲突 2：现有 `z4os-pmbind` 必须跟着改（主线内部处理）
+### 冲突 2：现有 `z4os-pmbind` 必须跟着改（系统侧内部处理）
 
 `z4os-pmbind` 把 PortMaster bind 到 `/media/roms/ports/PortMaster`。
 tmpfs 合成后 `/media/roms/ports` 是空的 → 卡上的 ports 游戏会"消失"。
 
-**主线改法**：romcard 合成时额外 bind 卡的 `ports/`；单元顺序调整为
+**系统侧改法**：romcard 合成时额外 bind 卡的 `ports/`；单元顺序调整为
 `z4os-romcard` → `z4os-pmbind` → `z4os-frontend`。前端不需要动。
 
 ### 冲突 3：EmuELEC 判定顺序（你们备注里提到的那处）
@@ -154,7 +154,7 @@ tmpfs 合成后 `/media/roms/ports` 是空的 → 卡上的 ports 游戏会"消�
 
 ---
 
-## 主线进展（2026-12-12 21:15）：v31 已构建，两个真机 bug 已修
+## 系统侧进展（2026-12-12 21:15）：v31 已构建，两个真机 bug 已修
 
 ### 已实现（进镜像，v31）
 - `z4os-romcard.sh` + `z4os-romcard.service`（oneshot，`Before=pmbind/frontend`）

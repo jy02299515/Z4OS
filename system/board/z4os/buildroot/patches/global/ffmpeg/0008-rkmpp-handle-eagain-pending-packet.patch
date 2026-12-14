@@ -1,0 +1,97 @@
+--- a/libavcodec/rkmppdec.c
++++ b/libavcodec/rkmppdec.c
+@@ -57,6 +57,10 @@
+ typedef struct {
+     AVClass *av_class;
+     AVBufferRef *decoder_ref;
++    /* Z4OS: 输入队列满（MPP_ERR_BUFFER_FULL -> EAGAIN）时暂存待发包。
++     * FFmpeg 6.1 原实现直接报错返回、不再取帧，队列永不释放 -> 卡死/断言。 */
++    AVPacket pending_pkt;
++    int has_pending;
+ } RKMPPDecodeContext;
+ 
+ typedef struct {
+@@ -124,6 +128,10 @@
+ static int rkmpp_close_decoder(AVCodecContext *avctx)
+ {
+     RKMPPDecodeContext *rk_context = avctx->priv_data;
++    if (rk_context->has_pending) {
++        av_packet_unref(&rk_context->pending_pkt);
++        rk_context->has_pending = 0;
++    }
+     av_buffer_unref(&rk_context->decoder_ref);
+     return 0;
+ }
+@@ -500,7 +508,6 @@
+     RKMPPDecodeContext *rk_context = avctx->priv_data;
+     RKMPPDecoder *decoder = (RKMPPDecoder *)rk_context->decoder_ref->data;
+     int ret = MPP_NOK;
+-    AVPacket pkt = {0};
+     RK_S32 usedslots, freeslots;
+ 
+     if (!decoder->eos_reached) {
+@@ -513,26 +520,41 @@
+ 
+         freeslots = INPUT_MAX_PACKETS - usedslots;
+         if (freeslots > 0) {
+-            ret = ff_decode_get_packet(avctx, &pkt);
+-            if (ret < 0 && ret != AVERROR_EOF) {
+-                return ret;
++            if (!rk_context->has_pending) {
++                ret = ff_decode_get_packet(avctx, &rk_context->pending_pkt);
++                if (ret < 0 && ret != AVERROR_EOF) {
++                    return ret;
++                }
++                rk_context->has_pending = 1;
+             }
+ 
+-            ret = rkmpp_send_packet(avctx, &pkt);
+-            av_packet_unref(&pkt);
+-
+-            if (ret < 0) {
+-                av_log(avctx, AV_LOG_ERROR, "Failed to send packet to decoder (code = %d)\n", ret);
+-                return ret;
++            ret = rkmpp_send_packet(avctx, &rk_context->pending_pkt);
++            if (ret == AVERROR(EAGAIN)) {
++                /* Z4OS: 输入队列满 —— 保留 pending 包，继续往下取帧释放 slot。
++                 * (原版在这里直接报错返回，永远取不了帧 -> 一直 EAGAIN) */
++                freeslots = 0;
++            } else {
++                av_packet_unref(&rk_context->pending_pkt);
++                rk_context->has_pending = 0;
++                if (ret < 0) {
++                    av_log(avctx, AV_LOG_ERROR, "Failed to send packet to decoder (code = %d)\n", ret);
++                    return ret;
++                }
+             }
+         }
+ 
+         // make sure we keep decoder full
+-        if (freeslots > 1)
++        if (freeslots > 1 && !decoder->eos_reached)
+             return AVERROR(EAGAIN);
+     }
+ 
+-    return rkmpp_retrieve_frame(avctx, frame);
++    /* Z4OS: eos 之后要一直取到 EOF；否则 flush 时返回 EAGAIN 会触发
++     * ffmpeg_dec 的 av_assert0(pkt)（assert: should never happen during flushing）。 */
++    do {
++        ret = rkmpp_retrieve_frame(avctx, frame);
++    } while (decoder->eos_reached && ret == AVERROR(EAGAIN));
++
++    return ret;
+ }
+ 
+ static void rkmpp_flush(AVCodecContext *avctx)
+@@ -541,6 +563,11 @@
+     RKMPPDecoder *decoder = (RKMPPDecoder *)rk_context->decoder_ref->data;
+     int ret = MPP_NOK;
+ 
++    if (rk_context->has_pending) {
++        av_packet_unref(&rk_context->pending_pkt);
++        rk_context->has_pending = 0;
++    }
++
+     av_log(avctx, AV_LOG_DEBUG, "Flush.\n");
+ 
+     ret = decoder->mpi->reset(decoder->ctx);
