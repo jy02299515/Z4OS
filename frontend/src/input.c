@@ -26,6 +26,7 @@ void pad_repeat_tick(void)
     h_next = now + interval;
     h_count++;
     nav(h_dx, h_dy);
+    sfx_move_play();
     last_input = now;
 }
 
