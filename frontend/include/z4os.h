@@ -177,6 +177,7 @@ extern int set_audio_out, set_rgb_mode, set_rgb_bright;
 extern const char *RGB_FX_NAME[4];
 extern const char *RGB_FX_KEY[4];
 extern int cat_focus_req;
+extern int set_first_focus;
 extern int set_cpu_mode;
 extern const char *CPU_MODE_NAME[];
 extern int cpu_nominal_khz;

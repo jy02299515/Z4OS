@@ -60,6 +60,7 @@ void page_settings(void)
         if (t >= 0) focus_idx = t;
         cat_focus_req = -1;
     }
+    int content_base = nfocus;          /* 分类注册完后，第一个注册的右侧选项 */
     rectv((R){ p.x + px(226), p.y + px(64), 1, p.h - px(100) }, C_LINE);
 
     int cx = p.x + px(250);
@@ -115,4 +116,5 @@ void page_settings(void)
                     focus_is(28, 0), 28, 0);
         setting_slider((R){ cx, p.y + px(292), cwid, px(46) }, "RGB 亮度", set_rgb_bright, 0, 30, 0);
     }
+    set_first_focus = (content_base < nfocus) ? content_base : -1;
 }

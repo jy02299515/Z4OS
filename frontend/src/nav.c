@@ -261,14 +261,25 @@ static void nav_impl(int dx, int dy)
 
 void nav(int dx, int dy)
 {
-    /* 设置页：焦点在右侧选项时按左 → 回到当前分类标签（set_cat），不做几何就近跳 */
-    if (overlay && dx < 0 && nfocus > 0 && focus_idx < nfocus) {
+    /* 设置页左右切换：仅在未锁定滑条时拦截（锁定中 ←→ 是调值，不能被当成切焦点） */
+    if (overlay && !setting_lock && dx != 0 && nfocus > 0 && focus_idx < nfocus) {
         int a = focus[focus_idx].act;
-        if (a == 12 || a == 13 || a == 14 || a == 25 || a == 26 || a == 27 ||
-            a == 28 || a == 29 || a == 30) {
+        if (dx < 0 && (a == 12 || a == 13 || a == 14 || a == 25 || a == 26 || a == 27 ||
+                       a == 28 || a == 29 || a == 30)) {
+            /* 右侧选项按左 → 回到当前分类标签（set_cat） */
             int t = focus_find(10, set_cat);
             if (t >= 0) {
                 focus_idx = t;
+                page_dirty = 1; dirty = 1;
+                last_input = SDL_GetTicks();
+                nav_moved = 1;
+                return;
+            }
+        }
+        if (dx > 0 && a == 10) {
+            /* 分类按右 → 固定跳到该分类的第一个选项（不走几何最近，避免落到第二项） */
+            if (set_first_focus >= 0 && set_first_focus < nfocus) {
+                focus_idx = set_first_focus;
                 page_dirty = 1; dirty = 1;
                 last_input = SDL_GetTicks();
                 nav_moved = 1;

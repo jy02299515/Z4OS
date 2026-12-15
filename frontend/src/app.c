@@ -208,6 +208,7 @@ int set_audio_out = 1, set_rgb_mode = 0, set_rgb_bright = 100;   /* audio: 0=立
 const char *RGB_FX_NAME[4] = { "关", "彩虹流光", "呼吸", "静态" };
 const char *RGB_FX_KEY[4] = { "off", "rainbow", "breath", "static" };
 int cat_focus_req = -1;                    /* 打开设置浮层时把焦点放到当前分类 */
+int set_first_focus = -1;                  /* 设置页当前分类第一个右侧选项的焦点下标 */
 const int STANDBY_MIN[5] = { 1, 5, 10, 30, 0 };
 const char *CPU_MODE_NAME[NCPU_MODE] = { "默认 1.8GHz", "高频 2.0GHz" };
 const char *GPU_DEV = "/sys/class/devfreq/ff320000.gpu";
@@ -668,6 +669,7 @@ int main(int argc, char **argv)
             setting_lock_rect = focus[focus_idx].r;
             dirty = 1;
         }
+        if (getenv("Z4OS_FORCE_RENDER") && SDL_GetTicks() - last_render > 700) dirty = 1;   /* 调试：周期重绘供逐状态截图 */
         if (dirty) {
             render();
             dirty = 0;
