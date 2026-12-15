@@ -630,10 +630,10 @@ int main(int argc, char **argv)
                         dirty = 1;
                 } else if (e.type == SDL_KEYDOWN) {
                 switch (e.key.keysym.sym) {
-                case SDLK_UP: nav(0, -1); break;
-                case SDLK_DOWN: nav(0, 1); break;
-                case SDLK_LEFT: nav(-1, 0); break;
-                case SDLK_RIGHT: nav(1, 0); break;
+                case SDLK_UP: nav(0, -1); if (nav_moved) sfx_move_play(); break;
+                case SDLK_DOWN: nav(0, 1); if (nav_moved) sfx_move_play(); break;
+                case SDLK_LEFT: nav(-1, 0); if (nav_moved) sfx_move_play(); break;
+                case SDLK_RIGHT: nav(1, 0); if (nav_moved) sfx_move_play(); break;
                 case SDLK_RETURN: activate(); break;
                 case SDLK_ESCAPE: go_back(); break;
                 case SDLK_TAB: overlay = !overlay; dirty = 1; break;
@@ -650,15 +650,6 @@ int main(int argc, char **argv)
         }
 
         if (got_term) break;
-        {
-            static int sfx_last = -1;
-            if (nfocus > 0 && focus_idx >= 0 && focus_idx != sfx_last) {
-                if (sfx_last >= 0) sfx_move_play();
-                sfx_last = focus_idx;
-            } else if (nfocus == 0) {
-                sfx_last = -1;
-            }
-        }
         if (g_focus_req >= 0) {
             static int fr_done;
             if (!fr_done) { fr_done = 1; focus_idx = g_focus_req; g_focus_req = -1; dirty = 1; }
