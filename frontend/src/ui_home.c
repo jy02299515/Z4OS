@@ -3,7 +3,7 @@
 
 int grid_fr(void)
 {
-    int cols = home_cols();
+    int cols = grid_cols();   /* 用于游戏页翻页：必须与 page_games 的网格列数一致（不是首页列数） */
     if (nfilt <= 0) return 0;
     int rows = (nfilt + cols - 1) / cols;
     int rv = g_rows_vis > 0 ? g_rows_vis : 1;
