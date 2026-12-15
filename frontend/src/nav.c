@@ -261,6 +261,21 @@ static void nav_impl(int dx, int dy)
 
 void nav(int dx, int dy)
 {
+    /* 设置页：焦点在右侧选项时按左 → 回到当前分类标签（set_cat），不做几何就近跳 */
+    if (overlay && dx < 0 && nfocus > 0 && focus_idx < nfocus) {
+        int a = focus[focus_idx].act;
+        if (a == 12 || a == 13 || a == 14 || a == 25 || a == 26 || a == 27 ||
+            a == 28 || a == 29 || a == 30) {
+            int t = focus_find(10, set_cat);
+            if (t >= 0) {
+                focus_idx = t;
+                page_dirty = 1; dirty = 1;
+                last_input = SDL_GetTicks();
+                nav_moved = 1;
+                return;
+            }
+        }
+    }
     unsigned a = nav_fp();
     nav_impl(dx, dy);
     /* 设置页：焦点移到分类即直接切换右侧内容（无需按 A） */

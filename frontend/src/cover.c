@@ -229,11 +229,12 @@ void draw_cover(R r, int radius, const char *path)
 }
 
 
-void cover_title(R box, const char *name)
+void cover_title_r(R box, const char *name, int radius)
 {
     int th = px(92);
     if (th > box.h) th = box.h;
-    gradient_scrim((R){ box.x, box.y + box.h - th, box.w, th }, 225);
+    SDL_Texture *gt = grad_tex(box.w, th, 225, radius);   /* 圆角必须与封面/底框一致 */
+    if (gt) { SDL_Rect d = { box.x, box.y + box.h - th, box.w, th }; SDL_RenderCopy(ren, gt, NULL, &d); }
     char l1[96] = "", l2[96] = "";
     int maxw = box.w - px(18);
     int n = (int)strlen(name), i = 0;
@@ -257,5 +258,11 @@ void cover_title(R box, const char *name)
     } else {
         text(l1, box.x + (box.w - text_w(l1, 14)) / 2, box.y + box.h - dy, 14, 0xffffff);
     }
+}
+
+
+void cover_title(R box, const char *name)
+{
+    cover_title_r(box, name, px(20));
 }
 

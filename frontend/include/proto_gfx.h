@@ -30,6 +30,7 @@ void col(SDL_Color *c, Uint32 v, int a);
 void color_apply(void);
 void cover_thumb_path(const char *src, char *out, size_t n);
 void cover_title(R box, const char *name);
+void cover_title_r(R box, const char *name, int radius);
 void downscale_rgba(const unsigned char *src, int sw, int sh, unsigned char *dst, int dw, int dh);
 void draw_battery(int x, int cy, int w, int h, int pct, Uint32 col);
 void draw_cover(R r, int radius, const char *path);

@@ -130,7 +130,8 @@ void page_games(void)
             if (idx >= nfilt) break;
             Game *g = &games[filt[idx]];
             R box = { x0 + c * (tw + gap), gy + r * (th + gap), tw, th };
-            shadow(box, px(16), px(8), 110);
+            int cr = (int)(tw * 26.0f / 240.0f + 0.5f);   /* 封面缩略图烘的圆角 26/240 → 显示后的等效半径 */
+            shadow(box, cr, px(8), 110);
             /* 封面：gamelist 图 → 按需查找自带图 → 占位池；都失败 → 纯色卡 */
             char cbuf[600];
             const char *cp = g->img[0] ? g->img : NULL;
@@ -141,9 +142,9 @@ void page_games(void)
                 if (fbk) ct = cover_get(fbk);
             }
             if (ct) { SDL_Rect d = { box.x, box.y, box.w, box.h }; SDL_RenderCopy(ren, ct, NULL, &d); }
-            else card(box, px(16), 0x232a38);
-            cover_title(box, g->name);
-            card_border(box, px(16), 0x2a3242, 1);
+            else card(box, cr, 0x232a38);
+            cover_title_r(box, g->name, cr);
+            card_border(box, cr, 0x2a3242, 1);
             reg(box, 7, idx);
         }
     }

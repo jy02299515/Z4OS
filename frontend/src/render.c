@@ -95,8 +95,16 @@ void render(void)
             /* 电源菜单：白色提亮（保持原样） */
             card_alpha(r, px(14), 0xffffff, 26);
         } else {
-            r.x -= px(3); r.y -= px(3); r.w += px(6); r.h += px(6);
-            card_border(r, px(20), C_ACC, 3);
+            int _rad = px(20);
+            int _exp = px(3);
+            if (_fact == 7 || _fact == 17) {
+                /* 封面卡：焦点框与封面同心圆角 = 封面 cr + 外扩；外扩 2px 避免与卡边之间露 1px 黑线 */
+                int _base = r.w;
+                _exp = px(2);
+                _rad = (int)(_base * 26.0f / 240.0f + 0.5f) + _exp;
+            }
+            r.x -= _exp; r.y -= _exp; r.w += _exp * 2; r.h += _exp * 2;
+            card_border(r, _rad, C_ACC, 3);
         }
         if (overlay && setting_lock) {
             /* A 锁定的行：按 (act,idx) 反查当前帧的焦点矩形，提亮不随焦点移动消失 */

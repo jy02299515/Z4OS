@@ -62,13 +62,14 @@ int home_row(const char *label, int y, int fav_mode, int act)
     for (int i = 0; i < n; i++) {
         Game *g = &games[idxs[i]];
         R box = { x0 + i * (tw + gap), y + px(40), tw, th };
-        shadow(box, px(20), px(10), 120);
+        int cr = (int)(tw * 26.0f / 240.0f + 0.5f);   /* 与封面烘的圆角一致 */
+        shadow(box, cr, px(10), 120);
         const char *fbk = g->img[0] ? NULL : cover_pool_path(g->rom);   /* 无封面 → 占位图池 */
         if (g->img[0]) draw_cover(box, px(20), g->img);
         else if (fbk) draw_cover(box, px(20), fbk);
-        else card(box, px(20), 0x232a38);
-        cover_title(box, g->name);
-        card_border(box, px(20), 0x2a3242, 1);
+        else card(box, cr, 0x232a38);
+        cover_title_r(box, g->name, cr);
+        card_border(box, cr, 0x2a3242, 1);
         reg(box, act, idxs[i]);
     }
     return y + px(40) + th + px(18);
