@@ -49,7 +49,7 @@ void about_load(void)
     }
     if (about_n == 0) {
         static const char *def[] = {
-            "Z4OS 前端 0.1",
+            "Z4OS 前端 0.2",
             "",
             "本前端为 Z4OS 的图形界面，不含任何游戏 ROM、BIOS 或固件。",
             "这些文件均由用户在自有设备上自行准备。",
