@@ -122,7 +122,7 @@ void pad_read(void)
             case 311: if (osk_open) break; if (viewer_open) { viewer_page(1); sfx_move_play(); break; } if (files_open) { files_root_step(1); sfx_move_play(); break; } tab = (tab + 1) % NTABS; tab_focus_sync(); sfx_move_play(); dirty = 1; break;          /* R1 循环 */
             case 312: if (tab == 1) jump_chips(); break;
             case 313: if (tab == 1) cycle_system(1); break;
-            case 314: if (files_open || viewer_open) break; overlay = !overlay; dirty = 1; break;
+            case 314: if (files_open || viewer_open) break; overlay = !overlay; if (overlay) { cat_focus_req = set_cat; net_state_t = 0; net_hold_until = 0; wifi_status_t = 0; page_dirty = 1; } dirty = 1; break;
             case 315:
                 if (osk_open) { osk_open = 0; osk_purpose = 0; dirty = 1; page_dirty = 1; }
                 break;

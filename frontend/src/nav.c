@@ -252,5 +252,10 @@ void nav(int dx, int dy)
 {
     unsigned a = nav_fp();
     nav_impl(dx, dy);
+    /* 设置页：焦点移到分类即直接切换右侧内容（无需按 A） */
+    if (overlay && nfocus > 0 && focus_idx < nfocus && focus[focus_idx].act == 10) {
+        int c = focus[focus_idx].idx;
+        if (c >= 0 && c < 4 && c != set_cat) { set_cat = c; page_dirty = 1; }
+    }
     nav_moved = (nav_fp() != a);
 }

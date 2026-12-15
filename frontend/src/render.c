@@ -91,10 +91,9 @@ void render(void)
     if (nfocus > 0 && !core_open && !about_open && !sysinfo_open && !input_test_open && !wifi_open && !dirs_open && !files_open && !viewer_open) {   /* 模态窗口（核心设置/关于）自己画高亮，否则焦点框会压上去 */
         R r = focus[focus_idx].r;
         int _fact = focus[focus_idx].act;
-        if ((overlay && (_fact == 10 || _fact == 12 || _fact == 13 || _fact == 14)) || (_fact >= 20 && _fact <= 23)) {
-            /* 统一半径 20：与"锁定提亮"同矩形同圆角，两层完全对齐 */
-            int _rad = (_fact >= 20) ? px(14) : px(20);
-            card_alpha(r, _rad, 0xffffff, 26);
+        if (_fact >= 20 && _fact <= 23) {
+            /* 电源菜单：白色提亮（保持原样） */
+            card_alpha(r, px(14), 0xffffff, 26);
         } else {
             r.x -= px(3); r.y -= px(3); r.w += px(6); r.h += px(6);
             card_border(r, px(20), C_ACC, 3);

@@ -204,6 +204,8 @@ Uint32 wifi_conn_t0, wifi_poll_t0;
 char wifi_conn_ssid[64];
 pid_t wifi_conn_pid;
 int set_cat = 0, set_brightness = 100, set_volume = 78, set_standby = 1; /* defined above */
+int set_audio_out = 0, set_rgb_mode = 0;   /* 0=立体声/关 1=单声道/开 */
+int cat_focus_req = -1;                    /* 打开设置浮层时把焦点放到当前分类 */
 const int STANDBY_MIN[5] = { 1, 5, 10, 30, 0 };
 const char *CPU_MODE_NAME[NCPU_MODE] = { "默认 1.8GHz", "高频 2.0GHz" };
 const char *GPU_DEV = "/sys/class/devfreq/ff320000.gpu";
@@ -353,6 +355,8 @@ int main(int argc, char **argv)
     }
     vt_set_graphics(1);   /* 抑制 fbcon 把文字画到屏幕 */
     idle_apply();
+    audio_out_apply();
+    rgb_apply();
     check_stack_error();
     if (P.brightness_ctl) {
         FILE *bp = popen("z4os-brightness get", "r");
@@ -412,15 +416,15 @@ int main(int argc, char **argv)
         if (getenv("Z4OS_FILES_PROG")) files_progtest();
     }
     if (getenv("Z4OS_INPUTTEST")) { tab = 4; input_test_open = 1; }
-    if (getenv("Z4OS_OSK_SHIFT")) { overlay = 1; set_cat = 3; osk_purpose = 1; osk_open = 1; osk_layer = 1; osk_focus = 100; }
-    if (getenv("Z4OS_NET")) { overlay = 1; set_cat = 3; }
+    if (getenv("Z4OS_OSK_SHIFT")) { overlay = 1; set_cat = 2; osk_purpose = 1; osk_open = 1; osk_layer = 1; osk_focus = 100; }
+    if (getenv("Z4OS_NET")) { overlay = 1; set_cat = 2; }
     if (getenv("Z4OS_WIFI_OSK")) {
-        overlay = 1; set_cat = 3; osk_purpose = 1; osk_open = 1;
+        overlay = 1; set_cat = 2; osk_purpose = 1; osk_open = 1;
         snprintf(wifi_pending, sizeof(wifi_pending), "TestNet");
         osk_focus = 100;
     }
     if (getenv("Z4OS_WIFI")) {
-        overlay = 1; set_cat = 3; wifi_open = 1;
+        overlay = 1; set_cat = 2; wifi_open = 1;
         wifi_status_load();
         wifi_scan_start();
         SDL_Delay(7000);
@@ -430,6 +434,7 @@ int main(int argc, char **argv)
         const char *fr = getenv("Z4OS_FOCUS");
         if (fr && fr[0]) { g_focus_req = atoi(fr); }
     }
+    if (overlay && cat_focus_req < 0 && g_focus_req < 0) cat_focus_req = set_cat;
     /* 调试钩子：Z4OS_SETLOCK=<idx> 启动即打开设置页并锁定该项（截图用） */
     {
         const char *sl = getenv("Z4OS_SETLOCK");
@@ -439,8 +444,9 @@ int main(int argc, char **argv)
             if (li >= 0) {
                 setting_lock = 1; setting_lock_idx = li; g_lockrect_pending = 1;
                 if (li == 5) set_cat = 1;            /* 音量 → 声音 */
-                else if (li == 6) set_cat = 4;       /* CPU → 系统 */
+                else if (li == 6) set_cat = 3;       /* CPU → 系统 */
                 else set_cat = 0;                    /* 显示 */
+                if (g_focus_req < 0) cat_focus_req = set_cat;
             }
             fprintf(stderr, "z4os-shell: Z4OS_SETLOCK=%s → 设置页打开%s\n",
                     sl, li >= 0 ? "并锁定" : "（未锁定）");

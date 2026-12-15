@@ -40,6 +40,8 @@ void toast_set_ms(const char *s, Uint32 ms);
 void vol_open_dev(void);
 void vol_read(void);
 void volume_apply(void);
+void audio_out_apply(void);
+void rgb_apply(void);
 void vt_set_graphics(int graphics);
 void wifi_clean_ssid(const char *in, char *out, size_t n);
 void wifi_connect(const char *ssid, const char *psk);

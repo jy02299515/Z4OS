@@ -173,6 +173,8 @@ extern char idx_labels[24][8];
 extern const char *TABS[];
 extern const char *SYS[];
 extern int set_cat, set_brightness, set_volume, set_standby;
+extern int set_audio_out, set_rgb_mode;
+extern int cat_focus_req;
 extern int set_cpu_mode;
 extern const char *CPU_MODE_NAME[];
 extern int cpu_nominal_khz;

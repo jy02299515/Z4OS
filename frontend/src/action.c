@@ -47,6 +47,20 @@ void activate(void)
             else { setting_lock = 1; setting_lock_idx = 6; setting_lock_rect = focus[focus_idx].r; }
             page_dirty = 1; dirty = 1; return;
         }
+        if (sf.act == 29) {              /* 音频输出：立体声/单声道 */
+            set_audio_out = !set_audio_out;
+            audio_out_apply();
+            settings_save();
+            page_dirty = 1; dirty = 1;
+            return;
+        }
+        if (sf.act == 28) {              /* RGB 灯效：开/关 */
+            set_rgb_mode = !set_rgb_mode;
+            rgb_apply();
+            settings_save();
+            page_dirty = 1; dirty = 1;
+            return;
+        }
         if (sf.act == 10) { set_cat = sf.idx; page_dirty = 1; dirty = 1; return; }
     }
     if (nfocus == 0) return;

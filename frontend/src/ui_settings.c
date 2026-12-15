@@ -1,4 +1,4 @@
-/* ui_settings —— 拆分自 z4os-shell 单文件 */
+/* ui_settings —— 设置浮层：显示 / 声音 / 网络 / 系统（4 类） */
 #include "z4os.h"
 
 void setting_slider(R area, const char *label, int value, int focused, int act, int idx)
@@ -16,6 +16,47 @@ void setting_slider(R area, const char *label, int value, int focused, int act, 
 }
 
 
+/* 设置行：左标签 · 右值（焦点框由 render 统一画） */
+static void setting_row(R row, const char *label, const char *value, int focused, int act, int idx)
+{
+    card(row, px(12), focused ? C_CARD2 : C_CARD);
+    text_cy(label, row.x + px(14), row.y + row.h / 2, 14, C_TXT);
+    text_cy(value, row.x + row.w - px(16) - text_w(value, 14), row.y + row.h / 2, 14, C_ACC);
+    reg(row, act, idx);
+}
+
+
+static void ssh_key_draw(int x, int y, int w)
+{
+    static char key[256];
+    key[0] = 0;
+    FILE *f = fopen("/root/.ssh/authorized_keys", "rb");
+    if (f) {
+        if (fgets(key, sizeof(key), f)) {
+            size_t l = strlen(key);
+            while (l > 0 && (key[l - 1] == '\n' || key[l - 1] == '\r')) key[--l] = 0;
+        }
+        fclose(f);
+    }
+    text("系统统一密钥（SSH 公钥）", x, y, 12, C_DIM);
+    if (!key[0]) {
+        text("未找到 /root/.ssh/authorized_keys", x, y + px(20), 11, C_DIM);
+        return;
+    }
+    int per = 52;                         /* 约 52 个 ASCII 字符/行 */
+    int ny = y + px(20);
+    for (int off = 0; key[off] && ny < y + px(80); off += per) {
+        char seg[64];
+        int n = (int)strlen(key + off);
+        if (n > per) n = per;
+        memcpy(seg, key + off, (size_t)n);
+        seg[n] = 0;
+        text(seg, x, ny, 11, C_TXT);
+        ny += px(16);
+    }
+    (void)w;
+}
+
 
 void page_settings(void)
 {
@@ -30,12 +71,17 @@ void page_settings(void)
     card_border(p, px(18), C_LINE, 2);
     text_b("设置", p.x + px(28), p.y + px(18), 20, C_TXT);
 
-    const char *cats[] = { "显示", "声音", "手柄", "网络", "系统" };
-    for (int i = 0; i < 5; i++) {
+    const char *cats[] = { "显示", "声音", "网络", "系统" };
+    for (int i = 0; i < 4; i++) {
         R c = { p.x + px(20), p.y + px(64) + i * px(56), px(190), px(44) };
         if (i == set_cat) card(c, px(20), C_CARD2);
         text_cy(cats[i], c.x + px(16), c.y + c.h / 2, 15, i == set_cat ? C_TXT : C_DIM);
         reg(c, 10, i);
+    }
+    if (cat_focus_req >= 0) {
+        int t = focus_find(10, cat_focus_req);
+        if (t >= 0) focus_idx = t;
+        cat_focus_req = -1;
     }
     rectv((R){ p.x + px(226), p.y + px(64), 1, p.h - px(100) }, C_LINE);
 
@@ -53,61 +99,41 @@ void page_settings(void)
         text_cy(sv, cx + cwid - text_w(sv, 14), p.y + px(292), 14, C_ACC);
         reg((R){ cx - px(10), p.y + px(268), cwid + px(20), px(50) }, 13, 0);
     } else if (set_cat == 1) {
-        setting_slider((R){ cx, p.y + px(76), cwid, px(46) }, "音量", set_volume, 0, 12, 1);
-        text_cy("← → 调整 · 松开即生效", cx, p.y + px(134), 12, C_DIM);
+        setting_slider((R){ cx, p.y + px(66), cwid, px(46) }, "音量", set_volume, 0, 12, 1);
+        setting_row((R){ cx, p.y + px(132), cwid, px(42) }, "音频输出",
+                    set_audio_out ? "单声道" : "立体声", focus_is(29, 0), 29, 0);
     } else if (set_cat == 2) {
-        text_cy("手柄", cx, p.y + px(80), 16, C_TXT);
-        text_cy("设备 /dev/input/event3（直接读 evdev）", cx, p.y + px(112), 13, C_DIM);
-        text_cy("A 确认 · B 返回 · X 收藏 · Y 搜索", cx, p.y + px(140), 13, C_DIM);
-        text_cy("L1/R1 切页 · SELECT 设置", cx, p.y + px(168), 13, C_DIM);
-    } else if (set_cat == 3) {
         if (SDL_GetTicks() - wifi_status_t > 3000) wifi_status_load();
         text("网络", cx, p.y + px(58), 16, C_TXT);
         char line[200];
         snprintf(line, sizeof(line), "当前网络：%s", wifi_ssid[0] ? wifi_ssid : "未连接");
-        text(line, cx, p.y + px(90), 13, wifi_ssid[0] ? 0x7fd18b : C_DIM);
+        text(line, cx, p.y + px(88), 13, wifi_ssid[0] ? 0x7fd18b : C_DIM);
         snprintf(line, sizeof(line), "IP 地址：%s", wifi_ip[0] ? wifi_ip : "—");
-        text(line, cx, p.y + px(116), 13, C_DIM);
-        R btn = { cx, p.y + px(156), cwid, px(48) };
-        card(btn, px(12), C_CARD);
+        text(line, cx, p.y + px(112), 13, C_DIM);
+
+        R btn = { cx, p.y + px(146), cwid, px(44) };
         int fsel = focus_is(25, 0);
-        card_border(btn, px(12), fsel ? C_ACC : 0x2a3242, fsel ? 2 : 1);
+        card(btn, px(12), fsel ? C_CARD2 : C_CARD);
         text_cy("扫描并连接 Wi-Fi …", btn.x + px(16), btn.y + btn.h / 2, 14, C_TXT);
         reg(btn, 25, 0);
 
         if (SDL_GetTicks() - net_state_t > 2000) net_state_load();
-        /* 两个开关行 */
-        R rw = { cx, p.y + px(214), cwid, px(42) };
-        R rs = { cx, p.y + px(262), cwid, px(42) };
-        int fw = focus_is(26, 0), fs = focus_is(27, 0);
-        card(rw, px(12), fw ? C_CARD2 : C_CARD);
-        card_border(rw, px(12), fw ? C_ACC : 0x2a3242, fw ? 2 : 1);
-        text_cy("Wi-Fi", rw.x + px(14), rw.y + rw.h / 2, 14, C_TXT);
-        text_cy(net_wifi_on ? "开" : "关",
-                rw.x + rw.w - px(16) - text_w(net_wifi_on ? "开" : "关", 14),
-                rw.y + rw.h / 2, 14, net_wifi_on ? 0x7fd18b : 0x9aa6b8);
-        reg(rw, 26, 0);
+        if (getenv("Z4OS_SSH_FORCE")) { net_ssh_on = 1; net_wifi_on = 1; }   /* 调试：截图强制 SSH 开 */
+        setting_row((R){ cx, p.y + px(202), cwid, px(42) }, "Wi-Fi",
+                    net_wifi_on ? "开" : "关", focus_is(26, 0), 26, 0);
+        setting_row((R){ cx, p.y + px(252), cwid, px(42) }, "SSH",
+                    net_ssh_on ? "开" : "关", focus_is(27, 0), 27, 0);
 
-        card(rs, px(12), fs ? C_CARD2 : C_CARD);
-        card_border(rs, px(12), fs ? C_ACC : 0x2a3242, fs ? 2 : 1);
-        text_cy("SSH", rs.x + px(14), rs.y + rs.h / 2, 14, C_TXT);
-        text_cy(net_ssh_on ? "开" : "关",
-                rs.x + rs.w - px(16) - text_w(net_ssh_on ? "开" : "关", 14),
-                rs.y + rs.h / 2, 14, net_ssh_on ? 0x7fd18b : 0x9aa6b8);
-        reg(rs, 27, 0);
-        text("A 切换", rs.x, rs.y + rs.h + px(10), 12, C_DIM);
+        if (net_ssh_on) ssh_key_draw(cx, p.y + px(314), cwid);
     } else {
-        text_cy("系统", cx, p.y + px(80), 16, C_TXT);
-        text_cy("Z4OS 0.2.2 · 前端 z4os-shell", cx, p.y + px(112), 13, C_DIM);
+        text("系统", cx, p.y + px(58), 16, C_TXT);
+        text("Z4OS 0.2.2 · 前端 z4os-shell", cx, p.y + px(90), 13, C_DIM);
         char gs[64];
         snprintf(gs, sizeof(gs), "游戏库 %d 个 · 收藏 %d 个", ngames, nfav);
-        text_cy(gs, cx, p.y + px(140), 13, C_DIM);
-        text_cy("CPU 模式", cx, p.y + px(196), 14, C_TXT);
-        text_cy(CPU_MODE_NAME[set_cpu_mode], cx + cwid - text_w(CPU_MODE_NAME[set_cpu_mode], 14),
-                p.y + px(196), 14, C_ACC);
-        text_cy("← → 切换 · 全局生效（所有模拟器共用）", cx, p.y + px(220), 12, C_DIM);
-        reg((R){ cx - px(10), p.y + px(172), cwid + px(20), px(50) }, 14, 0);
+        text(gs, cx, p.y + px(112), 13, C_DIM);
+        setting_row((R){ cx, p.y + px(150), cwid, px(42) }, "CPU 模式",
+                    CPU_MODE_NAME[set_cpu_mode], focus_is(14, 0), 14, 0);
+        setting_row((R){ cx, p.y + px(202), cwid, px(42) }, "RGB 灯效",
+                    set_rgb_mode ? "开" : "关", focus_is(28, 0), 28, 0);
     }
 }
-
-
