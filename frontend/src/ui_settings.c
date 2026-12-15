@@ -98,7 +98,7 @@ void page_settings(void)
         text("A 切换", rs.x, rs.y + rs.h + px(10), 12, C_DIM);
     } else {
         text_cy("系统", cx, p.y + px(80), 16, C_TXT);
-        text_cy("Z4OS 0.2 · 前端 z4os-shell", cx, p.y + px(112), 13, C_DIM);
+        text_cy("Z4OS 0.2.1 · 前端 z4os-shell", cx, p.y + px(112), 13, C_DIM);
         char gs[64];
         snprintf(gs, sizeof(gs), "游戏库 %d 个 · 收藏 %d 个", ngames, nfav);
         text_cy(gs, cx, p.y + px(140), 13, C_DIM);
