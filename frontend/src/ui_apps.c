@@ -10,7 +10,8 @@ void page_apps(void)
     if (!nsofts) scan_softs();
 
     int x0 = px(32), gap = px(16), rowgap = px(22);
-    int tw = (P.w - px(72) - (TILE_COLS - 1) * gap) / TILE_COLS;
+    int cols = tile_cols();
+    int tw = (P.w - px(72) - (cols - 1) * gap) / cols;
     int th = tw;
     int y0 = px(78);
     text("软件入口", x0, y0, 15, C_DIM);
@@ -20,14 +21,14 @@ void page_apps(void)
         int max_th = (avail - (TILE_ROWS - 1) * rowgap) / TILE_ROWS;
         if (max_th < 60) max_th = 60;
         if (th > max_th) { th = max_th; tw = th; }
-        int gwid = TILE_COLS * tw + (TILE_COLS - 1) * gap;
+        int gwid = cols * tw + (cols - 1) * gap;
         int area = P.w - px(64);
         if (area > gwid) x0 = px(32) + (area - gwid) / 2;
     }
 
-    int rows = (nsofts + TILE_COLS - 1) / TILE_COLS;
+    int rows = (nsofts + cols - 1) / cols;
     if (rows < 1) rows = 1;
-    int sel_row = sel_tile / TILE_COLS;
+    int sel_row = sel_tile / cols;
     if (soft_top > rows - TILE_ROWS) soft_top = rows - TILE_ROWS;
     if (soft_top < 0) soft_top = 0;
     if (sel_row < soft_top) soft_top = sel_row;
@@ -36,8 +37,8 @@ void page_apps(void)
     if (soft_top < 0) soft_top = 0;
 
     for (int r = soft_top; r < soft_top + TILE_ROWS && r < rows; r++) {
-        for (int c = 0; c < TILE_COLS; c++) {
-            int i = r * TILE_COLS + c;
+        for (int c = 0; c < cols; c++) {
+            int i = r * cols + c;
             if (i >= nsofts) break;
             R g = { x0 + c * (tw + gap), y0 + (r - soft_top) * (th + rowgap), tw, th };
             int sel = focus_is(9, i);

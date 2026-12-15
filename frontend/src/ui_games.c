@@ -48,7 +48,7 @@ void page_games(void)
     int bottom = P.h - px(74);
     int gx0 = px(14) + px(104) + px(16);
     int gw = P.w - px(34) - gx0;
-    const int cols = GRID_COLS, gap = px(20);   /* 间距加大 → 封面等比缩小 */
+    const int cols = grid_cols(), gap = px(20);   /* 间距加大 → 封面等比缩小 */
     int tw = (gw - (cols - 1) * gap) / cols;
     int th = tw * 4 / 3;
     int rows_vis = 2;

@@ -71,3 +71,10 @@ void check_stack_error(void)
     }
     remove(path);
 }
+
+
+/* 宽屏（16:9 起）列数：1280x720 → 游戏 5 列 / 首页 6 列 / 方块 6 列；4:3 维持原值 */
+static int is_wide(void) { return P.w * 9 >= P.h * 16; }
+int grid_cols(void) { return is_wide() ? 5 : GRID_COLS; }
+int home_cols(void) { return is_wide() ? 6 : 5; }
+int tile_cols(void) { return is_wide() ? 6 : TILE_COLS; }

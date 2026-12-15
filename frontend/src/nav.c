@@ -183,7 +183,7 @@ static void nav_impl(int dx, int dy)
         Focus *cf = &focus[focus_idx];
         if (cf->act == 7) {
             int idx = cf->idx;
-            const int cols = GRID_COLS;
+            const int cols = grid_cols();
             int cand = -1;
             if (dx) cand = idx + dx;
             else if (dy) cand = idx + dy * cols;

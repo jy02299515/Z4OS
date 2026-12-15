@@ -3,7 +3,7 @@
 
 int grid_fr(void)
 {
-    int cols = GRID_COLS;
+    int cols = home_cols();
     if (nfilt <= 0) return 0;
     int rows = (nfilt + cols - 1) / cols;
     int rv = g_rows_vis > 0 ? g_rows_vis : 1;
@@ -20,7 +20,7 @@ int grid_fr(void)
 
 int home_row(const char *label, int y, int fav_mode, int act)
 {
-    int x0 = px(28), gap = px(16), cols = 5;
+    int x0 = px(28), gap = px(16), cols = home_cols();
     int tw = (P.w - px(56) - (cols - 1) * gap) / cols;
     int th = (int)(tw * 4 / 3.0f);
     {
