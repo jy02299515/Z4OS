@@ -1,0 +1,15 @@
+[Unit]
+Description=Z4OS joystick RGB (WS2812 over spidev)
+Documentation=file:/usr/bin/z4os-rgb
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/z4os-rgb boot
+ExecStop=/usr/bin/z4os-rgb stop
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

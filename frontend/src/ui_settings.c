@@ -134,6 +134,8 @@ void page_settings(void)
         setting_row((R){ cx, p.y + px(150), cwid, px(42) }, "CPU 模式",
                     CPU_MODE_NAME[set_cpu_mode], focus_is(14, 0), 14, 0);
         setting_row((R){ cx, p.y + px(202), cwid, px(42) }, "RGB 灯效",
-                    set_rgb_mode ? "开" : "关", focus_is(28, 0), 28, 0);
+                    RGB_FX_NAME[set_rgb_mode >= 0 && set_rgb_mode < 4 ? set_rgb_mode : 0],
+                    focus_is(28, 0), 28, 0);
+        setting_slider((R){ cx, p.y + px(286), cwid, px(46) }, "RGB 亮度", set_rgb_bright, 0, 30, 0);
     }
 }

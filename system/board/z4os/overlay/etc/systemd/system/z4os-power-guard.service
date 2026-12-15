@@ -2,7 +2,7 @@
 Description=Z4OS power policy: low-battery guard (warn 5% / poweroff 1%)
 # 电池耗尽时 PMIC 欠压会直接死机，需要这一层提前优雅关机。
 # 逻辑在 z4os-power.sh guard（电源策略单一入口）。
-After=multi-user.target
+After=local-fs.target z4os-heartbeat.service data.mount
 DefaultDependencies=no
 
 [Service]

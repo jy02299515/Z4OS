@@ -10,6 +10,7 @@ Type=oneshot
 RemainAfterExit=no
 ExecStartPre=/bin/sleep 1
 ExecStart=/usr/bin/z4os-volume apply
+ExecStart=/usr/bin/z4os-audio apply
 StandardOutput=journal
 StandardError=journal
 

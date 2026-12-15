@@ -42,7 +42,9 @@
 - 音量键：ADC 按键
 - 电池：`/sys/class/power_supply/battery`（RK817 fuel gauge）
 - 震动：GPIO 马达
-- 状态灯：RGB（`z4os-gpu`/sysfs LED）
+- 摇杆灯：8 颗 WS2812，SPI0（`/dev/spidev0.0`，8MHz）→ `z4os-rgb`（用户态 spidev，无内核驱动；off/rainbow/breath/static、bright、status）
+- 电源灯：`power:blue` 开机提示（heartbeat 闪 3 下后常亮）；`power:red` 充电中/Full 或低电量 ≤10% 亮（udev 事件驱动 + guard 10s 兜底）
+- 音频：RK817 codec + PipeWire 1.2.8；单扬声器；`z4os-audio set mono|stereo`（mono=filter-chain 下混 FL+FR→MONO）
 
 ## 热设计
 

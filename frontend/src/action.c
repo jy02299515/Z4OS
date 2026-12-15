@@ -54,12 +54,18 @@ void activate(void)
             page_dirty = 1; dirty = 1;
             return;
         }
-        if (sf.act == 28) {              /* RGB 灯效：开/关 */
-            set_rgb_mode = !set_rgb_mode;
+        if (sf.act == 28) {              /* RGB 灯效：关→彩虹→呼吸→静态→关 */
+            set_rgb_mode = (set_rgb_mode + 1) % 4;
             rgb_apply();
             settings_save();
+            toast_set(RGB_FX_NAME[set_rgb_mode]);
             page_dirty = 1; dirty = 1;
             return;
+        }
+        if (sf.act == 30) {              /* RGB 亮度：A 锁定，←→ 调 */
+            if (setting_lock && setting_lock_idx == 7) { setting_lock = 0; setting_lock_idx = -1; }
+            else { setting_lock = 1; setting_lock_idx = 7; setting_lock_rect = focus[focus_idx].r; }
+            page_dirty = 1; dirty = 1; return;
         }
         if (sf.act == 10) { set_cat = sf.idx; page_dirty = 1; dirty = 1; return; }
     }
@@ -193,7 +199,7 @@ void go_back(void)
     if (overlay) {
         if (nfocus > 0 && focus_idx < nfocus) {
             int act = focus[focus_idx].act;
-            if (act == 12 || act == 13) {
+            if (act == 12 || act == 13 || act == 30) {
                 int t = focus_find(10, set_cat);
                 if (t >= 0) { focus_idx = t; dirty = 1; return; }
             }

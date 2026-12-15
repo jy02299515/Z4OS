@@ -204,7 +204,9 @@ Uint32 wifi_conn_t0, wifi_poll_t0;
 char wifi_conn_ssid[64];
 pid_t wifi_conn_pid;
 int set_cat = 0, set_brightness = 100, set_volume = 78, set_standby = 1; /* defined above */
-int set_audio_out = 0, set_rgb_mode = 0;   /* 0=立体声/关 1=单声道/开 */
+int set_audio_out = 1, set_rgb_mode = 0, set_rgb_bright = 100;   /* audio: 0=立体声 1=单声道；rgb_mode: 0关 1彩虹 2呼吸 3静态 */
+const char *RGB_FX_NAME[4] = { "关", "彩虹流光", "呼吸", "静态" };
+const char *RGB_FX_KEY[4] = { "off", "rainbow", "breath", "static" };
 int cat_focus_req = -1;                    /* 打开设置浮层时把焦点放到当前分类 */
 const int STANDBY_MIN[5] = { 1, 5, 10, 30, 0 };
 const char *CPU_MODE_NAME[NCPU_MODE] = { "默认 1.8GHz", "高频 2.0GHz" };
@@ -355,8 +357,8 @@ int main(int argc, char **argv)
     }
     vt_set_graphics(1);   /* 抑制 fbcon 把文字画到屏幕 */
     idle_apply();
-    audio_out_apply();
-    rgb_apply();
+    audio_out_load();
+    rgb_load();
     check_stack_error();
     if (P.brightness_ctl) {
         FILE *bp = popen("z4os-brightness get", "r");

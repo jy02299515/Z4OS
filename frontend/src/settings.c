@@ -17,12 +17,15 @@ void settings_load(void)
         set_gamma_b = json_int(b, "gamma_b", 100);
         set_cpu_mode = json_int(b, "cpu_mode", 0);
         set_sfx_style = json_int(b, "sfx_style", 0);   /* 0=省电(默认) 1=高频 2=超频 */
-        set_audio_out = json_int(b, "audio_out", 0);   /* 0=立体声 1=单声道 */
-        set_rgb_mode = json_int(b, "rgb_mode", 0);     /* 0=关 1=开 */
+        set_audio_out = json_int(b, "audio_out", 1);   /* 0=立体声 1=单声道（本机单扬声器默认 mono） */
+        set_rgb_mode = json_int(b, "rgb_fx", json_int(b, "rgb_mode", 0));   /* 0关 1彩虹 2呼吸 3静态 */
+        set_rgb_bright = json_int(b, "rgb_bright", 100);
     }
     if (set_cpu_mode < 0 || set_cpu_mode >= NCPU_MODE) set_cpu_mode = 0;   /* 旧值 2=超频 → 归 0 */
-    if (set_audio_out < 0 || set_audio_out > 1) set_audio_out = 0;
-    if (set_rgb_mode < 0 || set_rgb_mode > 1) set_rgb_mode = 0;
+    if (set_audio_out < 0 || set_audio_out > 1) set_audio_out = 1;
+    if (set_rgb_mode < 0 || set_rgb_mode > 3) set_rgb_mode = 0;
+    if (set_rgb_bright < 0) set_rgb_bright = 0;
+    if (set_rgb_bright > 100) set_rgb_bright = 100;
     if (set_brightness < 0) set_brightness = 0;
     if (set_brightness > 100) set_brightness = 100;
     if (set_volume < 0) set_volume = 0;
@@ -43,9 +46,9 @@ void settings_save(void)
     snprintf(tmp, sizeof(tmp), "/data/config/settings.tmp.%d", (int)getpid());
     FILE *f = fopen(tmp, "w");
     if (!f) return;
-    fprintf(f, "{\"brightness\":%d,\"volume\":%d,\"standby\":%d,\"gamma_r\":%d,\"gamma_g\":%d,\"gamma_b\":%d,\"cpu_mode\":%d,\"sfx_style\":%d,\"audio_out\":%d,\"rgb_mode\":%d}\n",
+    fprintf(f, "{\"brightness\":%d,\"volume\":%d,\"standby\":%d,\"gamma_r\":%d,\"gamma_g\":%d,\"gamma_b\":%d,\"cpu_mode\":%d,\"sfx_style\":%d,\"audio_out\":%d,\"rgb_fx\":%d,\"rgb_bright\":%d}\n",
             set_brightness, set_volume, set_standby, set_gamma_r, set_gamma_g, set_gamma_b, set_cpu_mode, set_sfx_style,
-            set_audio_out, set_rgb_mode);
+            set_audio_out, set_rgb_mode, set_rgb_bright);
     fclose(f);
     rename(tmp, "/data/config/settings.json");
 }
@@ -102,11 +105,14 @@ void brightness_apply(void)
 
 
 
-/* 音频输出：写 /data/config/audio_out（mono|stereo）并尝试调可选系统助手 z4os-audio。
- * 系统侧尚未提供助手时，只是保存偏好（不报错）。 */
+/* 音频输出：用户切换时调 z4os-audio set mono|stereo（系统写 /data/config/audio_out）；
+ * 旧系统没有 z4os-audio 时回退写文件。启动不要调用本函数（用 audio_out_load 读状态）。 */
 void audio_out_apply(void)
 {
     const char *mode = set_audio_out ? "mono" : "stereo";
+    char cmd[128];
+    snprintf(cmd, sizeof(cmd), "z4os-audio set %s >/dev/null 2>&1", mode);
+    if (system(cmd) == 0) return;
     char tmp[64];
     snprintf(tmp, sizeof(tmp), "/data/config/audio_out.tmp.%d", (int)getpid());
     int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -117,15 +123,45 @@ void audio_out_apply(void)
         close(fd);
         rename(tmp, "/data/config/audio_out");
     }
-    char cmd[128];
-    snprintf(cmd, sizeof(cmd), "z4os-audio set %s >/dev/null 2>&1 &", mode);
-    if (system(cmd) != 0) { }
 }
 
 
-/* RGB 灯效：写 /data/config/rgb_mode（0|1）并尝试调可选系统助手 z4os-rgb。 */
+/* 启动读取：以系统状态为准（z4os-audio get，再退 /data/config/audio_out），不主动 set */
+void audio_out_load(void)
+{
+    int got = 0;
+    FILE *p = popen("z4os-audio get 2>/dev/null", "r");
+    if (p) {
+        char b[32] = "";
+        if (fgets(b, sizeof(b), p)) {
+            if (strstr(b, "mono")) { set_audio_out = 1; got = 1; }
+            else if (strstr(b, "stereo")) { set_audio_out = 0; got = 1; }
+        }
+        pclose(p);
+    }
+    if (!got) {
+        FILE *f = fopen("/data/config/audio_out", "rb");
+        if (f) {
+            char b[32] = "";
+            if (fgets(b, sizeof(b), f)) {
+                if (strstr(b, "mono")) { set_audio_out = 1; got = 1; }
+                else if (strstr(b, "stereo")) { set_audio_out = 0; got = 1; }
+            }
+            fclose(f);
+        }
+    }
+    (void)got;
+}
+
+
+/* RGB 灯效（v50+）：用户切换时调 z4os-rgb set <off|rainbow|breath|static>；系统存 /data/config/rgb.conf。
+ * 旧系统兜底：命令失败时写 /data/config/rgb_mode 0/1。 */
 void rgb_apply(void)
 {
+    const char *key = RGB_FX_KEY[set_rgb_mode >= 0 && set_rgb_mode < 4 ? set_rgb_mode : 0];
+    char cmd[128];
+    snprintf(cmd, sizeof(cmd), "z4os-rgb set %s >/dev/null 2>&1", key);
+    if (system(cmd) == 0) return;
     char tmp[64];
     snprintf(tmp, sizeof(tmp), "/data/config/rgb_mode.tmp.%d", (int)getpid());
     int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -136,7 +172,34 @@ void rgb_apply(void)
         close(fd);
         rename(tmp, "/data/config/rgb_mode");
     }
-    char cmd[128];
-    snprintf(cmd, sizeof(cmd), "z4os-rgb set %s >/dev/null 2>&1 &", set_rgb_mode ? "on" : "off");
+}
+
+
+void rgb_bright_apply(void)
+{
+    char cmd[96];
+    snprintf(cmd, sizeof(cmd), "z4os-rgb bright %d >/dev/null 2>&1", set_rgb_bright);
     if (system(cmd) != 0) { }
+}
+
+
+/* 启动读取：z4os-rgb status JSON → set_rgb_mode / set_rgb_bright（不主动 set，避免盖掉开机恢复） */
+void rgb_load(void)
+{
+    FILE *p = popen("z4os-rgb status 2>/dev/null", "r");
+    if (!p) return;
+    char b[256] = "";
+    if (fgets(b, sizeof(b), p)) {
+        if (strstr(b, "\"mode\":\"rainbow\"")) set_rgb_mode = 1;
+        else if (strstr(b, "\"mode\":\"breath\"")) set_rgb_mode = 2;
+        else if (strstr(b, "\"mode\":\"static\"")) set_rgb_mode = 3;
+        else if (strstr(b, "\"mode\":\"off\"")) set_rgb_mode = 0;
+        else if (strstr(b, "\"mode\":\"on\"")) set_rgb_mode = 1;
+        char *bp = strstr(b, "\"bright\":");
+        if (bp) {
+            int v = atoi(bp + 9);
+            if (v >= 0 && v <= 100) set_rgb_bright = v;
+        }
+    }
+    pclose(p);
 }

@@ -18,7 +18,8 @@
 #   不用电压做低电告警：满载跑模拟器时 50% 电量电压就会跌到 3.543V（实测），会误报
 #
 # 阈值覆盖: /etc/z4os/power-guard.conf
-#   CAP_LOW=5  CAP_CRIT=1  V_LOW=0  V_CRIT=3250000  INTERVAL=10
+#   CAP_LOW=5  CAP_CRIT=1  V_LOW=0  V_CRIT=3250000  INTERVAL=10  LED_LOW_CAP=10
+LED_LOW_CAP=10          # 红灯低电提示阈值（只影响红灯；CAP_LOW=5 的 low 状态/关机逻辑不变）
 #
 # 测试用假 sysfs: BAT_DIR / AC_DIR / STATE_FILE 环境变量
 
@@ -27,6 +28,7 @@ set -u
 BAT=${BAT_DIR:-/sys/class/power_supply/battery}
 AC=${AC_DIR:-/sys/class/power_supply/ac}
 STATE=${STATE_FILE:-/run/z4os/battery-low}
+LED_RED=${LED_RED:-/sys/class/leds/power:red/brightness}
 HIST=/data/logs/power-history.log
 GLOG=/data/logs/power-guard.log
 
@@ -59,6 +61,15 @@ log_power() {
 log_guard() {
     echo "$(date '+%Y-%m-%dT%H:%M:%S%z') $*" >> "$GLOG" 2>/dev/null
     [ "${DRY:-0}" = 1 ] && echo "z4os-power: $*"
+}
+
+# power:red（摇杆以外那颗红灯，蓝灯用于开机提示不动）
+#   充电中（ac online / Charging / Full） → 亮
+#   低电量（<=CAP_LOW）               → 亮
+#   其他                              → 灭
+set_red_led() {
+    [ -w "$LED_RED" ] || return 0
+    printf '%s\n' "$1" > "$LED_RED" 2>/dev/null || true
 }
 
 read_bat() {
@@ -94,16 +105,28 @@ do_shutdown() {
     systemctl poweroff
 }
 
+led_update() {
+    # 红灯快刷（guard 循环每秒一次）：只看充电/低电，不做状态落盘/关机
+    read_bat
+    if charging || [ "$cap" -le "$LED_LOW_CAP" ] || { [ "$V_LOW" -gt 0 ] && [ "$v" -gt 0 ] && [ "$v" -le "$V_LOW" ]; }; then
+        set_red_led 1
+    else
+        set_red_led 0
+    fi
+}
+
 check_once() {
     read_bat
 
     if charging; then
         rm -f "$STATE" "$STATE.logged" 2>/dev/null
+        set_red_led 1          # 充电中 → 红灯亮
         return 0
     fi
 
     # 关机：百分比到线，或深度欠压
     if [ "$cap" -le "$CAP_CRIT" ] || { [ "$v" -gt 0 ] && [ "$v" -le "$V_CRIT" ]; }; then
+        set_red_led 1
         do_shutdown "critical"
         return 0
     fi
@@ -117,10 +140,18 @@ check_once() {
             log_power "low-battery-warn"
             : > "$STATE.logged"
         fi
+        set_red_led 1          # 低电量 → 红灯亮
+        return 0
+    fi
+
+    # 红灯低电提示：到 LED_LOW_CAP（默认 10%）就亮（比 CAP_LOW 的 low 状态阈值更早）
+    if [ "$cap" -le "$LED_LOW_CAP" ]; then
+        set_red_led 1
         return 0
     fi
 
     rm -f "$STATE" "$STATE.logged" 2>/dev/null
+    set_red_led 0
     return 0
 }
 
@@ -166,6 +197,11 @@ case "$ACTION" in
         echo "accepted: poweroff"
         systemctl poweroff >/dev/null 2>&1 &
         ;;
+    led)
+        # udev 规则在 power_supply uevent 时调用：只刷新红灯（不落盘、不关机）
+        read_bat
+        led_update
+        ;;
     guard)
         shift; guard_main 0 "$@"
         ;;
@@ -173,7 +209,7 @@ case "$ACTION" in
         shift; guard_main 1 "$@"
         ;;
     *)
-        echo "用法: z4os-power suspend|reboot|poweroff|guard|guard-once [--dry-run]" >&2
+        echo "用法: z4os-power suspend|reboot|poweroff|guard|guard-once|led [--dry-run]" >&2
         exit 2
         ;;
 esac

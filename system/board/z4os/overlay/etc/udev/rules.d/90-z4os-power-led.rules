@@ -1,0 +1,4 @@
+# Z4OS: 电源/电池状态变化 → 立即刷新 power:red（红灯：充电中 / 低电 <=10%）
+# 事件驱动：power_supply 状态变化内核会发 uevent，udev 执行 z4os-power.sh led
+# （z4os-power.sh guard 每 10s 的 check_once 仍会兜底刷新）
+SUBSYSTEM=="power_supply", RUN+="/usr/bin/z4os-power.sh led"

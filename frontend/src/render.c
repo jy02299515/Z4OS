@@ -103,6 +103,7 @@ void render(void)
             int la = 12, li = setting_lock_idx;
             if (setting_lock_idx == 5) { la = 13; li = 0; }
             else if (setting_lock_idx == 6) { la = 14; li = 0; }
+            else if (setting_lock_idx == 7) { la = 30; li = 0; }
             int lt = focus_find(la, li);
             if (lt >= 0) {
                 R lr = focus[lt].r;

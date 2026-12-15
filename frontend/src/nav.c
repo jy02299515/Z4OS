@@ -149,6 +149,17 @@ static void nav_impl(int dx, int dy)
                     last_input = SDL_GetTicks();
                     return;
                 }
+                if (setting_lock_idx == 7) {       /* RGB 亮度 */
+                    set_rgb_bright += dx * 5;
+                    if (set_rgb_bright < 0) set_rgb_bright = 0;
+                    if (set_rgb_bright > 100) set_rgb_bright = 100;
+                    rgb_bright_apply();
+                    settings_save();
+                    dirty = 1;
+                    page_dirty = 1;
+                    last_input = SDL_GetTicks();
+                    return;
+                }
                 if (setting_lock_idx == 0) v = &set_brightness;
                 else if (setting_lock_idx == 1) v = &set_volume;
                 else if (setting_lock_idx == 2) v = &set_gamma_r;
