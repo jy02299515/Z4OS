@@ -55,6 +55,15 @@ void page_games(void)
     int grid_h = rows_vis * th + (rows_vis - 1) * gap;
     int gy = top + px(28);
     int x0 = gx0;
+    {
+        /* 16:9（1280x720）等宽屏：宽度推出来的封面会太高 → 按可用高度封顶并水平居中 */
+        int avail = bottom - gy;
+        int max_th = (avail - (rows_vis - 1) * gap) / rows_vis;
+        if (max_th < 60) max_th = 60;
+        if (th > max_th) { th = max_th; tw = th * 3 / 4; grid_h = rows_vis * th + (rows_vis - 1) * gap; }
+        int gwid = cols * tw + (cols - 1) * gap;
+        if (gw > gwid) x0 = gx0 + (gw - gwid) / 2;
+    }
     g_rows_vis = rows_vis;
 
     char cnt[96];

@@ -15,6 +15,15 @@ void page_apps(void)
     int y0 = px(78);
     text("软件入口", x0, y0, 15, C_DIM);
     y0 += px(34);
+    {
+        int avail = P.h - px(56) - px(8) - y0;
+        int max_th = (avail - (TILE_ROWS - 1) * rowgap) / TILE_ROWS;
+        if (max_th < 60) max_th = 60;
+        if (th > max_th) { th = max_th; tw = th; }
+        int gwid = TILE_COLS * tw + (TILE_COLS - 1) * gap;
+        int area = P.w - px(64);
+        if (area > gwid) x0 = px(32) + (area - gwid) / 2;
+    }
 
     int rows = (nsofts + TILE_COLS - 1) / TILE_COLS;
     if (rows < 1) rows = 1;

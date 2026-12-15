@@ -23,6 +23,17 @@ int home_row(const char *label, int y, int fav_mode, int act)
     int x0 = px(28), gap = px(16), cols = 5;
     int tw = (P.w - px(56) - (cols - 1) * gap) / cols;
     int th = (int)(tw * 4 / 3.0f);
+    {
+        /* 两行（最近+收藏）：按可用高度限制封面高度；宽屏时水平居中 */
+        int avail = P.h - px(70) - px(82);
+        int max_th = avail / 2 - px(58);
+        if (max_th < 60) max_th = 60;
+        if (th > max_th) th = max_th;
+        tw = (int)(th * 0.75f);
+        int gwid = cols * tw + (cols - 1) * gap;
+        int area = P.w - px(56);
+        if (area > gwid) x0 = px(28) + (area - gwid) / 2;
+    }
     text_b(label, x0, y, 20, 0xd8e2f4);
     int idxs[8], n = 0;
     /* 先算出「最近游玩」那一行显示哪些游戏（用于给收藏行去重，避免同一游戏出现两次导致焦点歧义） */

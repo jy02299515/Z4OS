@@ -11,6 +11,11 @@ void load_platform(void)
     snprintf(P.rom_root, sizeof(P.rom_root), "/media/roms/ROM");
     snprintf(P.gamepad, sizeof(P.gamepad), "/dev/input/event3");
 
+    {
+        const char *res = getenv("Z4OS_RES");       /* 调试：Z4OS_RES=1280x720 强制逻辑分辨率 */
+        int rw = 0, rh = 0;
+        if (res && sscanf(res, "%dx%d", &rw, &rh) == 2 && rw >= 320 && rh >= 240) { P.w = rw; P.h = rh; }
+    }
     FILE *f = fopen("/run/z4os/platform.json", "rb");
     if (!f) return;
     char buf[8192];
@@ -32,6 +37,11 @@ void load_platform(void)
     else if (strstr(buf, "\"up\":false")) wifi = 0;
     P.brightness_ctl = json_bool(buf, "controllable", 0);
     P.gamma_size = json_int(buf, "gamma_lut_size", 0);
+    {
+        const char *res = getenv("Z4OS_RES");       /* 调试：在 json 解析后再覆盖一次 */
+        int rw = 0, rh = 0;
+        if (res && sscanf(res, "%dx%d", &rw, &rh) == 2 && rw >= 320 && rh >= 240) { P.w = rw; P.h = rh; }
+    }
 }
 
 /* 启动自检：栈溢出检测（原在 app.c，按归属挪到平台层） */

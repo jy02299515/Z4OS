@@ -304,6 +304,7 @@ int main(int argc, char **argv)
     }
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
     Uint32 wf = SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_SHOWN;
+    if (getenv("Z4OS_RES")) wf = SDL_WINDOW_SHOWN;   /* 调试分辨率：不要用桌面全屏，窗口=逻辑尺寸 */
     win = SDL_CreateWindow("z4os", 0, 0, P.w, P.h, wf);
     if (!win) { fprintf(stderr, "window: %s\n", SDL_GetError()); return 1; }
 
