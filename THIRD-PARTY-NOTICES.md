@@ -69,3 +69,17 @@ PlayStation、Nintendo、SEGA、Dreamcast、Saturn、Game Boy、Nintendo 64、Ni
 | U-Boot | rockchip-linux/u-boot @ `1c535d65`（2017.09） | GPL-2.0+ | 同上 |
 | Buildroot | 2025.02.20 @ `2f9129e7` | GPL-2.0 / 各包许可 | `system/sources.lock` |
 | BusyBox / systemd / 其它 | 由 buildroot 选定 | 各自许可 | buildroot 包定义 |
+
+
+---
+
+## 设备 /apps 侧随附第三方库（不随本仓库分发，随设备 /apps 分区提供）
+
+供 KRKR2（`/apps/emulators/krkr2`，自带 ffmpeg 6.0 库）使用；P2 rootfs 未提供这两项，故放在其 `lib/`。许可证全文在设备 `/apps/emulators/krkr2/lib/licenses/`。
+
+| 组件 | 版本 / 来源 | 设备文件 | SHA-256 | 许可 |
+|---|---|---|---|---|
+| dav1d（libdav1d7） | 1.5.5-1；Debian arm64 包 `libdav1d7_1.5.5-1_arm64.deb`（<https://ftp.debian.org/debian/pool/main/d/dav1d/>，上游 <https://downloads.videolan.org/pub/videolan/dav1d/>） | `/apps/emulators/krkr2/lib/libdav1d.so.7.0.0`（软链 `libdav1d.so.7`） | `10df16434ecadac2fdb4c25af8d6c77abd4068abbf2f52bb240e1fba7906473a` | BSD-2-Clause（另含 AOM Patent License 1.0） |
+| speex（libspeex1） | 1.2.1-3；Debian arm64 包 `libspeex1_1.2.1-3_arm64.deb`（<https://ftp.debian.org/debian/pool/main/s/speex/>，上游 <https://gitlab.xiph.org/xiph/speex>） | `/apps/emulators/krkr2/lib/libspeex.so.1.5.2`（软链 `libspeex.so.1`） | `a3e2fae4428292bc7565ae9eefe49d184317f93b738fbeb1aefa205b525158d3` | BSD-3-Clause |
+
+> 说明：speex 1.2.1-4（Debian sid）要求 GLIBC_2.43，设备为 2.41，故选用 1.2.1-3（需 ≤2.29）；dav1d 1.5.5 需 ≤2.34，兼容。
