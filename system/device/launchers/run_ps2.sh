@@ -14,8 +14,6 @@ set -u
 GAME="${1:-}"
 BASE=/apps/emulators/ps2          # malisx2 等附属资源
 ROOT=/apps/emulators/ps2-303/squashfs-root  # ARMSX2 3.0.3（2026-12-12 起，Vulkan 崩溃修复）
-# 回退：旧 3.0（仅在 3.0.3 缺失时）
-[ -x "$ROOT/usr/bin/armsx2-qt" ] || ROOT=/apps/emulators/ps2-30/squashfs-root
 HOME_DIR=/data/ps2-home
 MALISX2=$BASE/malisx2/0.7.0
 
@@ -74,6 +72,15 @@ for p in $(ls /proc | grep -E '^[0-9]+$'); do
     [ "$(cat /proc/$p/comm 2>/dev/null)" = "gptokeyb" ] && kill -9 "$p" 2>/dev/null
 done
 
+# Z4OS_SAVES_SWITCH：有卡 → 存档放卡；无卡 → 回落 /data（相对路径）
+if grep -q '"rom_mounted": *true' /run/z4os/platform.json 2>/dev/null && [ -d /media/roms/SAVES ]; then
+    mkdir -p /media/roms/SAVES/ps2/memcards /media/roms/SAVES/ps2/sstates 2>/dev/null
+    sed -i 's|^MemoryCards = .*|MemoryCards = /media/roms/SAVES/ps2/memcards|' "$INI" 2>/dev/null
+    sed -i 's|^Savestates = .*|Savestates = /media/roms/SAVES/ps2/sstates|' "$INI" 2>/dev/null
+else
+    sed -i 's|^MemoryCards = .*|MemoryCards = memcards|' "$INI" 2>/dev/null
+    sed -i 's|^Savestates = .*|Savestates = sstates|' "$INI" 2>/dev/null
+fi
 echo "ps2: game=${GAME:-<界面>} qt=${QT_QPA_PLATFORM} vk=${VK_MODE}"
 if [ -n "$GAME" ]; then
     $RUN /apps/frontend/z4watch "$ROOT/AppRun" -batch -fastboot "$GAME"
