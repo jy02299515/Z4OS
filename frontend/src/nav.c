@@ -63,6 +63,7 @@ static unsigned nav_fp(void)
     NAV_MIX(wifi_sel); NAV_MIX(dirs_top); NAV_MIX(about_top);
     NAV_MIX(core_sel); NAV_MIX(core_top); NAV_MIX(core_lock); NAV_MIX(core_view);
     NAV_MIX(setting_lock); NAV_MIX(setting_lock_idx);
+    NAV_MIX(home_fav_page); NAV_MIX(want_fav_focus);
     NAV_MIX(set_brightness); NAV_MIX(set_volume);
     NAV_MIX(set_gamma_r); NAV_MIX(set_gamma_g); NAV_MIX(set_gamma_b);
     NAV_MIX(set_standby); NAV_MIX(set_cpu_mode);
@@ -231,6 +232,38 @@ static void nav_impl(int dx, int dy)
                 if (t >= 0) { focus_idx = t; dirty = 1; last_input = SDL_GetTicks(); }
                 return;
             }
+        }
+    }
+
+    /* 首页两行（最近 act7 / 收藏 act17）：左右只在同一行内移动；收藏到页边自动翻页 */
+    if (tab == 0 && nfocus > 0 && focus_idx < nfocus && dx != 0) {
+        int act = focus[focus_idx].act;
+        if (act == 7 || act == 17) {
+            int ids[16], cnt = 0, pos = -1;
+            for (int i = 0; i < nfocus && cnt < 16; i++) {
+                if (focus[i].act != act) continue;
+                if (i == focus_idx) pos = cnt;
+                ids[cnt++] = i;
+            }
+            if (dx > 0) {
+                if (pos >= 0 && pos + 1 < cnt) { focus_idx = ids[pos + 1]; dirty = 1; last_input = SDL_GetTicks(); }
+                else if (act == 17 && pos >= 0) {
+                    int cols = home_cols(), nvis = fav_visible_count();
+                    if ((home_fav_page + 1) * cols < nvis) {
+                        home_fav_page++;
+                        want_fav_focus = 0;
+                        dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
+                    }
+                }
+            } else {
+                if (pos > 0) { focus_idx = ids[pos - 1]; dirty = 1; last_input = SDL_GetTicks(); }
+                else if (act == 17 && pos == 0 && home_fav_page > 0) {
+                    home_fav_page--;
+                    want_fav_focus = 1;
+                    dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
+                }
+            }
+            return;
         }
     }
 

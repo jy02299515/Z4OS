@@ -34,6 +34,7 @@
 /* ---------------- 宏 ---------------- */
 #define MAX_FOCUS 64
 #define GRID_COLS 4
+#define FAV_PAGES 4   /* 首页收藏 4 页；每页=home_cols()（4:3 5 / 16:9 6）→ 上限 20 / 24 */
 #define MAX_TEXC  1024
 #define MAX_CARD  256
 #define WIFI_MAX 24
@@ -178,6 +179,7 @@ extern const char *RGB_FX_NAME[4];
 extern const char *RGB_FX_KEY[4];
 extern int cat_focus_req;
 extern int set_first_focus;
+extern int home_fav_page, want_fav_focus;
 extern int set_cpu_mode;
 extern const char *CPU_MODE_NAME[];
 extern int cpu_nominal_khz;

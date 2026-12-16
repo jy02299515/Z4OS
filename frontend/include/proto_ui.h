@@ -33,6 +33,8 @@ void page_coreopts(void);
 void page_dirs(void);
 int grid_cols(void);
 int home_cols(void);
+int fav_cap(void);
+int fav_visible_count(void);
 int tile_cols(void);
 unsigned files_ui_fp(void);
 unsigned viewer_ui_fp(void);

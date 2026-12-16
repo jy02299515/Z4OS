@@ -32,6 +32,21 @@ void favs_save(void)
     rename(tmp, "/data/config/favorites.txt");
 }
 
+int fav_cap(void)
+{
+    return home_cols() * FAV_PAGES;       /* 4:3=20 / 16:9=24 */
+}
+
+int fav_visible_count(void)
+{
+    int n = 0;
+    for (int i = 0; i < ngames; i++)
+        if (fav_find(games[i].rom) >= 0) n++;
+    int cap = fav_cap();
+    if (n > cap) n = cap;
+    return n;
+}
+
 void fav_toggle_focused(void)
 {
     if (osk_open) { osk_layer = !osk_layer; dirty = 1; return; }
@@ -44,9 +59,14 @@ void fav_toggle_focused(void)
         for (int i = k; i < nfav - 1; i++) snprintf(favs[i], 300, "%s", favs[i + 1]);
         nfav--;
         toast_set("已取消收藏");
-    } else if (nfav < 64) {
+    } else if (nfav < fav_cap()) {
         snprintf(favs[nfav++], 300, "%s", games[gi].rom);
         toast_set("已收藏");
+    } else {
+        char msg[64];
+        snprintf(msg, sizeof(msg), "收藏已满（最多 %d 个）", fav_cap());
+        toast_set(msg);
+        return;
     }
     favs_save();
     dirty = 1;

@@ -209,6 +209,8 @@ const char *RGB_FX_NAME[4] = { "关", "彩虹流光", "呼吸", "静态" };
 const char *RGB_FX_KEY[4] = { "off", "rainbow", "breath", "static" };
 int cat_focus_req = -1;                    /* 打开设置浮层时把焦点放到当前分类 */
 int set_first_focus = -1;                  /* 设置页当前分类第一个右侧选项的焦点下标 */
+int home_fav_page = 0;                     /* 首页收藏当前页 0..3 */
+int want_fav_focus = -1;                   /* 翻页后焦点：0=首项 1=末项 */
 const int STANDBY_MIN[5] = { 1, 5, 10, 30, 0 };
 const char *CPU_MODE_NAME[NCPU_MODE] = { "默认 1.8GHz", "高频 2.0GHz" };
 const char *GPU_DEV = "/sys/class/devfreq/ff320000.gpu";

@@ -35,6 +35,14 @@ int home_row(const char *label, int y, int fav_mode, int act)
         if (area > gwid) x0 = px(28) + (area - gwid) / 2;
     }
     text_b(label, x0, y, 20, 0xd8e2f4);
+    if (fav_mode) {
+        /* 收藏 4 页提示点：当前页 accent 高亮 */
+        int tx = x0 + text_w("收藏", 20) + px(16);
+        for (int pg = 0; pg < FAV_PAGES; pg++) {
+            int actv = (pg == home_fav_page);
+            aa_circle(tx + pg * px(14), y + px(10), actv ? px(4) : px(3), actv ? C_ACC : 0x3d475c);
+        }
+    }
     int idxs[8], n = 0;
     /* 先算出「最近游玩」那一行显示哪些游戏（用于给收藏行去重，避免同一游戏出现两次导致焦点歧义） */
     int ridx[8], nr = 0;
@@ -44,10 +52,19 @@ int home_row(const char *label, int y, int fav_mode, int act)
         }
     }
     if (fav_mode) {
-        for (int i = 0; i < ngames && n < cols; i++) {
-            if (fav_find(games[i].rom) < 0) continue;
-            idxs[n++] = i;          /* 允许与「最近游玩」重复：两行用不同 act 代号，焦点互不干扰 */
-        }
+        /* 收藏分页：按 games 顺序收集全部收藏，取当前页 cols 个；上限 fav_cap()=cols*4 */
+        int all[128], na = 0;
+        for (int i = 0; i < ngames && na < 128; i++)
+            if (fav_find(games[i].rom) >= 0) all[na++] = i;
+        int cap = fav_cap();
+        if (na > cap) na = cap;
+        int pages = (na + cols - 1) / cols;
+        if (pages < 1) pages = 1;
+        if (pages > FAV_PAGES) pages = FAV_PAGES;
+        if (home_fav_page >= pages) home_fav_page = pages - 1;
+        if (home_fav_page < 0) home_fav_page = 0;
+        int start = home_fav_page * cols;
+        for (int k = 0; k < cols && start + k < na; k++) idxs[n++] = all[start + k];
     } else {
         for (int k = 0; k < nr && n < cols; k++) idxs[n++] = ridx[k];
     }
@@ -81,6 +98,13 @@ void page_home(void)
     int y = px(82);
     y = home_row("最近游玩", y, 0, 7);
     home_row("收藏", y + px(6), 1, 17);
+    if (want_fav_focus >= 0) {
+        int first = -1, last = -1;
+        for (int i = 0; i < nfocus; i++)
+            if (focus[i].act == 17) { if (first < 0) first = i; last = i; }
+        if (first >= 0) { focus_idx = want_fav_focus ? last : first; focus_locked_by_page = 1; }
+        want_fav_focus = -1;
+    }
 }
 
 
