@@ -121,7 +121,7 @@ sh frontend/tools/gate.sh baseline out
 ### 目录
 
 ```
-frontend/   z4os-ui（43 模块）+ z4run（5 文件）+ 素材/工具/测试
+frontend/   z4os-ui（51 模块）+ z4run（5 文件）+ 素材/工具/测试
 system/     buildroot-external / board / patches / overlay / device / scripts
 docs/       架构、UI 规格、构建部署、ROM 卡、z4run、PS2 Vulkan、路线图
 LICENSES/   GPL-3.0、GPL-2.0（内核补丁）、OFL-1.1（字体）
@@ -155,10 +155,17 @@ frontend/tools/deploy-ui.sh frontend/build-dev/z4os-ui
 ### 测试
 
 ```bash
+# 纯逻辑主机单测（util/nav/json/音频环形缓冲；无需设备）
+make -C frontend test            # -O2，-Wall -Wextra -Werror
+make -C frontend test SAN=1      # 另加 ASan + UBSan（CI 即跑这个）
+
+# 设备测试（需要在线设备）
 Z4OS_HOST=root@<ip> Z4OS_KEY=~/.ssh/id_ed25519 sh frontend/tests/smoke-test.sh
 Z4OS_HOST=root@<ip> Z4OS_KEY=~/.ssh/id_ed25519 sh frontend/tools/shots.sh baseline
 sh frontend/tools/gate.sh baseline out
 ```
+
+CI（`.github/workflows/frontend.yml`）会构建 host 前端、**警告数 >0 直接失败**、并跑 ASan/UBSan 主机单测。
 
 ### 许可
 
@@ -171,6 +178,6 @@ sh frontend/tools/gate.sh baseline out
 
 ### 参与
 
-- 提交前：跑 `frontend/tests/smoke-test.sh` 与 `frontend/tools/gate.sh`；代码要求 `-Wall -Wextra` **0 警告**
+- 提交前：跑 `make -C frontend test SAN=1`、`frontend/tests/smoke-test.sh` 与 `frontend/tools/gate.sh`；代码要求 `-Wall -Wextra` **0 警告**（CI 门禁）
 - `system/` 由系统侧维护；板级/驱动改动请附 dmesg 与测试记录
 - 大改动请附截图（`Z4OS_SHOT=/tmp/x.png Z4OS_SHOT_EXIT=1`）
