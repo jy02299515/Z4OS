@@ -28,9 +28,9 @@ void search_apply(const char *text)
     }
     refilter();
     sel_game = 0;
-    g_fr = 0;
-    want_chip_focus = -1;
-    want_game_focus = nfilt > 0 ? 0 : -1;
+    nav_grid_first_set(0);
+    nav_want_set(NAV_WANT_CHIP, -1);
+    nav_want_set(NAV_WANT_GAME, nfilt > 0 ? 0 : -1);
     page_dirty = 1;
     dirty = 1;
     if (search_str[0]) {
@@ -121,7 +121,7 @@ void page_games(void)
 
     int rows = (nfilt + cols - 1) / cols;
     int fr = grid_fr();
-    g_fr = fr;
+    nav_grid_first_set(fr);
     for (int r = 0; r < rows_vis; r++) {
         int row = fr + r;
         if (row >= rows) break;
@@ -161,17 +161,17 @@ void page_games(void)
 
     if (first > 0) text_ccy("▲", side.x + side.w / 2, side.y + px(8), 10, C_DIM);
     if (first + slots < NSYS) text_ccy("▼", side.x + side.w / 2, side.y + side.h - px(8), 10, C_DIM);
-    if (want_chip_focus >= 0) {
-        focus_locked_by_page = 1;
-        int tc = focus_find(2, want_chip_focus);
+    int wc = nav_want_take(NAV_WANT_CHIP);
+    if (wc >= 0) {
+        nav_page_lock_set(1);
+        int tc = focus_find(2, wc);
         if (tc >= 0) focus_idx = tc;
-        want_chip_focus = -1;
     }
-    if (want_game_focus >= 0) {
-        focus_locked_by_page = 1;
-        int t = focus_find(7, want_game_focus);
+    int wg = nav_want_take(NAV_WANT_GAME);
+    if (wg >= 0) {
+        nav_page_lock_set(1);
+        int t = focus_find(7, wg);
         if (t >= 0) focus_idx = t;
-        want_game_focus = -1;
     }
 }
 

@@ -457,11 +457,11 @@ void page_emu(void)
         }
     }
     tile_scrollbar(y0, TILE_ROWS * th + (TILE_ROWS - 1) * rowgap, rows, emu_top);
-    if (want_emu_focus >= 0) {
-        focus_locked_by_page = 1;
-        int t = focus_find(18, want_emu_focus);
+    int we = nav_want_take(NAV_WANT_EMU);
+    if (we >= 0) {
+        nav_page_lock_set(1);
+        int t = focus_find(18, we);
         if (t >= 0) focus_idx = t;
-        want_emu_focus = -1;
     }
 }
 
@@ -486,8 +486,8 @@ int grid_nav(int dx, int dy)
         ni = cur + dy * cols;
     }
     if (ni < 0 || ni >= total || ni == cur) return 1;
-    if (is_emu) { sel_emu = ni; want_emu_focus = ni; }
-    else { sel_tile = ni; want_soft_focus = ni; }
+    if (is_emu) { sel_emu = ni; nav_want_set(NAV_WANT_EMU, ni); }
+    else { sel_tile = ni; nav_want_set(NAV_WANT_SOFT, ni); }
     dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
     return 1;
 }

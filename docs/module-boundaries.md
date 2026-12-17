@@ -11,7 +11,7 @@
 4. **渲染缓存**：各自模块持有 + LRU 淘汰；`color_apply()` 通过各模块的 `*_reset()` 统一清理，不再直接碰别人的数组。
 5. `app.c` 只保留**跨模块共享的 UI/导航/输入/Wi-Fi 状态机**；新功能不要再往 `app.c` 加新全局，先放所属模块。
 
-## 2026-12-17 已迁出 app.c 的状态（`z4os.h` extern 168 → 129，app.c 711 → 660 行）
+## 2026-12-17 已迁出 app.c 的状态（`z4os.h` extern 168 → 120，app.c 711 → 650 行）
 
 | 状态（原 app.c 全局） | 新归属 | 对外 API |
 |---|---|---|
@@ -25,6 +25,7 @@
 | `recent_rom, nrecent` | `recent.c`（static） | `recent_count()`, `recent_at(i)` |
 | `favs, nfav` | `favorites.c`（static） | `fav_count()`（写入仍走 `fav_find`/`fav_toggle_focused` 等原有 API） |
 | `pad_fd, pwr_fd, vol_fd, pad_raw, pad_ax, pwr_down_at, vol_osd_until` | `input.c`（static） | `input_pad_ready()`, `input_pad_raw(code)`, `input_pad_ax(i)`, `input_pad_reset()`, `input_pollfds(pfds,npfd,max)`, `input_vol_osd_show(ms)`, `input_vol_osd_expired()` |
+| `want_{game,chip,emu,soft}_focus, cat_focus_req, set_first_focus, home_fav_page, want_fav_focus, focus_locked_by_page, g_fr, nav_moved` | `nav_handoff.c`（static；原 app.c → 独立交接状态模块） | `nav_want_set/get/take(NAV_WANT_*)`, `nav_fav_page_set/get`, `nav_fav_focus_set/get/take`, `nav_page_lock_set/get`, `nav_grid_first_set/get`, `nav_cat_req_set/get/take`, `nav_set_first_focus_set/get`；**`nav()` 改为返回 int（1=移动了）**，`nav_moved` 全局移除 |
 
 `color_apply()` 现在只做：算色 → `clut_build()` → 调 `text_cache_reset()/gfx_cache_reset()/cover_cache_reset()/theme_icons_reset()/render_bg_reset()`，不再直接遍历别人的缓存数组。
 
@@ -32,8 +33,7 @@
 
 | 领域 | 代表变量 | 跨模块用户 | 下一步建议 |
 |---|---|---|---|
-| 导航/焦点 | `tab, focus[], nfocus, focus_idx, sel_*` | 几乎所有 UI + input/nav/render | 抽 `NavState` 给 `nav.c`，UI 通过 getter/setter / `nav_state()` 读取 |
-| 首页分页/焦点请求 | `home_fav_page, want_fav_focus, want_*_focus` | nav/ui_home/ui_emu/ui_games | 收进 `NavState`，目标态只允许 nav API 写 |
+| 导航核心/焦点表 | `tab, focus[], nfocus, focus_idx, sel_*` | 几乎所有 UI + input/nav/render | 下一批：抽 `NavState` 给 `nav.c`（先 `tab/sel_*`，再 `focus[]/focus_idx`）；交接旗标已先迁到 `nav_handoff.c` |
 | Wi-Fi 连接状态机 | `wifi_connecting, wifi_conn_*, wifi_poll_t0, wifi_state, wifi_signal` | wifi.c + app.c 主循环 + ui_wifi | 抽 `WifiConn` 给 `wifi.c`，app.c 调 `wifi_tick()` |
 | 输入法 | `osk_*` | osk/input/nav/render/ui_* | `OskState` 收进 `osk.c` |
 | 关于/目录/文件/查看器/设置浮层 | `about_*, dirs_*, files_*, viewer_*, core_*, set_*` | 各 ui_*.c + nav | 每个页面一个 state struct，nav 只通过页面 API 询问边界 |

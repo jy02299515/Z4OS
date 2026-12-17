@@ -8,7 +8,7 @@ int grid_fr(void)
     int rows = (nfilt + cols - 1) / cols;
     int rv = g_rows_vis > 0 ? g_rows_vis : 1;
     int sel_row = sel_game / cols;
-    int fr = g_fr;
+    int fr = nav_grid_first_get();
     if (fr > rows - rv) fr = rows - rv;
     if (fr < 0) fr = 0;
     if (sel_row < fr) fr = sel_row;
@@ -39,7 +39,7 @@ int home_row(const char *label, int y, int fav_mode, int act)
         /* 收藏 4 页提示点：当前页 accent 高亮 */
         int tx = x0 + text_w("收藏", 20) + px(16);
         for (int pg = 0; pg < FAV_PAGES; pg++) {
-            int actv = (pg == home_fav_page);
+            int actv = (pg == nav_fav_page_get());
             aa_circle(tx + pg * px(14), y + px(10), actv ? px(4) : px(3), actv ? C_ACC : 0x3d475c);
         }
     }
@@ -60,8 +60,9 @@ int home_row(const char *label, int y, int fav_mode, int act)
         int cap = fav_cap();
         if (na > cap) na = cap;
         int pages = fav_pages(na, cols, FAV_PAGES);       /* 纯逻辑：nav_logic.c */
-        home_fav_page = fav_page_clamp(home_fav_page, pages);
-        int start = home_fav_page * cols;
+        int fpage = fav_page_clamp(nav_fav_page_get(), pages);
+        nav_fav_page_set(fpage);
+        int start = fpage * cols;
         for (int k = 0; k < cols && start + k < na; k++) idxs[n++] = all[start + k];
     } else {
         for (int k = 0; k < nr && n < cols; k++) idxs[n++] = ridx[k];
@@ -96,12 +97,12 @@ void page_home(void)
     int y = px(82);
     y = home_row("最近游玩", y, 0, 7);
     home_row("收藏", y + px(6), 1, 17);
-    if (want_fav_focus >= 0) {
+    int wf = nav_fav_focus_take();
+    if (wf >= 0) {
         int first = -1, last = -1;
         for (int i = 0; i < nfocus; i++)
             if (focus[i].act == 17) { if (first < 0) first = i; last = i; }
-        if (first >= 0) { focus_idx = want_fav_focus ? last : first; focus_locked_by_page = 1; }
-        want_fav_focus = -1;
+        if (first >= 0) { focus_idx = wf ? last : first; nav_page_lock_set(1); }
     }
 }
 

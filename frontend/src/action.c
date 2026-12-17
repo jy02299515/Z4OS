@@ -194,7 +194,7 @@ void go_back(void)
         if (core_lock) { core_lock = 0; dirty = 1; page_dirty = 1; return; }
         core_open = 0; dirty = 1; page_dirty = 1; return;
     }
-    if (power_open) { power_open = 0; focus_idx = 0; if (tab == 1) want_game_focus = sel_game; page_dirty = 1; dirty = 1; return; }
+    if (power_open) { power_open = 0; focus_idx = 0; if (tab == 1) nav_want_set(NAV_WANT_GAME, sel_game); page_dirty = 1; dirty = 1; return; }
     if (setting_lock) { setting_lock = 0; setting_lock_idx = -1; page_dirty = 1; dirty = 1; return; }
     if (overlay) {
         if (nfocus > 0 && focus_idx < nfocus) {

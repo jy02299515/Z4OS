@@ -24,7 +24,7 @@ void cycle_system(int d)
     sel_chip = (sel_chip + d + NSYS) % NSYS;
     for (int guard = 0; guard < NSYS && !chip_ok(sel_chip); guard++)
         sel_chip = (sel_chip + (d >= 0 ? 1 : NSYS - 1)) % NSYS;
-    g_fr = 0;
+    nav_grid_first_set(0);
     sel_game = 0;
     refilter();
     dirty = 1;
@@ -45,9 +45,9 @@ int focus_find(int act, int idx)
 void tab_focus_sync(void)
 {
     focus_idx = 0;
-    if (tab == 1) want_chip_focus = sel_chip;
-    if (tab == 2) want_soft_focus = sel_tile;
-    if (tab == 3) want_emu_focus = sel_emu;
+    if (tab == 1) nav_want_set(NAV_WANT_CHIP, sel_chip);
+    if (tab == 2) nav_want_set(NAV_WANT_SOFT, sel_tile);
+    if (tab == 3) nav_want_set(NAV_WANT_EMU, sel_emu);
 }
 
 
@@ -59,11 +59,11 @@ static unsigned nav_fp(void)
 #define NAV_MIX(v) do { h = (h ^ (unsigned)(v)) * 16777619u; } while (0)
     NAV_MIX(focus_idx); NAV_MIX(tab); NAV_MIX(sel_game); NAV_MIX(sel_chip);
     NAV_MIX(sel_emu); NAV_MIX(sel_tile); NAV_MIX(sel_core);
-    NAV_MIX(g_fr); NAV_MIX(osk_focus); NAV_MIX(osk_layer);
+    NAV_MIX(nav_grid_first_get()); NAV_MIX(osk_focus); NAV_MIX(osk_layer);
     NAV_MIX(wifi_sel); NAV_MIX(dirs_top); NAV_MIX(about_top);
     NAV_MIX(core_sel); NAV_MIX(core_top); NAV_MIX(core_lock); NAV_MIX(core_view);
     NAV_MIX(setting_lock); NAV_MIX(setting_lock_idx);
-    NAV_MIX(home_fav_page); NAV_MIX(want_fav_focus);
+    NAV_MIX(nav_fav_page_get()); NAV_MIX(nav_fav_focus_get());
     NAV_MIX(set_brightness); NAV_MIX(set_volume);
     NAV_MIX(set_gamma_r); NAV_MIX(set_gamma_g); NAV_MIX(set_gamma_b);
     NAV_MIX(set_standby); NAV_MIX(set_cpu_mode);
@@ -209,7 +209,7 @@ static void nav_impl(int dx, int dy)
                 int t = focus_find(7, cand);
                 sel_game = cand;
                 if (t >= 0) focus_idx = t;
-                else want_game_focus = cand;
+                else nav_want_set(NAV_WANT_GAME, cand);
                 dirty = 1;
                 last_input = SDL_GetTicks();
             }
@@ -222,8 +222,8 @@ static void nav_impl(int dx, int dy)
                     ni = (ni + dy + NSYS) % NSYS;
                     if (chip_ok(ni)) break;
                 }
-                sel_chip = ni; sel_game = 0; g_fr = 0; refilter();
-                want_chip_focus = ni;
+                sel_chip = ni; sel_game = 0; nav_grid_first_set(0); refilter();
+                nav_want_set(NAV_WANT_CHIP, ni);
                 dirty = 1; last_input = SDL_GetTicks();
                 return;
             }
@@ -246,10 +246,10 @@ static void nav_impl(int dx, int dy)
                 if (i == focus_idx) pos = cnt;
                 ids[cnt++] = i;
             }
-            NavHomeRes hr = nav_home_h(act, cnt, pos, dx, home_fav_page, fav_visible_count(), home_cols());
+            NavHomeRes hr = nav_home_h(act, cnt, pos, dx, nav_fav_page_get(), fav_visible_count(), home_cols());
             if (hr.flip) {
-                home_fav_page = hr.page;
-                want_fav_focus = (dx > 0) ? 0 : 1;
+                nav_fav_page_set(hr.page);
+                nav_fav_focus_set((dx > 0) ? 0 : 1);
                 dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
             } else if (hr.moved) {
                 focus_idx = ids[hr.pos];
@@ -276,7 +276,7 @@ static void nav_impl(int dx, int dy)
 
 
 
-void nav(int dx, int dy)
+int nav(int dx, int dy)
 {
     /* 设置页左右切换：仅在未锁定滑条时拦截（锁定中 ←→ 是调值，不能被当成切焦点） */
     if (overlay && !setting_lock && dx != 0 && nfocus > 0 && focus_idx < nfocus) {
@@ -289,18 +289,17 @@ void nav(int dx, int dy)
                 focus_idx = t;
                 page_dirty = 1; dirty = 1;
                 last_input = SDL_GetTicks();
-                nav_moved = 1;
-                return;
+                return 1;
             }
         }
         if (dx > 0 && a == 10) {
             /* 分类按右 → 固定跳到该分类的第一个选项（不走几何最近，避免落到第二项） */
-            if (set_first_focus >= 0 && set_first_focus < nfocus) {
-                focus_idx = set_first_focus;
+            int sf = nav_set_first_focus_get();
+            if (sf >= 0 && sf < nfocus) {
+                focus_idx = sf;
                 page_dirty = 1; dirty = 1;
                 last_input = SDL_GetTicks();
-                nav_moved = 1;
-                return;
+                return 1;
             }
         }
     }
@@ -311,5 +310,5 @@ void nav(int dx, int dy)
         int c = focus[focus_idx].idx;
         if (c >= 0 && c < 4 && c != set_cat) { set_cat = c; page_dirty = 1; }
     }
-    nav_moved = (nav_fp() != a);
+    return nav_fp() != a;
 }

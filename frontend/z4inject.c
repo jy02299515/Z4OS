@@ -27,7 +27,7 @@ static int keycode_of(const char *n)
         {"space",KEY_SPACE},{"tab",KEY_TAB},{"backspace",KEY_BACKSPACE},
         {"p",KEY_P},{"o",KEY_O},{"f1",KEY_F1},{"f2",KEY_F2},{"f3",KEY_F3},{"f4",KEY_F4},
         {"f5",KEY_F5},{"f6",KEY_F6},{"f7",KEY_F7},{"f8",KEY_F8},{"f9",KEY_F9},{"f10",KEY_F10},
-        {"a",KEY_A},{"b",KEY_B},{"x",KEY_X},{"y",KEY_Y},{"l",KEY_L},{"m",KEY_M},
+        {"a",KEY_A},{"b",KEY_B},{"x",KEY_X},{"y",KEY_Y},{"l",KEY_L},{"m",KEY_M},{"e",KEY_E},{"q",KEY_Q},
         {"volumeup",KEY_VOLUMEUP},{"volumedown",KEY_VOLUMEDOWN},
         {0,0}
     };

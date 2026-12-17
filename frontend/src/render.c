@@ -59,7 +59,7 @@ void render(void)
             page_tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, P.w, P.h);
         if (page_dirty && page_tex) {
             int _ra = -1, _ri = -1;
-            focus_locked_by_page = 0;
+            nav_page_lock_set(0);
             if (nfocus > 0 && focus_idx < nfocus) { _ra = focus[focus_idx].act; _ri = focus[focus_idx].idx; }
             focus_reset();
             SDL_SetRenderTarget(ren, page_tex);
@@ -75,7 +75,7 @@ void render(void)
                 if (overlay) { focus_reset(); page_settings(); }
                 if (wifi_open) page_wifi();
             }
-            if (_ra >= 0 && !focus_locked_by_page) {
+            if (_ra >= 0 && !nav_page_lock_get()) {
                 int _t = focus_find(_ra, _ri);
                 if (_t >= 0) focus_idx = _t;
             }

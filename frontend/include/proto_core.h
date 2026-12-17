@@ -14,7 +14,7 @@ void focus_reset(void);
 void go_back(void);
 void jump_chips(void);
 void launch_game(int idx);
-void nav(int dx, int dy);
+int nav(int dx, int dy);   /* 返回 1 = 焦点移动了（用于移动音效）；原 nav_moved 全局已移除 */
 void reg(R r, int act, int idx);
 void tab_focus_sync(void);
 

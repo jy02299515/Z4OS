@@ -33,6 +33,7 @@
 #include "theme.h"
 #include "z4util.h"
 #include "nav_logic.h"
+#include "nav_handoff.h"
 
 /* ---------------- 宏 ---------------- */
 #define MAX_FOCUS 64
@@ -122,15 +123,10 @@ extern Platform P;
 extern Uint32 tick;
 extern Focus focus[MAX_FOCUS];
 extern int nfocus, focus_idx;
-extern int nav_moved;
 extern int running, dirty;
 extern int tab, sel_game, sel_chip, sel_emu, sel_tile, sel_core;
 extern int filt[MAX_GAMES];
 extern int nfilt;
-extern int want_game_focus;
-extern int want_chip_focus;
-extern int g_fr;
-extern int focus_locked_by_page;
 extern int g_rows_vis;
 extern int overlay;
 extern char toast[128];
@@ -169,9 +165,6 @@ extern int set_cat, set_brightness, set_volume, set_standby;
 extern int set_audio_out, set_rgb_mode, set_rgb_bright;
 extern const char *RGB_FX_NAME[4];
 extern const char *RGB_FX_KEY[4];
-extern int cat_focus_req;
-extern int set_first_focus;
-extern int home_fav_page, want_fav_focus;
 extern int set_cpu_mode;
 extern const char *CPU_MODE_NAME[];
 extern int cpu_nominal_khz;
@@ -194,7 +187,6 @@ extern int dirs_n;
 extern int input_test_open;
 extern char about_lines[ABOUT_MAX][128];
 extern int about_n;
-extern int want_emu_focus, want_soft_focus;
 extern char copts_index[32][1024];
 extern int copt_tot[32];
 extern int copt_com[32];

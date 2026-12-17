@@ -62,11 +62,11 @@ void page_apps(void)
         }
     }
     tile_scrollbar(y0, TILE_ROWS * th + (TILE_ROWS - 1) * rowgap, rows, soft_top);
-    if (want_soft_focus >= 0) {
-        focus_locked_by_page = 1;
-        int t = focus_find(9, want_soft_focus);
+    int ws = nav_want_take(NAV_WANT_SOFT);
+    if (ws >= 0) {
+        nav_page_lock_set(1);
+        int t = focus_find(9, ws);
         if (t >= 0) focus_idx = t;
-        want_soft_focus = -1;
     }
 }
 

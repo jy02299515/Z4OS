@@ -53,10 +53,6 @@ int running = 1, dirty = 1;
 int tab = 0, sel_game = 0, sel_chip = 0, sel_emu = 0, sel_tile = 0, sel_core = 0;
 int filt[MAX_GAMES];
 int nfilt;
-int want_game_focus = -1;
-int want_chip_focus = -1;
-int g_fr = 0;
-int focus_locked_by_page;
 int g_rows_vis = 2;
 int overlay = 0;
 char toast[128];
@@ -113,13 +109,11 @@ int  sysinfo_open;
 int  dirs_open, dirs_top;
 int  files_open;
 int  viewer_open;
-int  nav_moved;
 char dirs_lines[200][128];
 int  dirs_n = -1;
 int  input_test_open;
 char about_lines[ABOUT_MAX][128];
 int  about_n = -1;
-int want_emu_focus = -1, want_soft_focus = -1;
 char copts_index[32][1024];
 int  copt_tot[32];
 int  copt_com[32];
@@ -161,10 +155,6 @@ int set_cat = 0, set_brightness = 100, set_volume = 78, set_standby = 1; /* defi
 int set_audio_out = 1, set_rgb_mode = 0, set_rgb_bright = 100;   /* audio: 0=立体声 1=单声道；rgb_mode: 0关 1彩虹 2呼吸 3静态 */
 const char *RGB_FX_NAME[4] = { "关", "彩虹流光", "呼吸", "静态" };
 const char *RGB_FX_KEY[4] = { "off", "rainbow", "breath", "static" };
-int cat_focus_req = -1;                    /* 打开设置浮层时把焦点放到当前分类 */
-int set_first_focus = -1;                  /* 设置页当前分类第一个右侧选项的焦点下标 */
-int home_fav_page = 0;                     /* 首页收藏当前页 0..3 */
-int want_fav_focus = -1;                   /* 翻页后焦点：0=首项 1=末项 */
 const int STANDBY_MIN[5] = { 1, 5, 10, 30, 0 };
 const char *CPU_MODE_NAME[NCPU_MODE] = { "默认 1.8GHz", "高频 2.0GHz" };
 const char *GPU_DEV = "/sys/class/devfreq/ff320000.gpu";
@@ -388,7 +378,7 @@ int main(int argc, char **argv)
         const char *fr = getenv("Z4OS_FOCUS");
         if (fr && fr[0]) { g_focus_req = atoi(fr); }
     }
-    if (overlay && cat_focus_req < 0 && g_focus_req < 0) cat_focus_req = set_cat;
+    if (overlay && nav_cat_req_get() < 0 && g_focus_req < 0) nav_cat_req_set(set_cat);
     /* 调试钩子：Z4OS_SETLOCK=<idx> 启动即打开设置页并锁定该项（截图用） */
     {
         const char *sl = getenv("Z4OS_SETLOCK");
@@ -400,7 +390,7 @@ int main(int argc, char **argv)
                 if (li == 5) set_cat = 1;            /* 音量 → 声音 */
                 else if (li == 6) set_cat = 3;       /* CPU → 系统 */
                 else set_cat = 0;                    /* 显示 */
-                if (g_focus_req < 0) cat_focus_req = set_cat;
+                if (g_focus_req < 0) nav_cat_req_set(set_cat);
             }
             fprintf(stderr, "z4os-shell: Z4OS_SETLOCK=%s → 设置页打开%s\n",
                     sl, li >= 0 ? "并锁定" : "（未锁定）");
@@ -458,7 +448,7 @@ int main(int argc, char **argv)
         if (n > 0 && nfilt > 0) {
             for (int i = 0; i < n; i++) {
                 sel_game = (i * 4) % nfilt;
-                g_fr = (sel_game / 4) * 4;
+                nav_grid_first_set((sel_game / 4) * 4);
                 page_dirty = 1;
                 dirty = 1;
                 Uint32 f0 = SDL_GetTicks();
@@ -591,10 +581,10 @@ int main(int argc, char **argv)
                         dirty = 1;
                 } else if (e.type == SDL_KEYDOWN) {
                 switch (e.key.keysym.sym) {
-                case SDLK_UP: nav(0, -1); if (nav_moved) sfx_move_play(); break;
-                case SDLK_DOWN: nav(0, 1); if (nav_moved) sfx_move_play(); break;
-                case SDLK_LEFT: nav(-1, 0); if (nav_moved) sfx_move_play(); break;
-                case SDLK_RIGHT: nav(1, 0); if (nav_moved) sfx_move_play(); break;
+                case SDLK_UP: if (nav(0, -1)) sfx_move_play(); break;
+                case SDLK_DOWN: if (nav(0, 1)) sfx_move_play(); break;
+                case SDLK_LEFT: if (nav(-1, 0)) sfx_move_play(); break;
+                case SDLK_RIGHT: if (nav(1, 0)) sfx_move_play(); break;
                 case SDLK_RETURN: activate(); break;
                 case SDLK_ESCAPE: go_back(); break;
                 case SDLK_TAB: overlay = !overlay; dirty = 1; break;
