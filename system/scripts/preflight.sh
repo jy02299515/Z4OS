@@ -7,6 +7,7 @@
 #
 # 检查项:
 #   1. 仓库不含专有二进制（*.so / *.ko / blobs）
+#      v0.3.0 起 apps/ 为完整版应用区（第三方二进制按各自许可随附），检查时排除
 #   2. 仓库不含源码树与镜像（sources/ blobs/ *.img）
 #   3. 敏感信息扫描（check-private --strict）
 #   4. 全部 shell 脚本语法
@@ -24,7 +25,7 @@ ok()   { echo "  ✓ $*"; }
 bad()  { echo "  ✗ $*"; FAIL=$((FAIL + 1)); }
 
 echo "== 1. 专有二进制 =="
-r=$(find . -path ./.git -prune -o -path ./system/sources -prune -o \
+r=$(find . -path ./.git -prune -o -path ./apps -prune -o -path ./system/sources -prune -o \
     -type f \( -name "*.so" -o -name "*.so.*" -o -name "*.ko" \) -print 2>/dev/null || true)
 [ -n "$r" ] && bad "发现二进制:"$'\n'"$r" || ok "无 .so/.ko"
 
@@ -32,7 +33,7 @@ echo "== 2. 源码树 / 镜像 / blobs =="
 for d in system/sources system/blobs system/output; do
     [ -d "$d" ] && bad "存在 $d（应被 .gitignore 排除，勿提交）" || ok "无 $d"
 done
-r=$(find . -path ./.git -prune -o -type f -name "*.img" -size +100M -print 2>/dev/null || true)
+r=$(find . -path ./.git -prune -o -path ./apps -prune -o -type f -name "*.img" -size +100M -print 2>/dev/null || true)
 [ -n "$r" ] && bad "发现大镜像:"$'\n'"$r" || ok "无大镜像"
 
 echo "== 3. 敏感信息 =="

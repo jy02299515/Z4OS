@@ -1,0 +1,13 @@
+# DC —— flycast（用 eMMC/ROCKNIX 的 v2.5 旧版：上游 2026-11 nightly 有回归会 SIGSEGV）
+# BIOS 放 BIOS/dc/（dc_boot.bin + dc_flash.bin）
+# EXTRACT=zipcard：解压到卡上 .z4cache（/tmp 是 tmpfs，DC 游戏解压后常达 1GB）
+#
+# 性能调优（Ikaruga 实测 39.5 → 54.5fps）：
+#   alpha_sorting=per-strip  —— OIT 排序从逐三角形降为逐条带（画质损失极小，STG 几乎看不出）
+#   oit_layers=16            —— 透明层数 32→16（少一半排序开销）
+#   注意：降内部分辨率(320x240)实测**没有帮助**，瓶颈在 CPU/SH4 不在 GPU，所以保持 640x480
+KIND=libretro
+CORE=flycast
+EXTRACT=zipcard
+NEEDS=kms
+ENV="Z4RUN_OPT_flycast_alpha_sorting=per-strip (fast, least accurate);Z4RUN_OPT_flycast_oit_layers=16;Z4RUN_OPT_flycast_auto_skip_frame=some;Z4RUN_AUDIO_SAMPLES=512;Z4RUN_AUDIO_FILL_MS=10"

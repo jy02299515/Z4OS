@@ -1,0 +1,39 @@
+component	path	version	license	upstream_or_source	notes
+Z4OS frontend	apps/frontend/z4os-ui	0.3.0	GPL-3.0	https://github.com/jy02299515/Z4OS	本项目代码；源码即本仓库根目录
+z4run	apps/frontend/z4run	0.3.0	GPL-3.0	https://github.com/jy02299515/Z4OS	本项目代码；libretro 宿主
+z4watch/z4inject/z4perf 等	apps/frontend/	0.3.0	GPL-3.0	https://github.com/jy02299515/Z4OS	本项目工具
+PPSSPP	apps/emulators/psp/ppsspp-gles	随包（自编 SDL2/GLES）	GPL-2.0-or-later	https://github.com/hrydgard/ppsspp	本地构建；脚本 frontend/build-ppsspp-gles.sh；源码按 SOURCE-OFFER
+ARMSX2	apps/emulators/ps2/squashfs-root	3.0.3	GPL-3.0	https://github.com/ARMSX2/ARMSX2	ARMSX2（PCSX2 衍生）；AppImage 解包；Vulkan 稳定性处理见 docs/
+malisx2 Vulkan 驱动	apps/emulators/ps2/malisx2/0.7.0	0.7.0	见该目录 MANIFEST.json/SHA256SUMS	malisx2 上游（bmdhacks）	ARMSX2 3.0.3 所需；随 ARMSX2 分发
+Vulkan loader 1.3.274	apps/emulators/ps2/vulkan	1.3.274	Apache-2.0（Khronos loader）	KhronosGroup/Vulkan-Loader	覆盖系统 1.3.262 以避 GS 崩溃
+Dolphin	apps/emulators/wii	随包（arm64 构建）	GPL-2.0-or-later	https://github.com/dolphin-emu/dolphin	DolphinQt/headless 专用配置
+DSperate	apps/emulators/nds2	随包	GPL-3.0（见 nds2/LICENSE）	DSperate（NDS 模拟器；见包内 README）	独立 NDS 运行时
+Ruffle	apps/emulators/flash	随包	MIT / Apache-2.0	https://github.com/ruffle-rs/ruffle	Flash (SWF) 运行器
+Ren'Py	apps/emulators/renpy	随包	MIT（见 renpy/LICENSE.txt）	https://github.com/renpy/renpy	视觉小说引擎
+KrKr2	apps/emulators/krkr2	随包（krkr2_sdl2）	上游 KrKr2/Kirikiri2 系许可（见上游）	Kirikiri2 系开源实现	自带 ffmpeg libs；dav1d 1.5.5 / speex 1.2.1-3 见 krkr2/lib/licenses
+ONScripter	apps/emulators/ons	随包	GPL-2.0-or-later	ONScripter 上游	NScripter 兼容引擎
+PortMaster	apps/emulators/portmaster	随包	GPL-3.0 + 随附第三方许可	https://github.com/PortsMaster/PortMaster-New	内含 runtime/PortMaster；29 份许可见 legal/licenses/portmaster
+Azahar (3DS)	apps/emulators/apps/azahar.AppImage	随包 AppImage	GPL-3.0	https://github.com/azahar-emu/azahar	原在 ROM 卡 /media/roms/apps；v0.3.0 移入 /apps
+Flycast (DC)	apps/emulators/apps/flycast.AppImage	随包 AppImage	GPL-2.0	https://github.com/flyinghead/flycast	同上
+Ymir (SS)	apps/emulators/apps/ymir.AppImage	随包 AppImage	GPL-3.0	https://github.com/StrikerX3/Ymir	同上
+libretro easyrpg	apps/cores/easyrpg_libretro.so	随包	GPL-2.0-or-later	https://github.com/libretro/easyrpg-libretro	RPG Maker 2000/2003
+libretro FBNeo	apps/cores/fbneo_libretro.so	随包	Non-commercial	https://github.com/libretro/FBNeo	仅限非商业（见 legal/NON-COMMERCIAL.md）
+libretro FCEUmm	apps/cores/fceumm_libretro.so	随包	GPL-2.0	https://github.com/libretro/libretro-fceumm	FC/NES
+libretro Gambatte	apps/cores/gambatte_libretro.so	随包	GPL-2.0	https://github.com/libretro/gambatte-libretro	GB/GBC
+libretro Genesis Plus GX	apps/cores/genesis_plus_gx_libretro.so	随包	Non-commercial	https://github.com/libretro/Genesis-Plus-GX	仅限非商业
+libretro mGBA	apps/cores/mgba_libretro.so	随包	MPL-2.0	https://github.com/libretro/mgba	GBA
+libretro mkxp-z	apps/cores/mkxp-z_libretro.so	随包	GPL-2.0-or-later	https://github.com/mkxp-z/mkxp-z	RPG Maker XP/VX/Ace 兼容（本地构建见 docs/）
+libretro Mupen64Plus-Next	apps/cores/mupen64plus_next_libretro.so	随包	GPL-2.0-or-later	https://github.com/libretro/mupen64plus-libretro-nx	N64（自编 GLES3，见 docs/）
+libretro PCSX-ReARMed	apps/cores/pcsx_rearmed_libretro.so	随包	GPL-2.0	https://github.com/libretro/pcsx_rearmed	PS1
+libretro Snes9x	apps/cores/snes9x_libretro.so	随包	Non-commercial	https://github.com/libretro/snes9x	仅限非商业
+libretro Flycast (disabled)	apps/cores/flycast_libretro.so.disabled	随包（未启用）	GPL-2.0	https://github.com/libretro/flycast	保留但不启用（DC 用 AppImage）
+libretro mednafen_saturn (disabled)	apps/cores/mednafen_saturn_libretro.so.disabled	随包（未启用）	GPL-2.0	https://github.com/libretro/beetle-saturn-libretro	保留但不启用
+SDL2	apps/libs/sdl2	自编 2.30.12	zlib	https://github.com/libsdl-org/SDL	前端/模拟器依赖
+SDL2_ttf / SDL2 extra	apps/libs/sdl2extra	随包	zlib / 各组件	https://github.com/libsdl-org/SDL_ttf	见包内
+OpenSSL	apps/libs/openssl	3.x	Apache-2.0	https://github.com/openssl/openssl	libcrypto/libssl（krkr2 等使用）
+xkbcommon	apps/libs/xkb	随包	MIT	https://github.com/xkbcommon/libxkbcommon	-
+wiliwili 库	apps/libs/wiliwili	随包	GPL-3.0	https://github.com/xfangfang/wiliwili	libs/ 内为启动/依赖；wiliwili 本体在 ROM 卡 /media/roms/apps
+文泉驿正黑	apps/fonts 或系统字体	随包/系统	GPL-2.0 + 字体嵌入例外	https://wenq.org/	字体
+DejaVu Sans	系统字体	—	Bitstream Vera / 公有领域	https://dejavu-fonts.github.io/	备用字体
+图标 / 占位封面 / 音效	apps/assets/	0.3.0	项目原创（AI 辅助后人工调整）	本项目	不含现有作品角色/标识；不得用官方 logo
+自检工具	apps/selftest/	随包	GPL-3.0	本项目	-

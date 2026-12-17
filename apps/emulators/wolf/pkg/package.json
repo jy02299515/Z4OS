@@ -1,0 +1,6 @@
+{
+  "name": "z4os-wolf",
+  "main": "host.js",
+  "window": { "fullscreen": true, "frame": false, "width": 1024, "height": 768 },
+  "chromium-args": "--force-color-profile=srgb --enable-gpu-rasterization --disable-dev-shm-usage --enable-logging=stderr"
+}

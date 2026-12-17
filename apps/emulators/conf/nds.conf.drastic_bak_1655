@@ -1,0 +1,7 @@
+# nds —— DraStic（独立模拟器，wayland 栈）
+# 注意：EXTRACT=none —— DraStic 自己支持 zip（unzip_roms=1），
+#       交给我们 unzip 反而会因中文文件名失败 → 直接喂 zip
+KIND=exec
+EXEC=/apps/emulators/nds/run.sh
+EXTRACT=none
+NEEDS=wayland

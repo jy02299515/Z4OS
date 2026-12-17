@@ -86,11 +86,11 @@ PlayStation、Nintendo、SEGA、Dreamcast、Saturn、Game Boy、Nintendo 64、Ni
 
 ---
 
-## 完整版发行仓库（Z4OS-Full）随附 `/apps` 组件
+## 完整版发行仓库（本仓库）随附 `/apps` 组件
 
-> 源码仓库（本仓库）不含任何模拟器二进制。完整发行版在 <https://github.com/jy02299515/Z4OS-Full>：
+> 源码仓库（本仓库）不含任何模拟器二进制。完整发行版在 <https://github.com/jy02299515/Z4OS>：
 > 根目录 = 本源码仓（同版本）+ `apps/`（设备 `/apps` 应用区）+ `legal/`（完整清单/许可证全文/源码说明/书面要约）。
-> 逐组件版本/许可/源码见 `Z4OS-Full/legal/COMPONENT-MANIFEST.tsv`；本文只列大类。
+> 逐组件版本/许可/源码见 `legal/COMPONENT-MANIFEST.tsv`；本文只列大类。
 
 | 类别 | 组件（完整版内） | 许可 | 说明 |
 |---|---|---|---|

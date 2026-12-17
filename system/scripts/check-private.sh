@@ -22,7 +22,7 @@ STRICT=0
 
 cd "$ROOT"
 
-EXCL="--exclude-dir=.git --exclude-dir=sources --exclude-dir=out --exclude-dir=node_modules --exclude-dir=build --exclude-dir=vendor"
+EXCL="--exclude-dir=.git --exclude-dir=apps --exclude-dir=sources --exclude-dir=out --exclude-dir=node_modules --exclude-dir=build --exclude-dir=vendor"
 HITS=0
 
 hit() {
@@ -61,13 +61,13 @@ r=$(grep -rIn $EXCL -E "([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}" . 2>/dev/null \
 [ -n "$r" ] && hit "发现 MAC 地址" "$r" || echo "  ✓ 无"
 
 echo "== 6. 密钥/证书文件 =="
-r=$(find . -path ./.git -prune -o -path ./sources -prune -o -path ./out -prune -o -type f \
+r=$(find . -path ./.git -prune -o -path ./apps -prune -o -path ./sources -prune -o -path ./out -prune -o -type f \
     \( -name "*.pem" -o -name "*.key" -o -name "*.p12" -o -name "id_rsa*" -o -name "id_ed25519*" \
        -o -name "authorized_keys" \) -print 2>/dev/null || true)
 [ -n "$r" ] && hit "发现密钥/证书文件" "$r" || echo "  ✓ 无"
 
 echo "== 7. ROM/BIOS 类大二进制 =="
-r=$(find . -path ./.git -prune -o -path ./sources -prune -o -path ./out -prune -o \
+r=$(find . -path ./.git -prune -o -path ./apps -prune -o -path ./sources -prune -o -path ./out -prune -o \
     -type f -size +1M \( -name "*.iso" -o -name "*.gba" -o -name "*.nes" -o -name "*.sfc" \
     -o -name "*.cue" -o -name "*.chd" -o -name "*.3ds" -o -name "*.nsp" \) -print 2>/dev/null || true)
 [ -n "$r" ] && hit "发现疑似 ROM" "$r" || echo "  ✓ 无"

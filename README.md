@@ -129,9 +129,9 @@ LICENSES/   GPL-3.0、GPL-2.0（内核补丁）、OFL-1.1（字体）
 
 ### 完整版发行仓库（含模拟器）
 
-本仓库是**源码仓库**，不含第三方模拟器二进制。完整发行版（含 `/apps` 应用区：PPSSPP、ARMSX2 3.0.3、Dolphin、DSperate、Ruffle、Ren'Py、KrKr2、ONScripter、PortMaster、Azahar/Flycast/Ymir AppImages、libretro 核心、libs/assets/fonts/tools）见 **[Z4OS-Full](https://github.com/jy02299515/Z4OS-Full)**。
+**v0.3.0 起本仓库即完整版发行仓库**：根目录是源码，`apps/` 是设备 `/apps` 应用区（含第三方模拟器/核心二进制），`legal/` 是完整许可/源码说明。随附：PPSSPP、ARMSX2 3.0.3、Dolphin、DSperate、Ruffle、Ren'Py、KrKr2、ONScripter、PortMaster、Azahar/Flycast/Ymir AppImages、libretro 核心、libs/assets/fonts/tools。
 
-**请先读 `Z4OS-Full/legal/`**：`THIRD-PARTY-NOTICES.md`（逐组件许可）、`COMPONENT-MANIFEST.tsv`（版本/来源/许可/源码说明）、`licenses/`（许可证全文）、`SOURCE-OFFER.md`（对应源码获取方式）。
+**请先读 `legal/`**：`THIRD-PARTY-NOTICES.md`（逐组件许可）、`COMPONENT-MANIFEST.tsv`（版本/来源/许可/源码说明）、`licenses/`（许可证全文）、`SOURCE-OFFER.md`（对应源码获取方式）。
 
 - 完整版不含 ROM / BIOS / 游戏封面 / 用户存档；Mali 用户态驱动、厂商固件等专有二进制不在仓库内（随系统镜像提供）。
 - 完整版含 GPL 系组件（PPSSPP、Dolphin、ARMSX2、Azahar、Flycast、Ymir、DSperate 等）→ 按各自许可随附声明与源码获取方式。
@@ -186,7 +186,7 @@ CI（`.github/workflows/frontend.yml`）会构建 host 前端、**警告数 >0 �
 
 > PlayStation、Nintendo、SEGA 等为其各自所有者的商标；本项目与其无隶属关系，机种名称仅用于兼容性描述。
 
-> 完整版仓库（含模拟器/核心）的第三方组件、non-commercial 限制与源码说明见 `Z4OS-Full/legal/`；本源码仓库只含项目自身代码与素材。
+> 完整版仓库（含模拟器/核心）的第三方组件、non-commercial 限制与源码说明见 `legal/`。
 
 ### 参与
 

@@ -58,3 +58,7 @@ authorized_keys
 sources/
 build-output/
 frontend/tools/git.sh
+
+# 完整版仓库（v0.3.0 起）：apps/ 应用区随仓库分发（第三方二进制按各自许可见 legal/）
+!apps/
+!apps/**
