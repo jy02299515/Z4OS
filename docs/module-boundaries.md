@@ -11,7 +11,7 @@
 4. **渲染缓存**：各自模块持有 + LRU 淘汰；`color_apply()` 通过各模块的 `*_reset()` 统一清理，不再直接碰别人的数组。
 5. `app.c` 只保留**跨模块共享的 UI/导航/输入/Wi-Fi 状态机**；新功能不要再往 `app.c` 加新全局，先放所属模块。
 
-## 2026-12-17 已迁出 app.c 的状态（`z4os.h` extern 168 → 120，app.c 711 → 650 行）
+## 2026-12-17 已迁出 app.c 的状态（`z4os.h` extern 168 → 119，app.c 711 → 649 行）
 
 | 状态（原 app.c 全局） | 新归属 | 对外 API |
 |---|---|---|
@@ -26,6 +26,7 @@
 | `favs, nfav` | `favorites.c`（static） | `fav_count()`（写入仍走 `fav_find`/`fav_toggle_focused` 等原有 API） |
 | `pad_fd, pwr_fd, vol_fd, pad_raw, pad_ax, pwr_down_at, vol_osd_until` | `input.c`（static） | `input_pad_ready()`, `input_pad_raw(code)`, `input_pad_ax(i)`, `input_pad_reset()`, `input_pollfds(pfds,npfd,max)`, `input_vol_osd_show(ms)`, `input_vol_osd_expired()` |
 | `want_{game,chip,emu,soft}_focus, cat_focus_req, set_first_focus, home_fav_page, want_fav_focus, focus_locked_by_page, g_fr, nav_moved` | `nav_handoff.c`（static；原 app.c → 独立交接状态模块） | `nav_want_set/get/take(NAV_WANT_*)`, `nav_fav_page_set/get`, `nav_fav_focus_set/get/take`, `nav_page_lock_set/get`, `nav_grid_first_set/get`, `nav_cat_req_set/get/take`, `nav_set_first_focus_set/get`；**`nav()` 改为返回 int（1=移动了）**，`nav_moved` 全局移除 |
+| `tab, sel_game, sel_chip, sel_emu, sel_tile, sel_core` | `nav_state.c`（static `NavState`；`nav_state()` 返回指针） | 旧调用点经 `z4os.h` 末尾兼容宏 `#define tab (nav_state()->tab)` 等零改动继续用；新代码写 `nav_state()->tab`。`ui_files.c` 的局部 `R tab` 改名 `tab_r` 避让 |
 
 `color_apply()` 现在只做：算色 → `clut_build()` → 调 `text_cache_reset()/gfx_cache_reset()/cover_cache_reset()/theme_icons_reset()/render_bg_reset()`，不再直接遍历别人的缓存数组。
 
@@ -33,7 +34,7 @@
 
 | 领域 | 代表变量 | 跨模块用户 | 下一步建议 |
 |---|---|---|---|
-| 导航核心/焦点表 | `tab, focus[], nfocus, focus_idx, sel_*` | 几乎所有 UI + input/nav/render | 下一批：抽 `NavState` 给 `nav.c`（先 `tab/sel_*`，再 `focus[]/focus_idx`）；交接旗标已先迁到 `nav_handoff.c` |
+| 导航核心/焦点表 | `focus[], nfocus, focus_idx` | 几乎所有 UI + input/nav/render | 下一批：收进 `NavState`（`nav_state()->focus[]` 等，兼容宏过渡）；`tab/sel_*` 与交接旗标已迁 |
 | Wi-Fi 连接状态机 | `wifi_connecting, wifi_conn_*, wifi_poll_t0, wifi_state, wifi_signal` | wifi.c + app.c 主循环 + ui_wifi | 抽 `WifiConn` 给 `wifi.c`，app.c 调 `wifi_tick()` |
 | 输入法 | `osk_*` | osk/input/nav/render/ui_* | `OskState` 收进 `osk.c` |
 | 关于/目录/文件/查看器/设置浮层 | `about_*, dirs_*, files_*, viewer_*, core_*, set_*` | 各 ui_*.c + nav | 每个页面一个 state struct，nav 只通过页面 API 询问边界 |
@@ -41,6 +42,10 @@
 
 > 这些是**共享 UI 状态**，迁移需要同时改多个 UI 文件；按"一次一个领域 + 冒烟截图 + SAN 单测"的节奏做，
 > 不再一次性大改。纯逻辑（寻焦/翻页/分页/转义/环形缓冲）已经先抽出去并有测试兜底。
+
+## 构建卫生
+
+- `Makefile` host 构建加 `-MMD -MP` + `-include build/*.d` 头文件依赖跟踪：改 `z4os.h`/结构体后自动重编受影响的 `.o`（此前改头文件会出现旧 `.o` 链接失败/行为陈旧，本轮已踩到）。
 
 ## 测试
 

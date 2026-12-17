@@ -625,9 +625,9 @@ static void fm_line(Uint32 col, int x1, int y1, int x2, int y2)
 
 static void fm_icon_folder(int x, int y, Uint32 col)
 {
-    R tab  = { x + 2, y + 2, px(10), px(7) };
+    R tab_r  = { x + 2, y + 2, px(10), px(7) };
     R body = { x + 1, y + 6, px(22), px(15) };
-    card_border(tab, px(2), col, px(1));
+    card_border(tab_r, px(2), col, px(1));
     card_border(body, px(3), col, px(2));
 }
 

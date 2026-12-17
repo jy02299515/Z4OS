@@ -33,6 +33,7 @@
 #include "theme.h"
 #include "z4util.h"
 #include "nav_logic.h"
+#include "nav_state.h"
 #include "nav_handoff.h"
 
 /* ---------------- 宏 ---------------- */
@@ -124,7 +125,6 @@ extern Uint32 tick;
 extern Focus focus[MAX_FOCUS];
 extern int nfocus, focus_idx;
 extern int running, dirty;
-extern int tab, sel_game, sel_chip, sel_emu, sel_tile, sel_core;
 extern int filt[MAX_GAMES];
 extern int nfilt;
 extern int g_rows_vis;
@@ -238,5 +238,15 @@ extern const Uint32 SYSC[NSYS];
 #include "proto_sys.h"
 #include "proto_ui.h"
 #include "proto_core.h"
+
+/* ---- NavState 迁移期兼容宏（2026-12-17）----
+ * 旧代码里的 tab / sel_* 全局已收进 nav_state.c 的 NavState；这里映射到 nav_state()->字段，
+ * 让各调用点逐步迁移而不必一次全改。新代码请写 nav_state()->tab / nav_state()->sel_game。 */
+#define tab        (nav_state()->tab)
+#define sel_game   (nav_state()->sel_game)
+#define sel_chip   (nav_state()->sel_chip)
+#define sel_emu    (nav_state()->sel_emu)
+#define sel_tile   (nav_state()->sel_tile)
+#define sel_core   (nav_state()->sel_core)
 
 #endif /* Z4OS_H */

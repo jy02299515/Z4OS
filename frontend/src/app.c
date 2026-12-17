@@ -50,7 +50,6 @@ static int    g_lockrect_pending;      /* 预热五页：跳过 present，避免
 Focus focus[MAX_FOCUS];
 int nfocus, focus_idx;
 int running = 1, dirty = 1;
-int tab = 0, sel_game = 0, sel_chip = 0, sel_emu = 0, sel_tile = 0, sel_core = 0;
 int filt[MAX_GAMES];
 int nfilt;
 int g_rows_vis = 2;

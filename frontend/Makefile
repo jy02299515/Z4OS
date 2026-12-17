@@ -12,6 +12,9 @@ LDLIBS  ?= $(shell pkg-config --libs $(PKG) 2>/dev/null) -ldrm -lm -lpthread
 
 SRC := $(wildcard src/*.c)
 OBJ := $(SRC:src/%.c=build/%.o)
+# 头文件依赖跟踪（-MMD -MP）：改 z4os.h/结构体后 make 会自动重编受影响的 .o
+CFLAGS += -MMD -MP
+DEPS   := $(OBJ:.o=.d)
 
 all: app
 app: $(OBJ)
@@ -52,7 +55,7 @@ TEST_SAN := -O2 -g
 endif
 TEST_FLAGS := -Wall -Wextra -Werror -Iinclude -Ivendor $(TEST_SAN)
 SDL_CFLAGS := $(shell pkg-config --cflags $(PKG) libdrm 2>/dev/null)
-TEST_BINS := build/tests/test_util build/tests/test_nav build/tests/test_ring build/tests/test_json
+TEST_BINS := build/tests/test_util build/tests/test_nav build/tests/test_ring build/tests/test_json build/tests/test_nav_handoff build/tests/test_nav_state
 build/tests:
 	mkdir -p build/tests
 build/tests/test_util: tests/unit/test_util.c src/z4util.c | build/tests
@@ -61,11 +64,17 @@ build/tests/test_nav: tests/unit/test_nav.c src/nav_logic.c | build/tests
 	$(CC) $(TEST_FLAGS) $^ -o $@
 build/tests/test_ring: tests/unit/test_ring.c z4run_ring.c | build/tests
 	$(CC) $(TEST_FLAGS) $^ -o $@
+build/tests/test_nav_handoff: tests/unit/test_nav_handoff.c src/nav_handoff.c | build/tests
+	$(CC) $(TEST_FLAGS) $^ -o $@
+build/tests/test_nav_state: tests/unit/test_nav_state.c src/nav_state.c | build/tests
+	$(CC) $(TEST_FLAGS) $^ -o $@
 build/tests/test_json: tests/unit/test_json.c src/json.c | build/tests
 	$(CC) $(TEST_FLAGS) $(SDL_CFLAGS) $^ -o $@
 test: $(TEST_BINS)
 	@for t in $(TEST_BINS); do echo "== $$t"; ./$$t || exit 1; done
 	@echo "ALL UNIT TESTS PASSED"
+
+-include $(DEPS)
 
 clean:
 	rm -rf build build-dev app
