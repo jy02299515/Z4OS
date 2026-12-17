@@ -15,7 +15,7 @@ ONScripter	apps/emulators/ons	随包	GPL-2.0-or-later	ONScripter 上游	NScripte
 PortMaster	apps/emulators/portmaster	随包	GPL-3.0 + 随附第三方许可	https://github.com/PortsMaster/PortMaster-New	内含 runtime/PortMaster；29 份许可见 legal/licenses/portmaster
 Azahar (3DS)	apps/emulators/apps/azahar.AppImage	随包 AppImage	GPL-3.0	https://github.com/azahar-emu/azahar	原在 ROM 卡 /media/roms/apps；v0.3.0 移入 /apps
 Flycast (DC)	apps/emulators/apps/flycast.AppImage	随包 AppImage	GPL-2.0	https://github.com/flyinghead/flycast	同上
-Ymir (SS)	apps/emulators/apps/ymir.AppImage	2026-12-09 nightly AppImage（Vulkan 开发版后端）	GPL-3.0	https://github.com/StrikerX3/Ymir	上游 v0.4.2(12-13) 才正式引入 Vulkan；曾试官方 v0.4.3 tar 但本机 <1s 静默退出，保留此 AppImage（配 SDL_AUDIODRIVER=pulseaudio）
+Ymir (SS)	apps/emulators/apps/ymir.AppImage	2026-12-09 nightly AppImage（配 SDLRenderer/GLES 后端）	GPL-3.0	https://github.com/StrikerX3/Ymir	上游 v0.4.2(12-13) 才正式引入 Vulkan；官方 v0.4.3 tar 本机 <1s 静默退出未采用；音频走 pulseaudio+pipewire-pulse；UI 用软件 SDL renderer（否则动光标黑块闪）
 libretro easyrpg	apps/cores/easyrpg_libretro.so	随包	GPL-2.0-or-later	https://github.com/libretro/easyrpg-libretro	RPG Maker 2000/2003
 libretro FBNeo	apps/cores/fbneo_libretro.so	随包	Non-commercial	https://github.com/libretro/FBNeo	仅限非商业（见 legal/NON-COMMERCIAL.md）
 libretro FCEUmm	apps/cores/fceumm_libretro.so	随包	GPL-2.0	https://github.com/libretro/libretro-fceumm	FC/NES

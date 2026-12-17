@@ -23,6 +23,16 @@ if [ ! -S /run/z4os/pulse/native ] && [ -x /usr/bin/pipewire-pulse ]; then
 fi
 export I_WANT_A_BROKEN_WAYLAND_UI=1
 mkdir -p "$XDG_DATA_HOME/StrikerX3/Ymir/roms/ipl" 2>/dev/null
+# 图形后端：全局 SDLRenderer（GLES）；UI 模式再加 SDL_RENDER_DRIVER=software（Vulkan/GLES 下移动光标重绘会黑块）
+# 旧配置默认是 Vulkan → 自动改；全新配置用种子模板（Ymir.toml.seed），避免首启默认 Vulkan 闪屏
+YCFG="$XDG_DATA_HOME/StrikerX3/Ymir/Ymir.toml"
+if [ ! -f "$YCFG" ] && [ -f /apps/emulators/saturn-ymir/Ymir.toml.seed ]; then
+    mkdir -p "$(dirname "$YCFG")"
+    cp -f /apps/emulators/saturn-ymir/Ymir.toml.seed "$YCFG"
+fi
+if [ -f "$YCFG" ]; then
+    sed -i "s/^GraphicsBackend = .*/GraphicsBackend = 'SDLRenderer'/" "$YCFG" 2>/dev/null
+fi
 # BIOS：优先用卡上 BIOS，其次用数据目录里已复制的
 if [ -f /media/roms/BIOS/sega_101.bin ] && [ ! -f "$XDG_DATA_HOME/StrikerX3/Ymir/roms/ipl/sega_101.bin" ]; then
     cp -f /media/roms/BIOS/sega_101.bin /media/roms/BIOS/mpr-17933.bin "$XDG_DATA_HOME/StrikerX3/Ymir/roms/ipl/" 2>/dev/null
@@ -68,7 +78,8 @@ trap cleanup EXIT INT TERM
 if [ -n "$ROM" ]; then
     /apps/frontend/z4watch /apps/emulators/apps/ymir.AppImage -f -d "$ROM"
 else
-    /apps/frontend/z4watch /apps/emulators/apps/ymir.AppImage
+    # UI 模式：软件 SDL renderer（GLES/Vulkan 下移动虚拟光标重绘会黑块撕裂）+ 强制全屏
+    SDL_RENDER_DRIVER=software /apps/frontend/z4watch /apps/emulators/apps/ymir.AppImage -f
 fi
 cleanup
 exit 0
