@@ -29,8 +29,13 @@ jobs:
           make -C frontend -j"$(nproc)" 2>&1 | tee build.log
           test -x frontend/app
 
-      - name: 警告统计
+      - name: 警告门禁（必须 0 警告）
         run: |
           n=$(grep -c 'warning:' build.log || true)
           echo "warnings=$n"
           echo "### frontend warnings: $n" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$n" -ne 0 ]; then
+            echo "::error::frontend 有 $n 条编译警告（要求 0 警告）"
+            grep 'warning:' build.log | head -30
+            exit 1
+          fi

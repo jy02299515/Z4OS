@@ -37,7 +37,7 @@ SDL_Texture *text_tex_b(const char *s, int dp, Uint32 color, int bold)
     g_text_miss++;
     Uint32 _g0 = SDL_GetTicks();
     TTF_Font *f = font_for(dp);
-    if (f) TTF_SetFontStyle(f, TTF_STYLE_NORMAL);
+    if (f) TTF_SetFontStyle(f, bold ? TTF_STYLE_BOLD : TTF_STYLE_NORMAL);
     if (!f) return NULL;
     SDL_Color c; col(&c, gcol(color), 255);
     SDL_Surface *su = TTF_RenderUTF8_Blended(f, s, c);
@@ -75,7 +75,7 @@ void text_b(const char *s, int x, int y, int dp, Uint32 color)
 {
     SDL_Texture *t = text_tex_b(s, dp, color, 1);
     if (!t) return;
-    int tw = text_w(s, dp), th = text_hh(s, dp);
+    int tw = text_w_b(s, dp), th = text_hh(s, dp);
     SDL_Rect d = { x, y, tw, th };
     SDL_RenderCopy(ren, t, NULL, &d);
 }
@@ -134,7 +134,7 @@ void text_cy_b(const char *s, int x, int cy, int dp, Uint32 color)
 
 void text_ccy_b(const char *s, int cx, int cy, int dp, Uint32 color)
 {
-    text_b(s, cx - text_w(s, dp) / 2, cy - text_hh(s, dp) / 2, dp, color);
+    text_b(s, cx - text_w_b(s, dp) / 2, cy - text_hh(s, dp) / 2, dp, color);
 }
 
 void text_ccy(const char *s, int cx, int cy, int dp, Uint32 color)

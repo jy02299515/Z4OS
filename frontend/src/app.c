@@ -42,10 +42,7 @@ SDL_Renderer *ren;
 TTF_Font *fonts[6];
 int font_px[6] = { 17, 19, 21, 24, 28, 34 };
 float S = 1.0f;
-int page_dirty;
-int setting_lock, setting_lock_idx;
 R setting_lock_rect;   /* 被锁定行的矩形（提亮用，锁定后一直显示） */
-int set_gamma_r, set_gamma_g, set_gamma_b;
 Platform P;
 Tex texc[MAX_TEXC];
 int ntex;
@@ -103,7 +100,6 @@ static char autolaunch_sys[32];
 static Uint32 autolaunch_at;
 Uint32 vol_osd_until;
 Uint32 pwr_down_at;
-int want_power_cancel;
 Game games[MAX_GAMES];
 int ngames;
 char search_str[32];
@@ -112,11 +108,9 @@ int nidx;
 char idx_labels[24][8];
 const char *TABS[] = { "首页", "游戏", "软件", "模拟器", "其他" };
 const char *SYS[]  = { "全部", "DC", "FC", "GB", "GBA", "GBC", "MD", "N64", "NDS", "3DS", "PS1", "PS2", "PSP", "SFC", "SS", "WII", "街机", "Flash", "RPGMK", "ONS", "KRKR", "RENPY", "WOLF", "Ports" };
-int set_cat, set_brightness, set_volume, set_standby;
 int setting_lock = 0, setting_lock_idx = -1;
 int set_gamma_r = 100, set_gamma_g = 100, set_gamma_b = 100;
 int set_cpu_mode;                 /* 0=省电1.8G 1=高频2.0G 2=超频2.2G */
-const char *CPU_MODE_NAME[];      /* 名称表定义在 CPU 段 */
 int  cpu_nominal_khz;             /* 系统侧标称频率（V22+） */
 int  cpu_temp_c;                  /* 系统侧温度 */
 int  cpu_sys_tier = -1;           /* 系统实际档位 0/1/2 */
@@ -159,7 +153,6 @@ char zh_vkey[MAX_ZH][256];
 char zh_vval[MAX_ZH][48];
 int  n_zh_v;
 int  zh_loaded;
-int set_gamma_r, set_gamma_g, set_gamma_b;
 int gam_r = 100, gam_g = 100, gam_b = 100, sw_bright = 100;
 unsigned char clut[3][256];
 ShadowTex shtex[64];
@@ -197,9 +190,6 @@ const EmuEnt EMUS[] = {
 };
 int softs_rom_was = -1;
 int wifi_connecting;
-Uint32 wifi_conn_t0;
-char wifi_conn_ssid[64];
-int   wifi_connecting;
 Uint32 wifi_conn_t0, wifi_poll_t0;
 char wifi_conn_ssid[64];
 pid_t wifi_conn_pid;
@@ -216,10 +206,8 @@ const char *CPU_MODE_NAME[NCPU_MODE] = { "默认 1.8GHz", "高频 2.0GHz" };
 const char *GPU_DEV = "/sys/class/devfreq/ff320000.gpu";
 const char *DDR_DEV = "/sys/class/devfreq/dmc";
 SDL_Texture *bgtex;
-int page_dirty;
 const char *POWERS[] = { "关机", "重启", "待机", "取消" };
 int shot_done;
-SDL_Texture *bgtex;
 SDL_Texture *page_tex;
 int page_dirty = 1;
 static const OskKey O0[] = {

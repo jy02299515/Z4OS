@@ -85,7 +85,7 @@ typedef struct { int w, h, radius, thick, top_only, alpha; Uint32 color; SDL_Tex
 typedef struct { char ssid[64]; int sig; int enc; } WifiAp;
 typedef struct { char name[256]; char rom[512]; char img[512]; char sys[24]; char eng[16]; char needs_hint[16]; } Game;
 typedef struct { char key[64]; char def[32]; char vals[600]; char cur[32]; int common; } Copt;
-typedef struct { int w, h, r, spread, alpha; SDL_Texture *t; } ShadowTex;
+typedef struct { int w, h, r, spread, alpha; SDL_Texture *t; Uint32 used; } ShadowTex;
 typedef struct { char base[256]; char name[128]; char img[512]; } GLent;
 typedef struct {
     char label[64];
@@ -95,8 +95,8 @@ typedef struct {
     char icon[400];
 } Soft;
 typedef struct { char path[300]; SDL_Texture *t; int w, h; Uint32 used; } Cover;
-typedef struct { int r; Uint32 color; SDL_Texture *t; } Circ;
-typedef struct { int w, h, alpha, radius; SDL_Texture *t; } Grad;
+typedef struct { int r; Uint32 color; SDL_Texture *t; Uint32 used; } Circ;
+typedef struct { int w, h, alpha, radius; SDL_Texture *t; Uint32 used; } Grad;
 typedef struct { const char *label; const char *sub; const char *script; const char *needs; } EmuEnt;
 typedef struct { const char *label; const char *out; float w; int kind; } OskKey;
 typedef void (*FopsProg)(const char *name, unsigned long long done, unsigned long long total, void *ud);

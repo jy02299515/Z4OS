@@ -157,7 +157,7 @@ SDL_Texture *shadow_tex(int w, int h, int radius, int spread, int alpha)
 {
     for (int i = 0; i < nshtex; i++)
         if (shtex[i].w == w && shtex[i].h == h && shtex[i].r == radius &&
-            shtex[i].spread == spread && shtex[i].alpha == alpha) return shtex[i].t;
+            shtex[i].spread == spread && shtex[i].alpha == alpha) { shtex[i].used = tick; return shtex[i].t; }
     int W = w + 2 * spread, H = h + 2 * spread;
     if (W <= 0 || H <= 0) return NULL;
     Uint32 _s0 = SDL_GetTicks();
@@ -192,10 +192,17 @@ SDL_Texture *shadow_tex(int w, int h, int radius, int spread, int alpha)
     g_shadow_ms += SDL_GetTicks() - _s0;
     if (!tx) return NULL;
     SDL_SetTextureBlendMode(tx, SDL_BLENDMODE_BLEND);
+    int slot;
     if (nshtex < 64) {
-        shtex[nshtex].w = w; shtex[nshtex].h = h; shtex[nshtex].r = radius;
-        shtex[nshtex].spread = spread; shtex[nshtex].alpha = alpha; shtex[nshtex].t = tx; nshtex++;
+        slot = nshtex++;
+    } else {
+        /* 满了：LRU 淘汰最久未用，避免无限新建纹理泄漏显存 */
+        slot = 0;
+        for (int i = 1; i < nshtex; i++) if (shtex[i].used < shtex[slot].used) slot = i;
+        SDL_DestroyTexture(shtex[slot].t);
     }
+    shtex[slot].w = w; shtex[slot].h = h; shtex[slot].r = radius;
+    shtex[slot].spread = spread; shtex[slot].alpha = alpha; shtex[slot].t = tx; shtex[slot].used = tick;
     return tx;
 }
 
@@ -221,8 +228,10 @@ void shadow_side(R r, int radius, int spread, int alpha)
 void aa_circle(int cx, int cy, int r, Uint32 color)
 {
     SDL_Texture *t = NULL;
+    int ci = -1;
     for (int i = 0; i < ncircs; i++)
-        if (circs[i].r == r && circs[i].color == color) t = circs[i].t;
+        if (circs[i].r == r && circs[i].color == color) { t = circs[i].t; ci = i; break; }
+    if (t) circs[ci].used = tick;
     if (!t) {
         int sz = r * 2 + 2;
         SDL_Surface *su = SDL_CreateRGBSurfaceWithFormat(0, sz, sz, 32, SDL_PIXELFORMAT_ARGB8888);
@@ -246,7 +255,17 @@ void aa_circle(int cx, int cy, int r, Uint32 color)
         }
         t = SDL_CreateTextureFromSurface(ren, su);
         SDL_FreeSurface(su);
-        if (t && ncircs < 16) { circs[ncircs].r = r; circs[ncircs].color = color; circs[ncircs].t = t; ncircs++; }
+        if (t) {
+            int slot;
+            if (ncircs < 16) {
+                slot = ncircs++;
+            } else {
+                slot = 0;
+                for (int i = 1; i < ncircs; i++) if (circs[i].used < circs[slot].used) slot = i;
+                SDL_DestroyTexture(circs[slot].t);
+            }
+            circs[slot].r = r; circs[slot].color = color; circs[slot].t = t; circs[slot].used = tick;
+        }
     }
     if (!t) return;
     SDL_Rect d = { cx - r - 1, cy - r - 1, r * 2 + 2, r * 2 + 2 };
@@ -258,7 +277,7 @@ SDL_Texture *grad_tex(int w, int h, int alpha, int radius)
 {
     for (int i = 0; i < ngrads; i++)
         if (grads[i].w == w && grads[i].h == h && grads[i].alpha == alpha && grads[i].radius == radius)
-            return grads[i].t;
+            { grads[i].used = tick; return grads[i].t; }
     if (w <= 0 || h <= 0) return NULL;
     SDL_Surface *su = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
     if (!su) return NULL;
@@ -289,10 +308,17 @@ SDL_Texture *grad_tex(int w, int h, int alpha, int radius)
     SDL_FreeSurface(su);
     if (!tex) return NULL;
     SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+    int slot;
     if (ngrads < 8) {
-        grads[ngrads].w = w; grads[ngrads].h = h; grads[ngrads].alpha = alpha;
-        grads[ngrads].radius = radius; grads[ngrads].t = tex; ngrads++;
+        slot = ngrads++;
+    } else {
+        /* 满了：LRU 淘汰最久未用（之前会直接丢弃新纹理指针 → 每帧泄漏） */
+        slot = 0;
+        for (int i = 1; i < ngrads; i++) if (grads[i].used < grads[slot].used) slot = i;
+        SDL_DestroyTexture(grads[slot].t);
     }
+    grads[slot].w = w; grads[slot].h = h; grads[slot].alpha = alpha;
+    grads[slot].radius = radius; grads[slot].t = tex; grads[slot].used = tick;
     return tex;
 }
 
