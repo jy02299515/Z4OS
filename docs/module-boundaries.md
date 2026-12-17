@@ -68,3 +68,32 @@ make -C frontend test SAN=1    # + ASan/UBSan（CI 跑这个）
 ```
 
 CI `frontend.yml`：构建 → 警告门禁（>0 失败）→ ASan/UBSan 单测。
+
+
+---
+
+## 变更记录（2026-12-17）
+
+本次「评审修复 + 状态归属重构」相关提交（`f55b4a3..6589924`）：
+
+| 提交 | 内容 |
+|---|---|
+| `93beca7` | 粗体失效（`text_tex_b` 按 bold 设 style + `text_w_b` 度量）；shadow/grad/circle 缓存满后 LRU 淘汰销毁；清理 app.c 重复 tentative 全局；CI 警告门禁（>0 失败） |
+| `794198f` | 纯逻辑主机单测 + ASan/UBSan CI；新增 `z4util.c`（shell 单引号转义/JSON 转义/路径）、`nav_logic.c`（几何寻焦/首页翻页/分页）、`z4run_ring.c`（音频环：整帧写入、原子化）；`launch.c`/`apps_scan.c`/`ui_files.c` 接入 |
+| `60097c3` | README 补 `make test` / `make test SAN=1` 与 CI 门禁说明 |
+| `70eaa5f` | `ui_files.c` 复制线程 data race（C11 原子 + mutex 进度快照、`fops_cancel` 原子化）；`z4run` 音频 `g_ar/g_aw/g_vol_pct` 原子化、统计原子化；`Platform.power/volume` 接 `platform.json`（by-path 缓冲 128） |
+| `46149f8` | 状态归属第一批：text/cover/gfx/theme(iconcache LRU)/render/gamma/sfx/recent/favorites 收归各自模块；`color_apply` 只调 `*_reset()` |
+| `17b3a30` | InputState → `input.c`（`input_pad_*`/`input_pollfds`/`input_vol_osd_*`） |
+| `f7d91d4` | NavHandoff → `nav_handoff.c`（want_*/收藏翻页/焦点锁/网格首行/设置交接）；`nav()` 改返回 int（去 `nav_moved`） |
+| `91474a7` | NavState 第一批：`tab/sel_*` → `nav_state.c` + 兼容宏；Makefile 加 `-MMD -MP` 头依赖 |
+| `7a26401` | NavState 第二批：`focus[]/nfocus/focus_idx` → `NavState`；`R/Focus` 拆 `z4types.h` |
+| `b96443c` | 状态归属收尾（除 WiFi）：Osk/Settings/UiPages/Toast/Cpu/Sys/Core/Library/I18n；`clut`→gfx、`prewarm_done`→render；`stb_impl.c` 独立 TU；大 struct 零初始化 `.bss`（修 12MB 体积）；`Z4OS_NO_COMPAT_MACROS` 开关；9 组单测 |
+| `ba31dfa` | WifiConn：`wifi_state.c`（`WifiState`，访问器 `wifi_ctx()`）+ `wifi.c` 的 `wifi_conn_tick()` / `net_pending_tick()`（逐行等价）；app.c 只留调用 |
+| `6589924` | `test_wifi_state` 用 RFC5737 文档 IP（避免 preflight 内网 IP 误报） |
+
+**规模**：`z4os.h` extern 168 → **25**；`app.c` 711 → **510 行**；业务状态全部迁出 app.c（只剩运行时 + 常量表）。单测 9 组（util/nav/nav_handoff/nav_state/json/ring/osk_state/state_defaults/wifi_state），CI 跑 `make test SAN=1`。
+
+**两条构建经验**：
+- 大状态 struct 必须零初始化放 `.bss`（带初始值会整块进 `.data`：`LibraryState` 11MB 曾让 470KB 二进制变 12.2MB）；非零默认值放在 `*_state()` 首次访问时。
+- 状态实现文件（`core_state.c`/`library_state.c`/`wifi_state.c`）用 `#define Z4OS_NO_COMPAT_MACROS` 直接访问字段；STB 实现在独立 `src/stb_impl.c`（不 include `z4os.h`，避免 `filt` 等兼容宏撞 `stb_image_write.h` 局部名）。
+
