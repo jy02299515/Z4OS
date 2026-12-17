@@ -52,4 +52,13 @@ void wifi_scan_read(void);
 void wifi_scan_start(void);
 void wifi_status_load(void);
 
+/* input.c 状态归属 API（2026-12-17） */
+int input_pad_ready(void);
+int input_pad_raw(int code);
+int input_pad_ax(int i);
+void input_pad_reset(void);
+int input_pollfds(struct pollfd *pfds, int npfd, int max);
+void input_vol_osd_show(Uint32 ms);
+int input_vol_osd_expired(void);
+
 #endif

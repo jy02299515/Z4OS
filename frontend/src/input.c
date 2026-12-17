@@ -1,6 +1,17 @@
 /* input —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
 
+/* 输入设备状态（原 app.c 全局 → input.c 私有）：
+ * pad/power/volume 的 evdev fd、原始按键/摇杆状态、电源长按起点、音量 OSD 截止时间。
+ * 其他模块通过 proto_sys.h 的 input_* API 访问（poll、inputtest、OSD、debug）。 */
+static int pad_fd = -1;
+static int pwr_fd = -1;
+static int vol_fd = -1;
+static int  pad_raw[KEY_MAX + 1];      /* 原始按键状态（按键测试页用） */
+static int  pad_ax[4];                 /* ABS_X/Y/RX/RY */
+static Uint32 pwr_down_at;
+static Uint32 vol_osd_until;
+
 static int h_code, h_dx, h_dy, h_count;
 static Uint32 h_start, h_next;
 
@@ -241,3 +252,43 @@ void draw_volume_osd(void)
 
 
 
+
+/* ---- 归属 API（原 app.c / ui_inputtest / action 直接访问的全局 → input.c 封装） ---- */
+int input_pad_ready(void) { return pad_fd >= 0; }
+
+int input_pad_raw(int code)
+{
+    if (code < 0 || code > KEY_MAX) return 0;
+    return pad_raw[code];
+}
+
+int input_pad_ax(int i)
+{
+    if (i < 0 || i > 3) return 0;
+    return pad_ax[i];
+}
+
+void input_pad_reset(void)
+{
+    memset(pad_raw, 0, sizeof(pad_raw));
+    memset(pad_ax, 0, sizeof(pad_ax));
+}
+
+/* 把本模块打开的 evdev fd 追加进 app.c 的 pollfd（最多 max 个），返回新的 npfd */
+int input_pollfds(struct pollfd *pfds, int npfd, int max)
+{
+    if (!pfds) return npfd;
+    if (pad_fd >= 0 && npfd < max) { pfds[npfd].fd = pad_fd; pfds[npfd].events = POLLIN; pfds[npfd].revents = 0; npfd++; }
+    if (pwr_fd >= 0 && npfd < max) { pfds[npfd].fd = pwr_fd; pfds[npfd].events = POLLIN; pfds[npfd].revents = 0; npfd++; }
+    if (vol_fd >= 0 && npfd < max) { pfds[npfd].fd = vol_fd; pfds[npfd].events = POLLIN; pfds[npfd].revents = 0; npfd++; }
+    return npfd;
+}
+
+void input_vol_osd_show(Uint32 ms) { vol_osd_until = SDL_GetTicks() + ms; }
+
+/* 到点清除 OSD 截止时间并返回 1（调用方据此置 dirty 重绘）；未到点返回 0 */
+int input_vol_osd_expired(void)
+{
+    if (vol_osd_until && SDL_GetTicks() >= vol_osd_until) { vol_osd_until = 0; return 1; }
+    return 0;
+}

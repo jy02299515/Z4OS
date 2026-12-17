@@ -65,9 +65,7 @@ static volatile sig_atomic_t got_term = 0;
 int battery = -1, charging = 0, wifi = -1;
 Uint32 last_input;
 static unsigned ev_count, fr_count, it_count;
-int pad_fd = -1;
-int pwr_fd = -1, power_open = 0, power_arm = -1, want_power_cancel = 0;
-int vol_fd = -1;
+int power_open = 0, power_arm = -1, want_power_cancel = 0;
 int osk_open, osk_layer, osk_focus;
 char osk_text[160];
 int osk_len;
@@ -89,8 +87,6 @@ Uint32 net_state_t;
 static int autolaunch_idx = -1;
 static char autolaunch_sys[32];
 static Uint32 autolaunch_at;
-Uint32 vol_osd_until;
-Uint32 pwr_down_at;
 Game games[MAX_GAMES];
 int ngames;
 char search_str[32];
@@ -121,8 +117,6 @@ int  nav_moved;
 char dirs_lines[200][128];
 int  dirs_n = -1;
 int  input_test_open;
-int  pad_raw[KEY_MAX + 1];      /* 原始按键状态（按键测试页用） */
-int  pad_ax[4];                 /* ABS_X/Y/RX/RY */
 char about_lines[ABOUT_MAX][128];
 int  about_n = -1;
 int want_emu_focus = -1, want_soft_focus = -1;
@@ -364,7 +358,7 @@ int main(int argc, char **argv)
         set_volume = atoi(getenv("Z4OS_VOLTEST"));
         if (set_volume < 0) set_volume = 0;
         if (set_volume > 100) set_volume = 100;
-        vol_osd_until = SDL_GetTicks() + 8000;
+        input_vol_osd_show(8000);
     }
     if (getenv("Z4OS_SYSINFO")) { tab = 4; sysinfo_open = 1; }
     if (getenv("Z4OS_DIRS")) { tab = 4; dirs_open = 1; }
@@ -441,7 +435,7 @@ int main(int argc, char **argv)
 
     fprintf(stderr, "z4os-shell: %dx%d mode=%s driver=%s renderer=%s pad=%s font=%s games=%d\n",
             P.w, P.h, P.video_mode, SDL_GetCurrentVideoDriver(), info.name,
-            pad_fd >= 0 ? "evdev" : "none", fonts[0] ? "ok" : "missing", ngames);
+            input_pad_ready() ? "evdev" : "none", fonts[0] ? "ok" : "missing", ngames);
 
     if (getenv("Z4OS_VIEWER")) {
         tab = 4;
@@ -497,9 +491,7 @@ int main(int argc, char **argv)
     int boot_renders = 0;
     struct pollfd pfds[3];
     int npfd = 0;
-    if (pad_fd >= 0) { pfds[npfd].fd = pad_fd; pfds[npfd].events = POLLIN; npfd++; }
-    if (pwr_fd >= 0) { pfds[npfd].fd = pwr_fd; pfds[npfd].events = POLLIN; npfd++; }
-    if (vol_fd >= 0) { pfds[npfd].fd = vol_fd; pfds[npfd].events = POLLIN; npfd++; }
+    npfd = input_pollfds(pfds, npfd, (int)(sizeof(pfds) / sizeof(pfds[0])));
 
 
     /* Z4OS_VOL_RETRY: PipeWire 起得比 ALSA 慢，开机前 3 秒内多试几次音量
@@ -641,7 +633,7 @@ int main(int argc, char **argv)
             prewarm_step();      /* 首帧之后空闲时逐页预热（每轮一页，不阻塞） */
         }
         if (toast[0] && SDL_GetTicks() > toast_until) { toast[0] = 0; dirty = 1; }
-        if (vol_osd_until && SDL_GetTicks() >= vol_osd_until) { vol_osd_until = 0; dirty = 1; }   /* 到点重绘以清除 OSD */
+        if (input_vol_osd_expired()) dirty = 1;   /* 到点重绘以清除 OSD */
 
         Uint32 now = SDL_GetTicks();
         if (now - last_status > 5000) { last_status = now; refresh_status(); }

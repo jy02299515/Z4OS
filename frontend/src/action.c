@@ -148,7 +148,7 @@ void activate(void)
         /* 其他页：0 系统信息 / 1 目录帮助 / 2 按键测试 / 3 关于 */
         if (f.idx == 0) { sysinfo_open = 1; page_dirty = 1; dirty = 1; }
         else if (f.idx == 1) { dirs_open = 1; dirs_top = 0; page_dirty = 1; dirty = 1; }
-        else if (f.idx == 2) { memset(pad_raw, 0, sizeof(pad_raw)); memset(pad_ax, 0, sizeof(pad_ax)); input_test_open = 1; page_dirty = 1; dirty = 1; }
+        else if (f.idx == 2) { input_pad_reset(); input_test_open = 1; page_dirty = 1; dirty = 1; }
         else if (f.idx == 3) { about_open = 1; about_top = 0; page_dirty = 1; dirty = 1; }
         else if (f.idx == 4) { files_open_root(); }
         break;

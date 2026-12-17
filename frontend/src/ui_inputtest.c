@@ -33,7 +33,7 @@ void page_input_test(void)
     for (int i = 0; i < nbtn; i++) {
         int c = i % cols, r = i / cols;
         R t = { p.x + px(28) + c * (bw + gap), y0 + r * (bh + px(8)), bw, bh };
-        int on = pad_raw[btns[i].code] != 0;
+        int on = input_pad_raw(btns[i].code) != 0;
         card(t, px(10), on ? C_CARD2 : 0x1b2231);
         card_border(t, px(10), on ? C_ACC : 0x2a3242, on ? 2 : 1);
         int tw = text_w(btns[i].n, 13);
@@ -54,14 +54,14 @@ void page_input_test(void)
         int bx = p.x + px(140), bwid = p.w - px(200);
         rectv((R){ bx, y - px(4), bwid, px(8) }, 0x1b2231);
         int mid = bx + bwid / 2;
-        int v = pad_ax[i];
+        int v = input_pad_ax(i);
         if (v > 1800) v = 1800;
         if (v < -1800) v = -1800;
         int w2 = (int)((float)(v > 0 ? v : -v) / 1800.0f * (bwid / 2));
         if (v >= 0) rectv((R){ mid, y - px(4), w2, px(8) }, C_ACC);
         else rectv((R){ mid - w2, y - px(4), w2, px(8) }, C_ACC);
         char vb[24];
-        snprintf(vb, sizeof(vb), "%d", pad_ax[i]);
+        snprintf(vb, sizeof(vb), "%d", input_pad_ax(i));
         text_cy(vb, p.x + p.w - px(28) - text_w(vb, 12), y, 12, C_TXT);
     }
     text("按任意键测试 · SELECT + START 退出", p.x + px(28), p.y + p.h - px(34), 13, C_DIM);

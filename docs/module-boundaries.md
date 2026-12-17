@@ -11,7 +11,7 @@
 4. **渲染缓存**：各自模块持有 + LRU 淘汰；`color_apply()` 通过各模块的 `*_reset()` 统一清理，不再直接碰别人的数组。
 5. `app.c` 只保留**跨模块共享的 UI/导航/输入/Wi-Fi 状态机**；新功能不要再往 `app.c` 加新全局，先放所属模块。
 
-## 2026-12-17 已迁出 app.c 的状态（`z4os.h` extern 168 → 135，app.c 711 → 669 行）
+## 2026-12-17 已迁出 app.c 的状态（`z4os.h` extern 168 → 129，app.c 711 → 660 行）
 
 | 状态（原 app.c 全局） | 新归属 | 对外 API |
 |---|---|---|
@@ -24,6 +24,7 @@
 | `sfx_dev, sfx_buf, sfx_len, sfx_ready` | `sfx.c`（static） | 无（仅 sfx.c 内部使用） |
 | `recent_rom, nrecent` | `recent.c`（static） | `recent_count()`, `recent_at(i)` |
 | `favs, nfav` | `favorites.c`（static） | `fav_count()`（写入仍走 `fav_find`/`fav_toggle_focused` 等原有 API） |
+| `pad_fd, pwr_fd, vol_fd, pad_raw, pad_ax, pwr_down_at, vol_osd_until` | `input.c`（static） | `input_pad_ready()`, `input_pad_raw(code)`, `input_pad_ax(i)`, `input_pad_reset()`, `input_pollfds(pfds,npfd,max)`, `input_vol_osd_show(ms)`, `input_vol_osd_expired()` |
 
 `color_apply()` 现在只做：算色 → `clut_build()` → 调 `text_cache_reset()/gfx_cache_reset()/cover_cache_reset()/theme_icons_reset()/render_bg_reset()`，不再直接遍历别人的缓存数组。
 
@@ -33,7 +34,6 @@
 |---|---|---|---|
 | 导航/焦点 | `tab, focus[], nfocus, focus_idx, sel_*` | 几乎所有 UI + input/nav/render | 抽 `NavState` 给 `nav.c`，UI 通过 getter/setter / `nav_state()` 读取 |
 | 首页分页/焦点请求 | `home_fav_page, want_fav_focus, want_*_focus` | nav/ui_home/ui_emu/ui_games | 收进 `NavState`，目标态只允许 nav API 写 |
-| 输入设备 | `pad_fd, pwr_fd, vol_fd, pwr_down_at, vol_osd_until` | input.c + app.c poll/OSD | 移入 `input.c`，app.c 调 `input_pollfds()` / `input_osd_expired()` |
 | Wi-Fi 连接状态机 | `wifi_connecting, wifi_conn_*, wifi_poll_t0, wifi_state, wifi_signal` | wifi.c + app.c 主循环 + ui_wifi | 抽 `WifiConn` 给 `wifi.c`，app.c 调 `wifi_tick()` |
 | 输入法 | `osk_*` | osk/input/nav/render/ui_* | `OskState` 收进 `osk.c` |
 | 关于/目录/文件/查看器/设置浮层 | `about_*, dirs_*, files_*, viewer_*, core_*, set_*` | 各 ui_*.c + nav | 每个页面一个 state struct，nav 只通过页面 API 询问边界 |
