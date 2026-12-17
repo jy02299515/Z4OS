@@ -9,7 +9,19 @@ export XDG_CONFIG_HOME="$HOME/.config"
 export XDG_DATA_HOME="$HOME/.local/share"
 export QT_QPA_PLATFORM=wayland
 export SDL_VIDEODRIVER=wayland
-export SDL_AUDIODRIVER=alsa
+export SDL_AUDIODRIVER=pulseaudio
+# 2026-12-17：ALSA 设备由 PipeWire 占用（mono/pipewire 音频方案）→ SDL2 直接 ALSA 会
+# "Device or resource busy" 无声。改走 pipewire-pulse（Pulse 兼容层）；没有 socket 时按需拉起。
+export PIPEWIRE_RUNTIME_DIR=/run/z4os
+if [ ! -S /run/z4os/pulse/native ] && [ -x /usr/bin/pipewire-pulse ]; then
+    XDG_RUNTIME_DIR=/run/z4os PIPEWIRE_RUNTIME_DIR=/run/z4os nohup /usr/bin/pipewire-pulse >/tmp/pipewire-pulse.log 2>&1 &
+    i=0
+    while [ "$i" -lt 15 ]; do
+        [ -S /run/z4os/pulse/native ] && break
+        sleep 0.2
+        i=$((i + 1))
+    done
+fi
 mkdir -p "$XDG_CONFIG_HOME/flycast" "$XDG_DATA_HOME/flycast" 2>/dev/null
 
 GPU=/sys/class/devfreq/ff320000.gpu
