@@ -10,6 +10,10 @@ Open-source handheld system for **RK3562** devices (dev unit: Xifan NGP45H, 1024
 
 > Status: **early public release**. Interfaces and layout may still change.
 
+> **目录提示**：`frontend/` 是**源码**（改代码、构建、单测）；**`apps/frontend/`** 是编译后的**设备二进制**（设备上的 `/apps/frontend`，**别改错**）。整个 `apps/` 是设备 `/apps` 应用区的镜像；第三方许可/源码说明在 `legal/`。
+>
+> **Layout tip**: `frontend/` = **source code** (edit/build/test); **`apps/frontend/`** = **built device binaries** (device `/apps/frontend` — don't edit the wrong one). `apps/` mirrors the device `/apps` payload; third-party notices/source info live in `legal/`.
+
 ![Home](docs/images/home.png)
 ![Games](docs/images/games.png)
 ![Settings](docs/images/settings.png)
