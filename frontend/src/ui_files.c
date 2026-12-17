@@ -31,13 +31,17 @@ static void fm_load(void);
 static void fm_fit(char *out, size_t n, const char *in, int maxw, int size);
 
 
-static int fm_prog_active;
+static int fm_prog_active;                 /* 仅主线程访问 */
+/* 进度快照：工作线程只在持锁时写；主线程渲染/取数时持锁读（不再跨线程裸读全局） */
+static pthread_mutex_t fm_prog_mu = PTHREAD_MUTEX_INITIALIZER;
 static unsigned long long fm_prog_done, fm_prog_total;
 static char fm_prog_name[256];
-static Uint32 fm_prog_t;
 static pthread_t fm_th;
-static volatile int fm_thread_running, fm_thread_done, fm_thread_rc, fm_cancel_req;
-static int fm_thread_move;
+/* 线程间标志用 C11 原子（volatile 不保证原子性/内存序）：
+ * worker 写 rc(relaxed) 后 release 发布 done；主线程 acquire 看到 done 再 join/读 rc。
+ * fm_thread_move/src/dst 只在 pthread_create 前写、join 后读（create/join 自带同步）。 */
+static atomic_int fm_thread_done, fm_thread_rc, fm_cancel_req, fm_prog_dirty;
+static int fm_thread_running, fm_thread_move;   /* 仅主线程读写 */
 static char fm_thread_src[FM_PATH], fm_thread_dst[FM_PATH];
 
 static void fm_draw_progress(int move)
@@ -49,12 +53,19 @@ static void fm_draw_progress(int move)
 
     text_b(move ? "正在移动" : "正在复制", panel.x + px(28), panel.y + px(22), 18, C_TXT);
 
+    unsigned long long done, totalv;
+    char pname[256];
+    pthread_mutex_lock(&fm_prog_mu);
+    done = fm_prog_done; totalv = fm_prog_total;
+    snprintf(pname, sizeof(pname), "%s", fm_prog_name);
+    pthread_mutex_unlock(&fm_prog_mu);
+
     char fit[256];
-    fm_fit(fit, sizeof(fit), fm_prog_name[0] ? fm_prog_name : "正在统计大小…", panel.w - px(56), 12);
+    fm_fit(fit, sizeof(fit), pname[0] ? pname : "正在统计大小…", panel.w - px(56), 12);
     text(fit, panel.x + px(28), panel.y + px(62), 12, C_DIM);
 
-    unsigned long long total = fm_prog_total ? fm_prog_total : 1;
-    int pct = (int)(fm_prog_done * 100 / total);
+    unsigned long long total = totalv ? totalv : 1;
+    int pct = (int)(done * 100 / total);
     if (pct > 100) pct = 100;
     R track = { panel.x + px(28), panel.y + px(102), panel.w - px(56), px(18) };
     card(track, px(9), C_CARD2);
@@ -65,11 +76,11 @@ static void fm_draw_progress(int move)
     }
 
     char sz[96];
-    if (fm_prog_total == 0) snprintf(sz, sizeof(sz), "准备中…");
+    if (totalv == 0) snprintf(sz, sizeof(sz), "准备中…");
     else {
         char a[24], b[24];
-        human_size(fm_prog_done, a, sizeof(a));
-        human_size(fm_prog_total, b, sizeof(b));
+        human_size(done, a, sizeof(a));
+        human_size(totalv, b, sizeof(b));
         snprintf(sz, sizeof(sz), "%.20s / %.20s   %d%%", a, b, pct);
     }
     text(sz, panel.x + px(28), panel.y + px(132), 12, C_DIM);
@@ -81,15 +92,13 @@ static void fm_draw_progress(int move)
 static void fm_prog_cb(const char *name, unsigned long long done, unsigned long long total, void *ud)
 {
     (void)ud;
+    /* 工作线程：只写锁保护的进度快照 + 原子置脏；绝不碰 UI 状态（dirty/page_dirty/last_input） */
+    pthread_mutex_lock(&fm_prog_mu);
     fm_prog_done = done;
     if (total) fm_prog_total = total;
     if (name && name[0]) snprintf(fm_prog_name, sizeof(fm_prog_name), "%.200s", zu_base(name));
-    Uint32 now = SDL_GetTicks();
-    if (now - fm_prog_t < 80) return;
-    fm_prog_t = now;
-    last_input = now;
-    page_dirty = 1;
-    dirty = 1;
+    pthread_mutex_unlock(&fm_prog_mu);
+    atomic_store_explicit(&fm_prog_dirty, 1, memory_order_release);
 }
 
 
@@ -300,8 +309,8 @@ static void *fm_copy_worker(void *arg)
     (void)arg;
     int rc = fm_thread_move ? fops_move_p(fm_thread_src, fm_thread_dst, fm_prog_cb, NULL)
                             : fops_copy_p(fm_thread_src, fm_thread_dst, fm_prog_cb, NULL);
-    fm_thread_rc = rc;
-    fm_thread_done = 1;
+    atomic_store_explicit(&fm_thread_rc, rc, memory_order_relaxed);       /* 先写私有结果 */
+    atomic_store_explicit(&fm_thread_done, 1, memory_order_release);       /* 再发布完成 */
     return NULL;
 }
 
@@ -309,13 +318,18 @@ static void *fm_copy_worker(void *arg)
 void files_tick(void)
 {
     if (!fm_thread_running) return;
-    if (fm_cancel_req) fops_cancel = 1;
-    if (!fm_thread_done) return;
+    if (atomic_load_explicit(&fm_cancel_req, memory_order_relaxed))
+        atomic_store_explicit(&fops_cancel, 1, memory_order_relaxed);
+    if (atomic_exchange_explicit(&fm_prog_dirty, 0, memory_order_acquire)) {
+        /* 进度有更新：由主线程统一置 UI 脏标志 */
+        page_dirty = 1; dirty = 1; last_input = SDL_GetTicks();
+    }
+    if (!atomic_load_explicit(&fm_thread_done, memory_order_acquire)) return;
 
     pthread_join(fm_th, NULL);
     fm_thread_running = 0;
     fm_prog_active = 0;
-    int rc = fm_thread_rc;
+    int rc = atomic_load_explicit(&fm_thread_rc, memory_order_relaxed);
     if (rc == -2) {
         fops_delete(fm_thread_dst);        /* 清理半截文件/目录 */
         toast_set("已取消复制");
@@ -325,8 +339,8 @@ void files_tick(void)
     } else {
         toast_set("操作失败（空间不足或卡被拔出）");
     }
-    fops_cancel = 0;
-    fm_cancel_req = 0;
+    atomic_store(&fops_cancel, 0);
+    atomic_store(&fm_cancel_req, 0);
     fm_mode = 0;
     fm_pending[0] = 0;
     fm_load();
@@ -353,14 +367,16 @@ static void fm_copy_here(void)
     snprintf(fm_thread_src, sizeof(fm_thread_src), "%s", fm_pending);
     snprintf(fm_thread_dst, sizeof(fm_thread_dst), "%s", dst);
     fm_thread_move = (fm_mode == 2);
-    fm_thread_done = 0;
-    fm_thread_rc = 0;
-    fm_cancel_req = 0;
-    fops_cancel = 0;
+    atomic_store(&fm_thread_done, 0);
+    atomic_store(&fm_thread_rc, 0);
+    atomic_store(&fm_cancel_req, 0);
+    atomic_store(&fops_cancel, 0);
+    atomic_store(&fm_prog_dirty, 0);
+    pthread_mutex_lock(&fm_prog_mu);
     fm_prog_done = 0;
     fm_prog_total = 0;
     fm_prog_name[0] = 0;
-    fm_prog_t = 0;
+    pthread_mutex_unlock(&fm_prog_mu);
     if (pthread_create(&fm_th, NULL, fm_copy_worker, NULL) != 0) {
         toast_set("无法启动复制线程");
         return;
@@ -411,9 +427,11 @@ void files_progtest(void)
 {
     fm_mode = 0;
     fm_prog_active = 1;
+    pthread_mutex_lock(&fm_prog_mu);
     fm_prog_done = 12345678ULL;
     fm_prog_total = 45678901ULL;
     snprintf(fm_prog_name, sizeof(fm_prog_name), "SEVEN DAYS Strange Locked-Room Life.ISO");
+    pthread_mutex_unlock(&fm_prog_mu);
     page_dirty = 1;
     dirty = 1;
 }
@@ -519,8 +537,8 @@ void files_activate(void)
 void files_back(void)
 {
     if (fm_thread_running) {
-        fm_cancel_req = 1;
-        fops_cancel = 1;
+        atomic_store(&fm_cancel_req, 1);
+        atomic_store(&fops_cancel, 1);
         toast_set("正在取消…");
         dirty = 1;
         return;

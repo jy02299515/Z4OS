@@ -81,6 +81,20 @@ int main(int argc, char **argv)
     CHECK(json_field(NULL, "x", out, sizeof out) == 0);
     CHECK(json_field("", "x", out, sizeof out) == 0);
 
+    /* platform.json 的 input 子对象：gamepad / power / volume 三个路径 */
+    const char *plat =
+        "{\"contract\": 21, \"screen\": {\"w\": 1024, \"h\": 768},"
+        " \"input\": { \"gamepad\": \"/dev/input/event3\", \"power\": \"/dev/input/by-path/platform-pwrkey-event\", \"volume\": \"/dev/input/event2\" },"
+        " \"led\": [\"power:blue\", \"power:red\"], \"battery\": \"/sys/class/power_supply/battery\"}";
+    CHECK(json_field(plat, "power", out, sizeof out) == 1);
+    CHECK(!strcmp(out, "/dev/input/by-path/platform-pwrkey-event"));
+    CHECK(json_field(plat, "volume", out, sizeof out) == 1);
+    CHECK(!strcmp(out, "/dev/input/event2"));
+    CHECK(json_field(plat, "gamepad", out, sizeof out) == 1);
+    CHECK(!strcmp(out, "/dev/input/event3"));
+    /* 没有 input 字段时（旧 platform.json）应返回 0，调用方保留默认值 */
+    CHECK(json_field("{\"screen\":{\"w\":1024}}", "power", out, sizeof out) == 0);
+
     if (fails) { printf("test_json: %d FAILED\n", fails); return 1; }
     printf("test_json: OK\n");
     return 0;

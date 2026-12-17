@@ -3,6 +3,7 @@
 
 /* 系统 / SDL / DRM 头 */
 #include <stdio.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -75,7 +76,9 @@ typedef struct {
     char rom_root[256];
     char rom_layout[16];     /* z4os | rocknix | ee | empty */
     char rom_label[64];
-    char gamepad[64];
+    char gamepad[128];       /* 手柄 evdev；128 字节以容纳 by-path/by-id 稳定软链 */
+    char power[128];         /* 电源键 evdev（platform.json input.power） */
+    char volume[128];        /* 音量键 evdev（platform.json input.volume） */
     int rom_mounted;
     int has_platform;
     int brightness_ctl;

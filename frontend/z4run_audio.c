@@ -1,5 +1,5 @@
 /* z4run_audio.c —— 音频环形缓冲 + SDL 回调 + 欠载/丢弃统计
- * 环形缓冲纯逻辑在 z4run_ring.c（主机单测覆盖）；本文件只做 SDL 回调适配。 */
+ * 环形缓冲纯逻辑 + C11 原子同步在 z4run_ring.c（主机单测覆盖）；本文件只做 SDL 回调适配。 */
 #include "z4run.h"
 #include "z4run_ring.h"
 
@@ -9,7 +9,7 @@ void audio_cb(void *ud, Uint8 *stream, int len)
     int16_t *out = (int16_t *)stream;
     int n = len / 2;
     static int16_t hold = 0;
-    z4ring_pull(g_abuf, ABUF_FRAMES, &g_ar, g_aw, out, n, g_vol_pct, &hold, &g_au_underrun);
+    z4ring_pull(g_abuf, ABUF_FRAMES, &g_ar, &g_aw, out, n, atomic_load(&g_vol_pct), &hold, &g_au_underrun);
 }
 size_t audio_batch(const int16_t *data, size_t frames)
 {

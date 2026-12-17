@@ -55,7 +55,7 @@ void files_menu_key(void);
 void files_new_folder(void);
 void files_progtest(void);
 void files_tick(void);
-extern volatile int fops_cancel;
+extern atomic_int fops_cancel;
 void files_root_step(int d);
 void files_osk_done(void);
 void page_emu(void);

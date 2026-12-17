@@ -10,6 +10,8 @@ void load_platform(void)
     snprintf(P.font_ui, sizeof(P.font_ui), "/usr/share/fonts/wqy-zenhei/wqy-zenhei.ttc");
     snprintf(P.rom_root, sizeof(P.rom_root), "/media/roms/ROM");
     snprintf(P.gamepad, sizeof(P.gamepad), "/dev/input/event3");
+    snprintf(P.power, sizeof(P.power), "/dev/input/event0");
+    snprintf(P.volume, sizeof(P.volume), "/dev/input/event2");
 
     {
         const char *res = getenv("Z4OS_RES");       /* 调试：Z4OS_RES=1280x720 强制逻辑分辨率 */
@@ -33,6 +35,14 @@ void load_platform(void)
     json_str(buf, "rom_layout", P.rom_layout, sizeof(P.rom_layout));
     json_str(buf, "rom_label", P.rom_label, sizeof(P.rom_label));
     json_str(buf, "gamepad", P.gamepad, sizeof(P.gamepad));
+    {
+        /* input 对象里的电源/音量 evdev（z4os-platform.sh 探测并输出；缺字段时保留默认 event0/event2） */
+        char tmp[128];
+        if (json_field(buf, "power", tmp, sizeof(tmp)) && tmp[0])
+            snprintf(P.power, sizeof(P.power), "%s", tmp);
+        if (json_field(buf, "volume", tmp, sizeof(tmp)) && tmp[0])
+            snprintf(P.volume, sizeof(P.volume), "%s", tmp);
+    }
     if (strstr(buf, "\"up\":true")) wifi = 1;
     else if (strstr(buf, "\"up\":false")) wifi = 0;
     P.brightness_ctl = json_bool(buf, "controllable", 0);

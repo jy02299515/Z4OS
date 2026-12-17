@@ -139,7 +139,8 @@ void pad_read(void)
 
 void power_open_dev(void)
 {
-    if (pwr_fd < 0) pwr_fd = open("/dev/input/event0", O_RDONLY | O_NONBLOCK);
+    const char *dev = (P.power[0]) ? P.power : "/dev/input/event0";
+    if (pwr_fd < 0) pwr_fd = open(dev, O_RDONLY | O_NONBLOCK);
 }
 
 
@@ -181,7 +182,8 @@ void power_read(void)
 
 void vol_open_dev(void)
 {
-    if (vol_fd < 0) vol_fd = open("/dev/input/event2", O_RDONLY | O_NONBLOCK);
+    const char *dev = (P.volume[0]) ? P.volume : "/dev/input/event2";
+    if (vol_fd < 0) vol_fd = open(dev, O_RDONLY | O_NONBLOCK);
 }
 
 

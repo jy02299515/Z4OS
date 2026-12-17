@@ -5,6 +5,7 @@
 #define Z4RUN_H
 
 #include <stdint.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <dlfcn.h>
 #include <SDL2/SDL.h>
@@ -89,7 +90,7 @@ extern int g_swap_ab, g_swap_xy;
 extern int g_tex_w, g_tex_h;
 extern int g_toast_w, g_toast_h;
 extern int g_vol_fd;
-extern int g_vol_pct;
+extern atomic_int g_vol_pct;
 extern int g_vol_state;
 extern int g_vol_w, g_vol_h;
 extern int16_t g_abuf[ABUF_FRAMES * 2];
@@ -103,11 +104,11 @@ extern EnvEnt g_envc[ENV_CACHE_MAX];
 extern unsigned char *g_toast_px;
 extern unsigned char *g_vol_px;
 extern unsigned g_frames;
-extern unsigned long g_au_underrun, g_au_drop;
+extern atomic_ulong g_au_underrun, g_au_drop;
 extern unsigned long g_run_frames;
 extern void *g_core;
 extern void *g_rom_buf;
-extern volatile int g_aw, g_ar;
+extern atomic_int g_aw, g_ar;
 
 /* ---------------- 音频接口（z4run_audio.c） ---------------- */
 void audio_cb(void *ud, Uint8 *stream, int len);

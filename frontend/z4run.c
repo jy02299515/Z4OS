@@ -119,7 +119,7 @@ unsigned long g_run_frames;   /* 主循环帧数（含 dupe frame） */   /* 读
 #define ABUF_FRAMES (48000 * 2)   /* 索引环容量（int16 单位，约 1.09 秒立体声） */
 /* 输出音量百分比：默认 80，给 BGM+音效叠加留余量，避免数字削波
  * 可用 Z4RUN_VOLUME=xx 覆盖（10~100） */
-int g_vol_pct = 100;   /* 软件音量；正常走系统音量（z4os-volume），这里默认不衰减 */
+atomic_int g_vol_pct = 100;   /* 软件音量；正常走系统音量（z4os-volume），这里默认不衰减（原子：主线程写/音频线程读） */
 
 /* 输入 */
 int g_pad = -1;
@@ -146,8 +146,8 @@ static void *sym(const char *n)
  * 实测：帧率不足时把音频"拉长"会让延迟无限增长，音画不同步，
  * 因此只做两件事：①缓冲放大吸收抖动 ②欠载时保持上个样本避免咔哒 */
 int16_t g_abuf[ABUF_FRAMES * 2];
-unsigned long g_au_underrun, g_au_drop;
-volatile int g_aw, g_ar;
+atomic_ulong g_au_underrun, g_au_drop;
+atomic_int g_aw, g_ar;
 SDL_AudioDeviceID g_adev;
 int g_audio_started;
 SDL_AudioSpec g_aspec;
@@ -1141,7 +1141,7 @@ int main(int argc, char **argv)
         }
     }
     /* mkxp-z 的 WASM 沙箱 Ruby 递归很深，8MB 默认栈会溢出（表现为无输出直接死）。
-     * 系统侧程栈在 exec 时确定，所以抬高 RLIMIT_STACK 后 re-exec 自己一次。 */
+     * 主线程栈在 exec 时确定，所以抬高 RLIMIT_STACK 后 re-exec 自己一次。 */
     {
         struct rlimit rl;
         if (getrlimit(RLIMIT_STACK, &rl) == 0) {
@@ -1469,7 +1469,7 @@ int main(int argc, char **argv)
             }
         }
         if (g_adev && !g_audio_started) {
-            int q = (g_aw - g_ar + ABUF_FRAMES) % ABUF_FRAMES;
+            int q = (atomic_load_explicit(&g_aw, memory_order_acquire) - atomic_load_explicit(&g_ar, memory_order_acquire) + ABUF_FRAMES) % ABUF_FRAMES;
             long need = g_fill_target > 0 ? g_fill_target : 8192;
             if (q >= need) { SDL_PauseAudioDevice(g_adev, 0); g_audio_started = 1; }
         }
@@ -1486,7 +1486,7 @@ int main(int argc, char **argv)
         if ((g_run_frames % 300) == 0 && g_run_frames) {
             Uint32 dt = SDL_GetTicks() - t0;
             if (dt) fprintf(stderr, "z4run: %u 帧 / %.1fs = %.1f fps  audio_underrun=%lu drop=%lu\n",
-                             g_frames, dt / 1000.0, g_frames * 1000.0 / dt, g_au_underrun, g_au_drop);
+                             g_frames, dt / 1000.0, g_frames * 1000.0 / dt, atomic_load(&g_au_underrun), atomic_load(&g_au_drop));
         }
 
         /* 节拍：音频时钟优先（RA 也这么做）
@@ -1515,7 +1515,7 @@ int main(int argc, char **argv)
     SDL_Quit();
     dlclose(g_core);
     fprintf(stderr, "z4run: 退出（%u 帧）\n", g_frames);
-    fprintf(stderr, "z4run: audio stats underrun=%lu drop=%lu\n", g_au_underrun, g_au_drop);
+    fprintf(stderr, "z4run: audio stats underrun=%lu drop=%lu\n", atomic_load(&g_au_underrun), atomic_load(&g_au_drop));
     return 0;
 }
 

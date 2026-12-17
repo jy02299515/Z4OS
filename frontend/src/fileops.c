@@ -1,7 +1,7 @@
 /* fileops —— 文件管理器的文件系统操作（只用于 ROM 卡） */
 #include "z4os.h"
 
-volatile int fops_cancel;   /* 1 = 请求取消复制 */
+atomic_int fops_cancel;   /* 1 = 请求取消复制（C11 原子：主线程/UI 写，复制线程读） */
 
 int fops_isdir(const char *path)
 {
