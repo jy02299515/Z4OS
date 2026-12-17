@@ -9,6 +9,8 @@ export XDG_CONFIG_HOME="$HOME/.config"
 export XDG_DATA_HOME="$HOME/.local/share"
 export QT_QPA_PLATFORM=wayland
 export SDL_VIDEODRIVER=wayland
+# 禁用 SDL2 Wayland 客户端装饰（libdecor）：否则 1024x768 窗口内容被扣成 1016x728 → 画面上移 + 底部黑条
+export SDL_VIDEO_WAYLAND_ALLOW_LIBDECOR=0
 export SDL_AUDIODRIVER=pulseaudio
 # 2026-12-17：ALSA 设备由 PipeWire 占用（mono/pipewire 音频方案）→ SDL2 直接 ALSA 会
 # "Device or resource busy" 无声。改走 pipewire-pulse（Pulse 兼容层）；没有 socket 时按需拉起。
@@ -23,6 +25,15 @@ if [ ! -S /run/z4os/pulse/native ] && [ -x /usr/bin/pipewire-pulse ]; then
     done
 fi
 mkdir -p "$XDG_CONFIG_HOME/flycast" "$XDG_DATA_HOME/flycast" 2>/dev/null
+# 全屏：配置里 fullscreen=no + maximized=yes 会被 SDL 按带装饰窗口裁成 1016x728（上移+底部黑条）
+# → 固定 fullscreen=yes；缺配置时用种子模板（emu.cfg.seed）
+FC="$XDG_CONFIG_HOME/flycast/emu.cfg"
+if [ ! -f "$FC" ] && [ -f /apps/emulators/dc-flycast/emu.cfg.seed ]; then
+    cp -f /apps/emulators/dc-flycast/emu.cfg.seed "$FC"
+fi
+if [ -f "$FC" ]; then
+    sed -i -E 's/^fullscreen = .*/fullscreen = yes/' "$FC" 2>/dev/null
+fi
 
 GPU=/sys/class/devfreq/ff320000.gpu
 DDR=/sys/class/devfreq/dmc
