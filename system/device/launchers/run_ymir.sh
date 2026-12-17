@@ -1,0 +1,62 @@
+#!/bin/sh
+# Saturn（SS）—— Ymir 独立版（Vulkan 后端，系统 Mali 驱动）
+#  $1 = ROM 路径；不给参数则打开 Ymir GUI（设置用，配虚拟鼠标）
+#  SELECT+START = 退出（z4watch）
+ROM="${1:-}"
+export HOME=/data/ymir-home
+export XDG_RUNTIME_DIR=/run/z4os
+export XDG_CONFIG_HOME="$HOME/.config"
+export XDG_DATA_HOME="$HOME/.local/share"
+export SDL_VIDEODRIVER=wayland
+export SDL_AUDIODRIVER=alsa
+export I_WANT_A_BROKEN_WAYLAND_UI=1
+mkdir -p "$XDG_DATA_HOME/StrikerX3/Ymir/roms/ipl" 2>/dev/null
+# BIOS：优先用卡上 BIOS，其次用数据目录里已复制的
+if [ -f /media/roms/BIOS/sega_101.bin ] && [ ! -f "$XDG_DATA_HOME/StrikerX3/Ymir/roms/ipl/sega_101.bin" ]; then
+    cp -f /media/roms/BIOS/sega_101.bin /media/roms/BIOS/mpr-17933.bin "$XDG_DATA_HOME/StrikerX3/Ymir/roms/ipl/" 2>/dev/null
+fi
+
+GPU=/sys/class/devfreq/ff320000.gpu
+DDR=/sys/class/devfreq/dmc
+boost() {
+    [ -w "$GPU/governor" ] && { echo performance > "$GPU/governor" 2>/dev/null; echo 900000000 > "$GPU/min_freq" 2>/dev/null; }
+    sleep 0.2
+    mn=$(cat "$GPU/min_freq" 2>/dev/null)
+    if [ -n "$mn" ] && [ "$mn" -lt 850000000 ] 2>/dev/null; then
+        echo 800000000 > "$GPU/min_freq" 2>/dev/null
+    fi
+    [ -w "$DDR/governor" ] && { echo performance > "$DDR/governor" 2>/dev/null; echo 1056000000 > "$DDR/min_freq" 2>/dev/null; }
+}
+restore() {
+    [ -w "$GPU/governor" ] && { echo simple_ondemand > "$GPU/governor" 2>/dev/null; echo 300000000 > "$GPU/min_freq" 2>/dev/null; }
+    [ -w "$DDR/governor" ] && { echo simple_ondemand > "$DDR/governor" 2>/dev/null; echo 324000000 > "$DDR/min_freq" 2>/dev/null; }
+}
+kill_leftovers() {
+    for p in $(ls /proc | grep -E '^[0-9]+$'); do
+        [ "$p" = "$$" ] && continue
+        cl=$(tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null)
+        case "$cl" in *ymir*|*dwarfs*|*z4vmouse*) kill -9 "$p" 2>/dev/null;; esac
+    done
+}
+
+boost
+
+HELPER_PID=
+if [ -z "$ROM" ] && [ -x /apps/frontend/z4vmouse ]; then
+    /apps/frontend/z4vmouse -d /dev/input/event3 >/tmp/ymir-vmouse.log 2>&1 &
+    HELPER_PID=$!
+fi
+cleanup() {
+    [ -n "$HELPER_PID" ] && kill "$HELPER_PID" 2>/dev/null
+    kill_leftovers
+    restore
+}
+trap cleanup EXIT INT TERM
+
+if [ -n "$ROM" ]; then
+    /apps/frontend/z4watch /apps/emulators/apps/ymir.AppImage -f -d "$ROM"
+else
+    /apps/frontend/z4watch /apps/emulators/apps/ymir.AppImage
+fi
+cleanup
+exit 0

@@ -127,6 +127,16 @@ docs/       架构、UI 规格、构建部署、ROM 卡、z4run、PS2 Vulkan、�
 LICENSES/   GPL-3.0、GPL-2.0（内核补丁）、OFL-1.1（字体）
 ```
 
+### 完整版发行仓库（含模拟器）
+
+本仓库是**源码仓库**，不含第三方模拟器二进制。完整发行版（含 `/apps` 应用区：PPSSPP、ARMSX2 3.0.3、Dolphin、DSperate、Ruffle、Ren'Py、KrKr2、ONScripter、PortMaster、Azahar/Flycast/Ymir AppImages、libretro 核心、libs/assets/fonts/tools）见 **[Z4OS-Full](https://github.com/jy02299515/Z4OS-Full)**。
+
+**请先读 `Z4OS-Full/legal/`**：`THIRD-PARTY-NOTICES.md`（逐组件许可）、`COMPONENT-MANIFEST.tsv`（版本/来源/许可/源码说明）、`licenses/`（许可证全文）、`SOURCE-OFFER.md`（对应源码获取方式）。
+
+- 完整版不含 ROM / BIOS / 游戏封面 / 用户存档；Mali 用户态驱动、厂商固件等专有二进制不在仓库内（随系统镜像提供）。
+- 完整版含 GPL 系组件（PPSSPP、Dolphin、ARMSX2、Azahar、Flycast、Ymir、DSperate 等）→ 按各自许可随附声明与源码获取方式。
+- **FBNeo / Genesis Plus GX / Snes9x 等核心为 non-commercial 许可，仅限非商业使用**。
+
 ### 构建
 
 需要带 SDL2 / SDL2_ttf / libdrm / GLESv2 的 buildroot sysroot：
@@ -175,6 +185,8 @@ CI（`.github/workflows/frontend.yml`）会构建 host 前端、**警告数 >0 �
 - 仓库**不包含** ROM、BIOS/固件、商业游戏封面、官方 logo 或厂商专有 blob
 
 > PlayStation、Nintendo、SEGA 等为其各自所有者的商标；本项目与其无隶属关系，机种名称仅用于兼容性描述。
+
+> 完整版仓库（含模拟器/核心）的第三方组件、non-commercial 限制与源码说明见 `Z4OS-Full/legal/`；本源码仓库只含项目自身代码与素材。
 
 ### 参与
 

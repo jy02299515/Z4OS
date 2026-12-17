@@ -13,7 +13,7 @@
 set -u
 GAME="${1:-}"
 BASE=/apps/emulators/ps2          # malisx2 等附属资源
-ROOT=/apps/emulators/ps2-303/squashfs-root  # ARMSX2 3.0.3（2026-12-12 起，Vulkan 崩溃修复）
+ROOT=/apps/emulators/ps2/squashfs-root  # ARMSX2 3.0.3（2026-12-12 起，Vulkan 崩溃修复）
 HOME_DIR=/data/ps2-home
 MALISX2=$BASE/malisx2/0.7.0
 

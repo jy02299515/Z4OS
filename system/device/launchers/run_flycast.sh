@@ -1,0 +1,53 @@
+#!/bin/sh
+# DC —— Flycast 独立版（Vulkan + 系统 mali 驱动）
+#  $1 = ROM 路径；不给参数则打开 Flycast GUI（GUI 本身支持手柄导航，不需要虚拟鼠标）
+#  SELECT+START = 退出（z4watch）
+ROM="${1:-}"
+export HOME=/data/flycast-home
+export XDG_RUNTIME_DIR=/run/z4os
+export XDG_CONFIG_HOME="$HOME/.config"
+export XDG_DATA_HOME="$HOME/.local/share"
+export QT_QPA_PLATFORM=wayland
+export SDL_VIDEODRIVER=wayland
+export SDL_AUDIODRIVER=alsa
+mkdir -p "$XDG_CONFIG_HOME/flycast" "$XDG_DATA_HOME/flycast" 2>/dev/null
+
+GPU=/sys/class/devfreq/ff320000.gpu
+DDR=/sys/class/devfreq/dmc
+boost() {
+    [ -w "$GPU/governor" ] && { echo performance > "$GPU/governor" 2>/dev/null; echo 900000000 > "$GPU/min_freq" 2>/dev/null; }
+    sleep 0.2
+    mn=$(cat "$GPU/min_freq" 2>/dev/null)
+    if [ -n "$mn" ] && [ "$mn" -lt 850000000 ] 2>/dev/null; then
+        echo 800000000 > "$GPU/min_freq" 2>/dev/null
+    fi
+    [ -w "$DDR/governor" ] && { echo performance > "$DDR/governor" 2>/dev/null; echo 1056000000 > "$DDR/min_freq" 2>/dev/null; }
+}
+restore() {
+    [ -w "$GPU/governor" ] && { echo simple_ondemand > "$GPU/governor" 2>/dev/null; echo 300000000 > "$GPU/min_freq" 2>/dev/null; }
+    [ -w "$DDR/governor" ] && { echo simple_ondemand > "$DDR/governor" 2>/dev/null; echo 324000000 > "$DDR/min_freq" 2>/dev/null; }
+}
+# AppImage(FUSE) 会留下 mount/dwarfs 进程，退出时清掉，否则 cage 卡住
+kill_leftovers() {
+    for p in $(ls /proc | grep -E '^[0-9]+$'); do
+        [ "$p" = "$$" ] && continue
+        cl=$(tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null)
+        case "$cl" in *flycast*|*dwarfs*|*z4vmouse*) kill -9 "$p" 2>/dev/null;; esac
+    done
+}
+
+boost
+
+cleanup() {
+    kill_leftovers
+    restore
+}
+trap cleanup EXIT INT TERM
+
+if [ -n "$ROM" ]; then
+    /apps/frontend/z4watch /apps/emulators/apps/flycast.AppImage "$ROM"
+else
+    /apps/frontend/z4watch /apps/emulators/apps/flycast.AppImage
+fi
+cleanup
+exit 0

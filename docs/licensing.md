@@ -88,3 +88,15 @@
 系统侧侧另有一份**镜像发布检查清单**：`Z4OS/docs/发布检查清单.md`
 （含 `frontend/tools/release-check.sh` 自动检查镜像里有没有个人 WiFi 凭据 / 个人数据 / 关键命令）。
 两份分工：本文件管**素材与许可证**，那份管**镜像内容与发布门禁**；发版时两份都要过。
+
+---
+
+## 2026-12-17 状态更新（v0.3.0 完整版）
+
+- 项目许可确定为 **GPL-3.0**（仓库 `LICENSE`；LICENSES/ 含 GPL-3.0/GPL-2.0/OFL-1.1）。
+- 第三方声明：`THIRD-PARTY-NOTICES.md`（本仓库）+ 完整版仓库 `Z4OS-Full/legal/`（`THIRD-PARTY-NOTICES.md`、`COMPONENT-MANIFEST.tsv`、`licenses/`、`SOURCE-OFFER.md`）。
+- 完整版仓库 = 本源码仓 + `apps/`（`/apps` 应用区，含模拟器/核心/库/字体/工具）+ `legal/`；**不含 ROM/BIOS/封面/存档/厂商专有 blob（Mali 等）**。
+- 三个 AppImage 模拟器（Azahar/Flycast/Ymir）已从 ROM 卡 `/media/roms/apps` 移入 `/apps/emulators/apps/`，随完整版仓库分发（GPL：Azahar 3.0、Flycast 2.0、Ymir 3.0）。
+- PS2 运行时整合为单一 `/apps/emulators/ps2/`（ARMSX2 3.0.3 + malisx2 0.7.0 + Vulkan loader）；删除 `ps2-303/`、`malisx2/0.6.1`。
+- **non-commercial 核心**（FBNeo / Genesis Plus GX / Snes9x 等）只限非商业使用；完整版 README/legal 有显著声明。
+- 关于页文案（`/apps/assets/legal/about.txt`）已更新到 v0.3.0；兜底文案在 `frontend/src/ui_about.c` 同步。
