@@ -148,7 +148,7 @@ void page_sysinfo(void)
 
     /* 游戏库 */
     snprintf(rows[n][0], 96, "游戏库");
-    snprintf(rows[n][1], 96, "%d 个游戏 · 收藏 %d", ngames, nfav);
+    snprintf(rows[n][1], 96, "%d 个游戏 · 收藏 %d", ngames, fav_count());
     n++;
 
     int top = p.y + px(78), bottom = p.y + p.h - px(54);

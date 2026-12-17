@@ -46,9 +46,10 @@ int home_row(const char *label, int y, int fav_mode, int act)
     int idxs[8], n = 0;
     /* 先算出「最近游玩」那一行显示哪些游戏（用于给收藏行去重，避免同一游戏出现两次导致焦点歧义） */
     int ridx[8], nr = 0;
-    for (int r = 0; r < nrecent && nr < cols; r++) {
+    for (int r = 0; r < recent_count() && nr < cols; r++) {
+        const char *rr = recent_at(r);
         for (int i = 0; i < ngames; i++) {
-            if (strcmp(games[i].rom, recent_rom[r]) == 0) { ridx[nr++] = i; break; }
+            if (strcmp(games[i].rom, rr) == 0) { ridx[nr++] = i; break; }
         }
     }
     if (fav_mode) {
@@ -65,9 +66,9 @@ int home_row(const char *label, int y, int fav_mode, int act)
     } else {
         for (int k = 0; k < nr && n < cols; k++) idxs[n++] = ridx[k];
     }
-    if (!fav_mode && nrecent >= 0) {
+    if (!fav_mode && recent_count() >= 0) {
         static int logged;
-        if (!logged) { logged = 1; fprintf(stderr, "z4os-shell: 最近游玩 %d 个（recent.txt %d 条）\n", n, nrecent); }
+        if (!logged) { logged = 1; fprintf(stderr, "z4os-shell: 最近游玩 %d 个（recent.txt %d 条）\n", n, recent_count()); }
     }
     if (!n) {
         text(fav_mode ? "还没有收藏 · 在游戏上按 X" : "还没有最近游玩的游戏", x0, y + px(60), 14, C_DIM);

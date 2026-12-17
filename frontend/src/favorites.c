@@ -1,6 +1,10 @@
 /* favorites —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
 
+/* 收藏列表（原 app.c 全局 → favorites.c 私有；其他模块只读 fav_count()/fav_find()） */
+static char favs[64][300];
+static int nfav;
+
 void favs_load(void)
 {
     FILE *f = fopen("/data/config/favorites.txt", "r");
@@ -154,3 +158,6 @@ void build_index(void)
 
 
 
+
+/* ---- 归属 API ---- */
+int fav_count(void) { return nfav; }

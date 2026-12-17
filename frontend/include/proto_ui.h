@@ -73,4 +73,24 @@ void page_wifi(void);
 void setting_slider(R area, const char *label, int value, int focused, int act, int idx);
 void tile_scrollbar(int gy, int h, int rows, int top);
 
+/* ---- 模块状态归属 API（2026-12-17 架构收敛）---- */
+typedef struct {
+    unsigned text_miss, card_miss;
+    Uint32 text_ms, card_ms, shadow_ms, present_ms, hud_ms, pagecopy_ms;
+    int ntex, ncards, ncov;
+} GfxStats;
+void gfx_stats(GfxStats *st);          /* gfx.c 汇总各缓存指标（含 render 指标） */
+int  gfx_card_count(void);             /* gfx.c */
+void text_cache_reset(void);           /* text.c */
+void text_cache_stats(int *count, unsigned *miss, Uint32 *ms);
+int  text_cache_count(void);
+void cover_cache_reset(void);          /* cover.c */
+int  cover_cache_count(void);
+void theme_icons_reset(void);          /* theme.c（并修图标缓存满后泄漏） */
+void render_bg_reset(void);            /* render.c */
+void render_metrics(GfxStats *st);
+int  recent_count(void);               /* recent.c */
+const char *recent_at(int i);
+int  fav_count(void);                  /* favorites.c */
+
 #endif

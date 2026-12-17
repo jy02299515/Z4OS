@@ -2,10 +2,14 @@
 #include "z4os.h"
 #include "icons.h"
 
+/* 图标缓存（原 app.c 全局 → theme.c 私有）；满 16 时旧版会泄漏新纹理，这里改 LRU 淘汰 */
+static IconTex iconcache[16];
+static int nicons;
+
 SDL_Texture *icon_tex(int id, Uint32 color)
 {
     for (int i = 0; i < nicons; i++)
-        if (iconcache[i].id == id && iconcache[i].color == color) return iconcache[i].t;
+        if (iconcache[i].id == id && iconcache[i].color == color) { iconcache[i].used = tick; return iconcache[i].t; }
     const unsigned char *buf = icon_battery;
     int len = (int)sizeof(icon_battery);
     if (id == ICON_GEAR) { buf = icon_gear; len = (int)sizeof(icon_gear); }
@@ -25,7 +29,15 @@ SDL_Texture *icon_tex(int id, Uint32 color)
     stbi_image_free(data);
     if (tx) {
         SDL_SetTextureBlendMode(tx, SDL_BLENDMODE_BLEND);
-        if (nicons < 16) { iconcache[nicons].id = id; iconcache[nicons].color = color; iconcache[nicons].t = tx; nicons++; }
+        int slot;
+        if (nicons < 16) {
+            slot = nicons++;
+        } else {
+            slot = 0;
+            for (int i = 1; i < nicons; i++) if (iconcache[i].used < iconcache[slot].used) slot = i;
+            SDL_DestroyTexture(iconcache[slot].t);
+        }
+        iconcache[slot].id = id; iconcache[slot].color = color; iconcache[slot].t = tx; iconcache[slot].used = tick;
     }
     return tx;
 }
@@ -47,3 +59,10 @@ void col(SDL_Color *c, Uint32 v, int a)
     c->r = (v >> 16) & 0xff; c->g = (v >> 8) & 0xff; c->b = v & 0xff; c->a = a;
 }
 
+
+/* ---- 缓存归属 API ---- */
+void theme_icons_reset(void)
+{
+    for (int i = 0; i < nicons; i++) if (iconcache[i].t) { SDL_DestroyTexture(iconcache[i].t); iconcache[i].t = NULL; }
+    nicons = 0;
+}

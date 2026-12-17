@@ -1,6 +1,19 @@
 /* gfx —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
 
+/* ---- 卡片/阴影/圆/渐变纹理缓存、色调状态与指标（原 app.c 全局 → 收敛到 gfx.c 私有） ---- */
+static Card cards[MAX_CARD];
+static int ncards;
+static ShadowTex shtex[64];
+static int nshtex;
+static Circ circs[16];
+static int ncircs;
+static Grad grads[8];
+static int ngrads;
+static int gam_r = 100, gam_g = 100, gam_b = 100, sw_bright = 100;
+static unsigned g_card_miss;
+static Uint32 g_card_ms, g_shadow_ms;
+
 int px(int dp) { return (int)(dp * S + 0.5f); }
 
 
@@ -332,21 +345,42 @@ void gradient_scrim(R r, int alpha)
 }
 
 
+static void gfx_cache_reset(void)
+{
+    for (int i = 0; i < ncards; i++) if (cards[i].t) { SDL_DestroyTexture(cards[i].t); cards[i].t = NULL; }
+    ncards = 0;
+    for (int i = 0; i < ngrads; i++) if (grads[i].t) { SDL_DestroyTexture(grads[i].t); grads[i].t = NULL; }
+    ngrads = 0;
+}
+
 void color_apply(void)
 {
     sw_bright = P.brightness_ctl ? 100 : set_brightness;
     if (P.gamma_size > 0) { gam_r = gam_g = gam_b = 100; }
     else { gam_r = set_gamma_r; gam_g = set_gamma_g; gam_b = set_gamma_b; }
     clut_build();
-    for (int i = 0; i < ntex; i++) if (texc[i].t) { SDL_DestroyTexture(texc[i].t); texc[i].t = NULL; texc[i].s[0] = 0; }
-    ntex = 0;
-    for (int i = 0; i < ncards; i++) if (cards[i].t) { SDL_DestroyTexture(cards[i].t); cards[i].t = NULL; }
-    ncards = 0;
-    for (int i = 0; i < ncov; i++) if (covc[i].t) { SDL_DestroyTexture(covc[i].t); covc[i].t = NULL; covc[i].path[0] = 0; }
-    ncov = 0;
-    for (int i = 0; i < ngrads; i++) if (grads[i].t) { SDL_DestroyTexture(grads[i].t); grads[i].t = NULL; }
-    ngrads = 0;
-    if (bgtex) { SDL_DestroyTexture(bgtex); bgtex = NULL; }
+    /* 颜色/亮度变了：让各模块清掉自己拥有的、依赖颜色的缓存 */
+    text_cache_reset();
+    gfx_cache_reset();
+    cover_cache_reset();
+    theme_icons_reset();
+    render_bg_reset();
     page_dirty = 1;
+}
+
+/* ---- 缓存/指标归属 API ---- */
+int gfx_card_count(void) { return ncards; }
+
+void gfx_stats(GfxStats *st)
+{
+    if (!st) return;
+    memset(st, 0, sizeof(*st));
+    text_cache_stats(&st->ntex, &st->text_miss, &st->text_ms);
+    st->card_miss = g_card_miss;
+    st->card_ms = g_card_ms;
+    st->shadow_ms = g_shadow_ms;
+    st->ncards = ncards;
+    st->ncov = cover_cache_count();
+    render_metrics(st);
 }
 

@@ -1,6 +1,10 @@
 /* recent —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
 
+/* 最近游玩状态（原 app.c 全局 → recent.c 私有；ui_home 通过 recent_count()/recent_at() 读取） */
+static char recent_rom[RECENT_MAX][512];
+static int nrecent;
+
 void recent_load(void)
 {
     nrecent = 0;
@@ -73,4 +77,13 @@ void session_load(void)
     focus_idx = json_int(b, "focus", 0);
     sel_game = json_int(b, "game", 0);
     if (tab < 0 || tab > NTABS - 1) tab = 0;
+}
+
+/* ---- 归属 API ---- */
+int recent_count(void) { return nrecent; }
+
+const char *recent_at(int i)
+{
+    if (i < 0 || i >= nrecent) return "";
+    return recent_rom[i];
 }

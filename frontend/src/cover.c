@@ -1,6 +1,12 @@
 /* cover —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
 
+/* 封面缓存 + 占位图池（原 app.c 全局 → cover.c 私有；color_apply 调 cover_cache_reset） */
+static Cover covc[COV_CACHE];
+static int ncov;
+static char g_pool[POOL_MAX][300];
+static int g_npool = -1;      /* -1 = 还没扫描 */
+
 int pool_cmp(const void *a, const void *b)
 {
     return strcmp((const char *)a, (const char *)b);
@@ -266,3 +272,12 @@ void cover_title(R box, const char *name)
     cover_title_r(box, name, px(20));
 }
 
+
+/* ---- 缓存归属 API ---- */
+void cover_cache_reset(void)
+{
+    for (int i = 0; i < ncov; i++) if (covc[i].t) { SDL_DestroyTexture(covc[i].t); covc[i].t = NULL; covc[i].path[0] = 0; }
+    ncov = 0;
+}
+
+int cover_cache_count(void) { return ncov; }

@@ -1,6 +1,12 @@
 /* text —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
 
+/* 文字纹理缓存与指标（原 app.c 全局 → 收敛到 text.c 私有；color_apply 通过 text_cache_reset 清理） */
+static Tex texc[MAX_TEXC];
+static int ntex;
+static unsigned g_text_miss;
+static Uint32 g_text_ms;
+
 void load_fonts(void)
 {
     TTF_Init();
@@ -153,3 +159,19 @@ int utf8_len(unsigned char c)
     return 4;
 }
 
+
+/* ---- 缓存归属 API ---- */
+void text_cache_reset(void)
+{
+    for (int i = 0; i < ntex; i++) if (texc[i].t) { SDL_DestroyTexture(texc[i].t); texc[i].t = NULL; texc[i].s[0] = 0; }
+    ntex = 0;
+}
+
+int text_cache_count(void) { return ntex; }
+
+void text_cache_stats(int *count, unsigned *miss, Uint32 *ms)
+{
+    if (count) *count = ntex;
+    if (miss) *miss = g_text_miss;
+    if (ms) *ms = g_text_ms;
+}

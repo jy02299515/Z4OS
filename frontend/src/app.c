@@ -44,18 +44,9 @@ int font_px[6] = { 17, 19, 21, 24, 28, 34 };
 float S = 1.0f;
 R setting_lock_rect;   /* 被锁定行的矩形（提亮用，锁定后一直显示） */
 Platform P;
-Tex texc[MAX_TEXC];
-int ntex;
 Uint32 tick;
-IconTex iconcache[16];
-int nicons;
-Card cards[MAX_CARD];
-int ncards;
-Uint32 g_text_ms, g_card_ms, g_shadow_ms, g_present_ms, g_hud_ms, g_pagecopy_ms;
-int    g_prewarm;
 static int    g_focus_req = -1;
 static int    g_lockrect_pending;      /* 预热五页：跳过 present，避免开机闪页 */
-unsigned g_text_miss, g_card_miss;
 Focus focus[MAX_FOCUS];
 int nfocus, focus_idx;
 int running = 1, dirty = 1;
@@ -115,8 +106,6 @@ int  cpu_nominal_khz;             /* 系统侧标称频率（V22+） */
 int  cpu_temp_c;                  /* 系统侧温度 */
 int  cpu_sys_tier = -1;           /* 系统实际档位 0/1/2 */
 Uint32 cpu_refresh_at;            /* 切档后延迟刷新时间点 */
-int gfd = -1;
-uint32_t g_crtc = 0, g_lut_prop = 0, g_lut_size = 0;
 Copt copts[MAX_COPT];
 int ncopts;
 char core_sys[16];
@@ -153,32 +142,13 @@ char zh_vkey[MAX_ZH][256];
 char zh_vval[MAX_ZH][48];
 int  n_zh_v;
 int  zh_loaded;
-int gam_r = 100, gam_g = 100, gam_b = 100, sw_bright = 100;
 unsigned char clut[3][256];
-ShadowTex shtex[64];
-int nshtex;
-char recent_rom[RECENT_MAX][512];
-int nrecent;
 GLent glent[256];
 int ngl;
 const char *ROMSYS[] = { "", "dc", "fc", "gb", "gba", "gbc", "md", "n64", "nds", "3ds", "psx", "ps2", "psp", "sfc", "saturn", "wii", "fbneo", "flash", "rpgmk", "ons", "krkr", "renpy", "wolf", "port" };
 int nicc;
 Soft softs[MAX_SOFTS];
 int nsofts;
-Cover covc[COV_CACHE];
-int ncov;
-char g_pool[POOL_MAX][300];
-int  g_npool = -1;      /* -1 = 还没扫描 */
-Circ circs[16];
-int ncircs;
-char favs[64][300];
-int nfav;
-Grad grads[8];
-int ngrads;
-SDL_AudioDeviceID sfx_dev;
-Uint8 *sfx_buf[SFX_N];
-Uint32 sfx_len[SFX_N];
-int sfx_ready;
 int set_sfx_style;          /* 0=圆润 1=清脆 */
 const EmuEnt EMUS[] = {
     { "PPSSPP",      "PSP",  "/apps/emulators/psp/run.sh",  "wayland" },
@@ -205,10 +175,7 @@ const int STANDBY_MIN[5] = { 1, 5, 10, 30, 0 };
 const char *CPU_MODE_NAME[NCPU_MODE] = { "默认 1.8GHz", "高频 2.0GHz" };
 const char *GPU_DEV = "/sys/class/devfreq/ff320000.gpu";
 const char *DDR_DEV = "/sys/class/devfreq/dmc";
-SDL_Texture *bgtex;
 const char *POWERS[] = { "关机", "重启", "待机", "取消" };
-int shot_done;
-SDL_Texture *page_tex;
 int page_dirty = 1;
 static const OskKey O0[] = {
     {"`","`",1,0},{"1","1",1,0},{"2","2",1,0},{"3","3",1,0},{"4","4",1,0},{"5","5",1,0},
@@ -505,7 +472,7 @@ int main(int argc, char **argv)
                 Uint32 fd = SDL_GetTicks() - f0;
                 if (i % 10 == 0 || fd > 150)
                     fprintf(stderr, "z4os-shell: flip %d game=%d %ums ncov=%d ntex=%d cards=%d\n",
-                            i, sel_game, fd, ncov, ntex, ncards);
+                            i, sel_game, fd, cover_cache_count(), text_cache_count(), gfx_card_count());
             }
         }
     }
@@ -520,8 +487,10 @@ int main(int argc, char **argv)
             Uint32 fd = SDL_GetTicks() - f0;
             if (fd > worst) worst = fd;
         }
+        GfxStats gs;
+        gfx_stats(&gs);
         fprintf(stderr, "z4os-shell: bench 30 frames %ums avg=%ums worst=%ums | text=%ums(%u/%d) card=%ums(%u) shadow=%ums hud=%ums pagecopy=%ums present=%ums\n",
-                SDL_GetTicks() - b0, (SDL_GetTicks() - b0) / 30, worst, g_text_ms, g_text_miss, ntex, g_card_ms, g_card_miss, g_shadow_ms, g_hud_ms, g_pagecopy_ms, g_present_ms);
+                SDL_GetTicks() - b0, (SDL_GetTicks() - b0) / 30, worst, gs.text_ms, gs.text_miss, gs.ntex, gs.card_ms, gs.card_miss, gs.shadow_ms, gs.hud_ms, gs.pagecopy_ms, gs.present_ms);
     }
     Uint32 last_status = SDL_GetTicks();
     Uint32 last_render = 0;

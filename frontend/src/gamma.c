@@ -1,6 +1,10 @@
 /* gamma —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
 
+/* DRM 伽马句柄与属性（原 app.c 全局 → gamma.c 私有） */
+static int gfd = -1;
+static uint32_t g_crtc = 0, g_lut_prop = 0, g_lut_size = 0;
+
 void gamma_init(void)
 {
     SDL_SysWMinfo wi;

@@ -1,6 +1,12 @@
 /* sfx —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
 
+/* 音效设备/缓存（原 app.c 全局 → sfx.c 私有） */
+static SDL_AudioDeviceID sfx_dev;
+static Uint8 *sfx_buf[SFX_N];
+static Uint32 sfx_len[SFX_N];
+static int sfx_ready;
+
 void sfx_init(void)
 {
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {

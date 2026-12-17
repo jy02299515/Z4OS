@@ -107,7 +107,7 @@ void page_settings(void)
         text("系统", cx, p.y + px(58), 16, C_TXT);
         text("Z4OS 0.2.4 · 前端 z4os-shell", cx, p.y + px(90), 13, C_DIM);
         char gs[64];
-        snprintf(gs, sizeof(gs), "游戏库 %d 个 · 收藏 %d 个", ngames, nfav);
+        snprintf(gs, sizeof(gs), "游戏库 %d 个 · 收藏 %d 个", ngames, fav_count());
         text(gs, cx, p.y + px(112), 13, C_DIM);
         setting_row((R){ cx, p.y + px(150), cwid, px(42) }, "CPU 模式",
                     CPU_MODE_NAME[set_cpu_mode], focus_is(14, 0), 14, 0);

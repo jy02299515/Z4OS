@@ -1,6 +1,12 @@
 /* render —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
 
+/* 渲染拥有：背景/页纹理、预热标志、渲染指标（原 app.c 全局 → 收敛到 render.c 私有） */
+static SDL_Texture *bgtex;
+static SDL_Texture *page_tex;
+static int g_prewarm;
+static Uint32 g_present_ms, g_hud_ms, g_pagecopy_ms;
+
 /* 截图钩子：只拍“真实帧”，预热帧不算；无卡页/普通页都要能拍 */
 void maybe_shot(void)
 {
@@ -45,9 +51,9 @@ void render(void)
         static int lpower = -99;
         if (power_open != lpower) { page_dirty = 1; lpower = power_open; }
         if (tab != ltab || sel_chip != lchip || grid_fr() != lgame || search_open != lsearch ||
-            overlay != lover || ngames != lng || nfav != lfav) {
+            overlay != lover || ngames != lng || fav_count() != lfav) {
             page_dirty = 1;
-            ltab = tab; lchip = sel_chip; lgame = grid_fr();             lover = overlay; lng = ngames; lfav = nfav;
+            ltab = tab; lchip = sel_chip; lgame = grid_fr();             lover = overlay; lng = ngames; lfav = fav_count();
         }
         if (!page_tex)
             page_tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, P.w, P.h);
@@ -144,7 +150,7 @@ void render(void)
 
     {
         Uint32 _dt = SDL_GetTicks() - _t0;
-        if (_dt > 40) fprintf(stderr, "z4os-shell: slow render %ums tab=%d nfocus=%d ncards=%d\n", _dt, tab, nfocus, ncards);
+        if (_dt > 40) fprintf(stderr, "z4os-shell: slow render %ums tab=%d nfocus=%d ncards=%d\n", _dt, tab, nfocus, gfx_card_count());
     }
     if (!g_prewarm) { Uint32 _p0 = SDL_GetTicks(); SDL_RenderPresent(ren); g_present_ms += SDL_GetTicks() - _p0; }
     {
@@ -209,10 +215,24 @@ void prewarm_step(void)
     page_dirty = 1;
     dirty = 1;
     if (prewarm_done >= NTABS)
-        fprintf(stderr, "z4os-shell: 五页预热完成（text 缓存 %d 条）\n", ntex);
+        fprintf(stderr, "z4os-shell: 五页预热完成（text 缓存 %d 条）\n", text_cache_count());
 }
 
 /* 兼容旧调用点：不再阻塞式预热 */
 
 void prewarm_pages(void) { }
 
+
+/* ---- 归属 API ---- */
+void render_bg_reset(void)
+{
+    if (bgtex) { SDL_DestroyTexture(bgtex); bgtex = NULL; }
+}
+
+void render_metrics(GfxStats *st)
+{
+    if (!st) return;
+    st->present_ms = g_present_ms;
+    st->hud_ms = g_hud_ms;
+    st->pagecopy_ms = g_pagecopy_ms;
+}
