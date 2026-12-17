@@ -11,7 +11,7 @@
 4. **渲染缓存**：各自模块持有 + LRU 淘汰；`color_apply()` 通过各模块的 `*_reset()` 统一清理，不再直接碰别人的数组。
 5. `app.c` 只保留**跨模块共享的 UI/导航/输入/Wi-Fi 状态机**；新功能不要再往 `app.c` 加新全局，先放所属模块。
 
-## 2026-12-17 已迁出 app.c 的状态（`z4os.h` extern 168 → 117，app.c 711 → 647 行）
+## 2026-12-17 已迁出 app.c 的状态（`z4os.h` extern 168 → 45，app.c 711 → 566 行）
 
 | 状态（原 app.c 全局） | 新归属 | 对外 API |
 |---|---|---|
@@ -28,26 +28,39 @@
 | `want_{game,chip,emu,soft}_focus, cat_focus_req, set_first_focus, home_fav_page, want_fav_focus, focus_locked_by_page, g_fr, nav_moved` | `nav_handoff.c`（static；原 app.c → 独立交接状态模块） | `nav_want_set/get/take(NAV_WANT_*)`, `nav_fav_page_set/get`, `nav_fav_focus_set/get/take`, `nav_page_lock_set/get`, `nav_grid_first_set/get`, `nav_cat_req_set/get/take`, `nav_set_first_focus_set/get`；**`nav()` 改为返回 int（1=移动了）**，`nav_moved` 全局移除 |
 | `tab, sel_game, sel_chip, sel_emu, sel_tile, sel_core` | `nav_state.c`（static `NavState`；`nav_state()` 返回指针） | 旧调用点经 `z4os.h` 末尾兼容宏 `#define tab (nav_state()->tab)` 等零改动继续用；新代码写 `nav_state()->tab`。`ui_files.c` 的局部 `R tab` 改名 `tab_r` 避让 |
 | `focus[], nfocus, focus_idx` | `NavState`（`nav_state.c`；`Focus` 数组进结构体） | `z4os.h` 末尾宏 `#define focus (nav_state()->focus)` 等；`R`/`Focus` 拆到 `include/z4types.h`（nav_state.h 引用）；`test_nav_state` 覆盖 focus 表默认/写入/与 tab·sel 不串扰 |
+| `osk_open, osk_layer, osk_focus(text/focus_key), osk_text, osk_len, osk_purpose, osk_rect, osk_nkey` | `osk_state.c`（`OskState`；`OskState.focus_key` 避让 `focus` 宏） | `osk_state()`；`test_osk_state` 覆盖默认/写读/布局表 |
+| `overlay, setting_lock, setting_lock_idx, setting_lock_rect, set_cat, set_brightness, set_volume, set_standby, set_cpu_mode, set_gamma_*, set_audio_out, set_rgb_mode, set_rgb_bright, set_sfx_style` | `settings_state.c`（`SettingsState`） | `settings_state()`；初值同旧 app.c |
+| `about_*, dirs_*, sysinfo_open, input_test_open, files_open, viewer_open, emu_top, soft_top, g_rows_vis, power_open, power_arm, want_power_cancel, search_*, nidx, idx_labels` | `ui_pages_state.c`（`UiPagesState`） | `ui_pages_state()`（about_n/dirs_n=-1、rows_vis=2、power_arm=-1） |
+| `toast, toast_until` | `toast.c`（`ToastState`） | `toast_state()`；`toast` 宏映射到 `text` |
+| `cpu_nominal_khz, cpu_temp_c, cpu_sys_tier, cpu_refresh_at` | `cpu.c`（`CpuState`） | `cpu_state()`（cpu_sys_tier=-1） |
+| `battery, charging` | `sysfs.c`（`SysState`） | `sys_state()`（battery=-1） |
+| `copts, ncopts, core_sys, core_open/sel/top/lock/view, copts_index, copt_tot, copt_com, n_copt_sys, copt_vis, n_copt_vis, common_keys, n_common` | `core_state.c`（`CoreState`） | `core_state()`（n_copt_sys=-1、n_common=-1） |
+| `games, ngames, filt, nfilt, softs, nsofts, softs_rom_was, glent, ngl, icc, nicc` | `library_state.c`（`LibraryState`） | `library_state()`（softs_rom_was=-1） |
+| `zh_kkey/kval/vkey/vval, n_zh_k, n_zh_v, zh_loaded` | `i18n.c`（`I18nState`） | `i18n_state()` |
+| `clut[3][256]` | `gfx.c`（static） | `gcl`/`clut_build` 内部；无外部引用 |
+| `prewarm_done` | `render.c`（static `prewarm_n`） | `render_prewarm_done_ptr()`（兼容宏 `prewarm_done`） |
 
 `color_apply()` 现在只做：算色 → `clut_build()` → 调 `text_cache_reset()/gfx_cache_reset()/cover_cache_reset()/theme_icons_reset()/render_bg_reset()`，不再直接遍历别人的缓存数组。
 
-## 仍留在 `app.c` 的状态（跨模块共享，下一批目标）
+## 仍留在 `app.c` 的状态
 
-> 导航核心（`tab/sel_*/focus[]/nfocus/focus_idx`）与交接旗标已全部迁出；以下按优先级继续。
+只剩两类，均为有意保留：
 
-| 领域 | 代表变量 | 跨模块用户 | 下一步建议 |
-|---|---|---|---|
-| Wi-Fi 连接状态机 | `wifi_connecting, wifi_conn_*, wifi_poll_t0, wifi_state, wifi_signal` | wifi.c + app.c 主循环 + ui_wifi | 抽 `WifiConn` 给 `wifi.c`，app.c 调 `wifi_tick()` |
-| 输入法 | `osk_*` | osk/input/nav/render/ui_* | `OskState` 收进 `osk.c` |
-| 关于/目录/文件/查看器/设置浮层 | `about_*, dirs_*, files_*, viewer_*, core_*, set_*` | 各 ui_*.c + nav | 每个页面一个 state struct，nav 只通过页面 API 询问边界 |
-| 游戏库/软件/模拟器/核心列表 | `games[], nfilt, softs[], copts[], glent[], EMUS[]` | scan/ui/nav/action | 扫描结果结构体化，保持只读视图给 UI |
+1. **WiFi / 网络连接状态机（WifiConn，下一批；功能敏感）**
+   `wifi_acknowledged` 相关：`wifi_aps, wifi_n, wifi_sel, wifi_top, wifi_open, wifi_scanning, wifi_scan_t0, wifi_ssid, wifi_ip, wifi_msg, wifi_state, wifi_signal, wifi_status_t, wifi_pending, wifi_connecting, wifi_conn_t0, wifi_poll_t0, wifi_conn_ssid, wifi_conn_pid, net_wifi_on, net_ssh_on, net_pending, net_pending_until, net_hold_until, wifi_switch_on, net_state_t, wifi`（以及 app.c 主循环里 ~50 行连接/回滚状态机）。
+   → 建议最后做：状态收进 `WifiState` + `wifi_conn_tick()`，**行为逐行等价**；改前确认设备在手边（WiFi 出问题 SSH 会断，冒烟测不到网络）。
+2. **应用运行时/常量（不是业务状态）**
+   `win, ren, fonts, font_px, S, P, tick, g_focus_req*, g_lockrect_pending*, running, dirty, page_dirty, last_input, got_term*, ev_count/fr_count/it_count*, autolaunch_*（static）, TABS/SYS/ROMSYS/EMUS/RGB_FX_NAME/RGB_FX_KEY/STANDBY_MIN/CPU_MODE_NAME/GPU_DEV/DDR_DEV/POWERS/OSK_TAB/OSK_INDENT/OskKey 表`。
+   `*` = app.c 内部 static。
 
-> 这些是**共享 UI 状态**，迁移需要同时改多个 UI 文件；按"一次一个领域 + 冒烟截图 + SAN 单测"的节奏做，
-> 不再一次性大改。纯逻辑（寻焦/翻页/分页/转义/环形缓冲）已经先抽出去并有测试兜底。
+> 兼容宏（`z4os.h` 末尾 `#ifndef Z4OS_NO_COMPAT_MACROS` 段）仍在：旧调用点零改动；新代码请用 `xxx_state()->字段`。
+> 状态实现文件（`core_state.c` / `library_state.c`）用 `#define Z4OS_NO_COMPAT_MACROS` 直接访问字段。
 
 ## 构建卫生
 
-- `Makefile` host 构建加 `-MMD -MP` + `-include build/*.d` 头文件依赖跟踪：改 `z4os.h`/结构体后自动重编受影响的 `.o`（此前改头文件会出现旧 `.o` 链接失败/行为陈旧，本轮已踩到）。
+- `Makefile` host 构建加 `-MMD -MP` + `-include build/*.d` 头文件依赖跟踪：改 `z4os.h`/结构体后自动重编受影响的 `.o`。
+- **大状态 struct 必须零初始化**（放 `.bss`）：`LibraryState` 11MB、`CoreState` 447KB、`UiPagesState` 220KB 若带初始值会整块进 `.data` → 二进制从 470KB 涨到 12.2MB。非零默认值放在 `*_state()` 首次调用的 `inited` 分支里。
+- STB 实现拆到 `src/stb_impl.c`（不包含 `z4os.h`）：否则兼容宏 `filt` 等会撞 `stb_image_write.h` 的局部变量。
 
 ## 测试
 

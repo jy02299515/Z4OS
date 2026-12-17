@@ -1,0 +1,28 @@
+/* settings_state.h —— 设置/设置浮层状态（2026-12-17 从 app.c 全局收敛）
+ * 含：浮层开关 overlay、滑条锁定、亮度/音量/待机/伽马/CPU/音频/RGB/音效风格偏好。
+ * z4os.h 末尾宏映射旧名；新代码写 settings_state()->...。 */
+#ifndef SETTINGS_STATE_H
+#define SETTINGS_STATE_H
+
+#include "z4types.h"
+
+typedef struct {
+    int overlay;               /* 设置浮层是否打开 */
+    int setting_lock;          /* 当前行处于锁定调值 */
+    int setting_lock_idx;      /* 锁定行下标（-1=无） */
+    R   setting_lock_rect;     /* 被锁定行的矩形（提亮用） */
+    int set_cat;               /* 设置分类 0=显示 1=声音 2=网络 3=系统 */
+    int set_brightness;        /* 亮度 0..100 */
+    int set_volume;            /* 音量 0..100 */
+    int set_standby;           /* 待机分钟档位下标 */
+    int set_cpu_mode;          /* 0=省电 1=高频 2=超频 */
+    int set_gamma_r, set_gamma_g, set_gamma_b;   /* 伽马 50..150 */
+    int set_audio_out;         /* 0=立体声 1=单声道 */
+    int set_rgb_mode;          /* 0关 1彩虹 2呼吸 3静态 */
+    int set_rgb_bright;        /* RGB 亮度 0..100 */
+    int set_sfx_style;         /* 0=圆润 1=清脆 */
+} SettingsState;
+
+SettingsState *settings_state(void);
+
+#endif

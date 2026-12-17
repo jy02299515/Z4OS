@@ -1,5 +1,6 @@
 /* cpu —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
+#include "cpu_state.h"
 
 void cpu_set_gov(const char *gov)
 {
@@ -85,3 +86,7 @@ void cpu_mode_apply(void)
 }
 
 
+
+/* ---- CPU 状态归属（原 app.c 的 cpu_* → cpu.c 私有） ---- */
+static CpuState CS = { 0, 0, -1, 0 };
+CpuState *cpu_state(void) { return &CS; }

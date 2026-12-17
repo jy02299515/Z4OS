@@ -6,6 +6,8 @@ static SDL_Texture *bgtex;
 static SDL_Texture *page_tex;
 static int g_prewarm;
 static Uint32 g_present_ms, g_hud_ms, g_pagecopy_ms;
+static int prewarm_n;                 /* 已预热的页数（原 app.c 全局 prewarm_done） */
+int *render_prewarm_done_ptr(void) { return &prewarm_n; }
 
 /* 截图钩子：只拍“真实帧”，预热帧不算；无卡页/普通页都要能拍 */
 void maybe_shot(void)

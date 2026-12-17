@@ -1,5 +1,6 @@
 /* i18n —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
+#include "i18n_state.h"
 
 void zh_strip(char *s)
 {
@@ -59,3 +60,7 @@ const char *zh_val(const char *v)
  * 与核心无关，由 z4run 渲染层生效；存 /data/config/emulators/<sys>.json，
  * launch.sh 读成 --scale/--filter/--overlay 参数。全局默认 /data/config/display.json。
  */
+
+/* ---- i18n 状态归属（原 app.c 的 zh_* → i18n.c 私有） ---- */
+static I18nState IS;
+I18nState *i18n_state(void) { return &IS; }

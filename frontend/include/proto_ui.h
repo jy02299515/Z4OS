@@ -88,6 +88,7 @@ void cover_cache_reset(void);          /* cover.c */
 int  cover_cache_count(void);
 void theme_icons_reset(void);          /* theme.c（并修图标缓存满后泄漏） */
 void render_bg_reset(void);            /* render.c */
+int *render_prewarm_done_ptr(void);    /* render.c：预热页数（兼容宏 prewarm_done） */
 void render_metrics(GfxStats *st);
 int  recent_count(void);               /* recent.c */
 const char *recent_at(int i);

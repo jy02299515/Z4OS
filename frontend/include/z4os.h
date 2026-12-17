@@ -34,6 +34,7 @@
 #include "z4util.h"
 #include "nav_logic.h"
 #include "nav_state.h"
+#include "osk_state.h"
 #include "nav_handoff.h"
 
 /* ---------------- 宏 ---------------- */
@@ -114,24 +115,11 @@ extern TTF_Font *fonts[6];
 extern int font_px[6];
 extern float S;
 extern int page_dirty;
-extern int setting_lock, setting_lock_idx;
-extern R setting_lock_rect;
-extern int set_gamma_r, set_gamma_g, set_gamma_b;
 extern Platform P;
 extern Uint32 tick;
 extern int running, dirty;
-extern int filt[MAX_GAMES];
-extern int nfilt;
-extern int g_rows_vis;
-extern int overlay;
-extern char toast[128];
-extern Uint32 toast_until;
-extern int battery, charging, wifi;
+extern int wifi;
 extern Uint32 last_input;
-extern int power_open, power_arm, want_power_cancel;
-extern int osk_open, osk_layer, osk_focus;
-extern char osk_text[160];
-extern int osk_len;
 extern WifiAp wifi_aps[WIFI_MAX];
 extern int wifi_n, wifi_sel, wifi_top, wifi_open;
 extern int wifi_scanning;
@@ -139,7 +127,6 @@ extern Uint32 wifi_scan_t0;
 extern char wifi_ssid[64], wifi_ip[32], wifi_msg[128];
 extern char wifi_state[32], wifi_signal[32];
 extern Uint32 wifi_status_t;
-extern int osk_purpose;
 extern char wifi_pending[64];
 extern int net_wifi_on, net_ssh_on;
 extern int net_pending;
@@ -147,67 +134,13 @@ extern Uint32 net_pending_until;
 extern Uint32 net_hold_until;
 extern int wifi_switch_on;
 extern Uint32 net_state_t;
-extern int want_power_cancel;
-extern Game games[MAX_GAMES];
-extern int ngames;
-extern char search_str[32];
-extern int search_open;
-extern int nidx;
-extern char idx_labels[24][8];
 extern const char *TABS[];
 extern const char *SYS[];
-extern int set_cat, set_brightness, set_volume, set_standby;
-extern int set_audio_out, set_rgb_mode, set_rgb_bright;
 extern const char *RGB_FX_NAME[4];
 extern const char *RGB_FX_KEY[4];
-extern int set_cpu_mode;
 extern const char *CPU_MODE_NAME[];
-extern int cpu_nominal_khz;
-extern int cpu_temp_c;
-extern int cpu_sys_tier;
-extern Uint32 cpu_refresh_at;
-extern Copt copts[MAX_COPT];
-extern int ncopts;
-extern char core_sys[16];
-extern int core_open, core_sel, core_top;
-extern int core_lock;
-extern int emu_top, soft_top;
-extern int about_open, about_top;
-extern int sysinfo_open;
-extern int dirs_open, dirs_top;
-extern int files_open;
-extern int viewer_open;
-extern char dirs_lines[200][128];
-extern int dirs_n;
-extern int input_test_open;
-extern char about_lines[ABOUT_MAX][128];
-extern int about_n;
-extern char copts_index[32][1024];
-extern int copt_tot[32];
-extern int copt_com[32];
-extern int n_copt_sys;
-extern int core_view;
-extern int copt_vis[MAX_COPT];
-extern int n_copt_vis;
-extern char common_keys[MAX_COPT][72];
-extern int n_common;
-extern char zh_kkey[MAX_ZH][256];
-extern char zh_kval[MAX_ZH][64];
-extern int n_zh_k;
-extern char zh_vkey[MAX_ZH][256];
-extern char zh_vval[MAX_ZH][48];
-extern int n_zh_v;
-extern int zh_loaded;
-extern unsigned char clut[3][256];
-extern GLent glent[256];
-extern int ngl;
 extern const char *ROMSYS[];
-extern int nicc;
-extern Soft softs[MAX_SOFTS];
-extern int nsofts;
-extern int set_sfx_style;
 extern const EmuEnt EMUS[];
-extern int softs_rom_was;
 extern int wifi_connecting;
 extern Uint32 wifi_conn_t0;
 extern char wifi_conn_ssid[64];
@@ -220,10 +153,6 @@ extern const char *DDR_DEV;
 extern const char *POWERS[];
 extern const OskKey *const OSK_TAB[2][OSK_NROWS];
 extern const float OSK_INDENT[OSK_NROWS];
-extern R osk_rect[OSK_NROWS][16];
-extern int osk_nkey[OSK_NROWS];
-extern int prewarm_done;
-extern IccEnt icc[24];
 
 extern const Uint32 SYSC[NSYS];
 
@@ -234,6 +163,17 @@ extern const Uint32 SYSC[NSYS];
 #include "proto_ui.h"
 #include "proto_core.h"
 
+#include "settings_state.h"
+#include "ui_pages_state.h"
+#include "toast_state.h"
+#include "cpu_state.h"
+#include "sys_state.h"
+
+#include "core_state.h"
+#include "library_state.h"
+#include "i18n_state.h"
+
+#ifndef Z4OS_NO_COMPAT_MACROS   /* 状态实现文件（如 core_state.c）可关掉旧名宏，直接访问结构体字段 */
 /* ---- NavState 迁移期兼容宏（2026-12-17）----
  * 旧代码里的 tab / sel_* 全局已收进 nav_state.c 的 NavState；这里映射到 nav_state()->字段，
  * 让各调用点逐步迁移而不必一次全改。新代码请写 nav_state()->tab / nav_state()->sel_game。 */
@@ -246,5 +186,102 @@ extern const Uint32 SYSC[NSYS];
 #define focus      (nav_state()->focus)
 #define nfocus     (nav_state()->nfocus)
 #define focus_idx  (nav_state()->focus_idx)
+
+/* OskState 迁移期兼容宏（2026-12-17） */
+#define osk_open    (osk_state()->open)
+#define osk_layer   (osk_state()->layer)
+#define osk_focus   (osk_state()->focus_key)
+#define osk_text    (osk_state()->text)
+#define osk_len     (osk_state()->len)
+#define osk_purpose (osk_state()->purpose)
+#define osk_rect    (osk_state()->rect)
+#define osk_nkey    (osk_state()->nkey)
+
+/* ---- SettingsState / UiPagesState / ToastState / CpuState / SysState 迁移期兼容宏（2026-12-17） ---- */
+#define overlay            (settings_state()->overlay)
+#define setting_lock       (settings_state()->setting_lock)
+#define setting_lock_idx   (settings_state()->setting_lock_idx)
+#define setting_lock_rect  (settings_state()->setting_lock_rect)
+#define set_cat            (settings_state()->set_cat)
+#define set_brightness     (settings_state()->set_brightness)
+#define set_volume         (settings_state()->set_volume)
+#define set_standby        (settings_state()->set_standby)
+#define set_cpu_mode       (settings_state()->set_cpu_mode)
+#define set_gamma_r        (settings_state()->set_gamma_r)
+#define set_gamma_g        (settings_state()->set_gamma_g)
+#define set_gamma_b        (settings_state()->set_gamma_b)
+#define set_audio_out      (settings_state()->set_audio_out)
+#define set_rgb_mode       (settings_state()->set_rgb_mode)
+#define set_rgb_bright     (settings_state()->set_rgb_bright)
+#define set_sfx_style      (settings_state()->set_sfx_style)
+#define about_open         (ui_pages_state()->about_open)
+#define about_top          (ui_pages_state()->about_top)
+#define about_n            (ui_pages_state()->about_n)
+#define about_lines        (ui_pages_state()->about_lines)
+#define dirs_open          (ui_pages_state()->dirs_open)
+#define dirs_top           (ui_pages_state()->dirs_top)
+#define dirs_n             (ui_pages_state()->dirs_n)
+#define dirs_lines         (ui_pages_state()->dirs_lines)
+#define sysinfo_open       (ui_pages_state()->sysinfo_open)
+#define input_test_open    (ui_pages_state()->input_test_open)
+#define files_open         (ui_pages_state()->files_open)
+#define viewer_open        (ui_pages_state()->viewer_open)
+#define emu_top            (ui_pages_state()->emu_top)
+#define soft_top           (ui_pages_state()->soft_top)
+#define g_rows_vis         (ui_pages_state()->rows_vis)
+#define power_open         (ui_pages_state()->power_open)
+#define power_arm          (ui_pages_state()->power_arm)
+#define want_power_cancel  (ui_pages_state()->want_power_cancel)
+#define search_str         (ui_pages_state()->search_str)
+#define search_open        (ui_pages_state()->search_open)
+#define nidx               (ui_pages_state()->nidx)
+#define idx_labels         (ui_pages_state()->idx_labels)
+#define toast              (toast_state()->text)
+#define toast_until        (toast_state()->until)
+#define cpu_nominal_khz    (cpu_state()->cpu_nominal_khz)
+#define cpu_temp_c         (cpu_state()->cpu_temp_c)
+#define cpu_sys_tier       (cpu_state()->cpu_sys_tier)
+#define cpu_refresh_at     (cpu_state()->cpu_refresh_at)
+#define battery            (sys_state()->battery)
+#define charging           (sys_state()->charging)
+#define prewarm_done       (*render_prewarm_done_ptr())
+
+/* ---- CoreState / LibraryState / I18nState 迁移期兼容宏（2026-12-17） ---- */
+#define copts           (core_state()->copts)
+#define ncopts          (core_state()->ncopts)
+#define copts_index     (core_state()->copts_index)
+#define copt_tot        (core_state()->copt_tot)
+#define copt_com        (core_state()->copt_com)
+#define n_copt_sys      (core_state()->n_copt_sys)
+#define copt_vis        (core_state()->copt_vis)
+#define n_copt_vis      (core_state()->n_copt_vis)
+#define common_keys     (core_state()->common_keys)
+#define n_common        (core_state()->n_common)
+#define core_sys        (core_state()->core_sys)
+#define core_open       (core_state()->core_open)
+#define core_sel        (core_state()->core_sel)
+#define core_top        (core_state()->core_top)
+#define core_lock       (core_state()->core_lock)
+#define core_view       (core_state()->core_view)
+#define games           (library_state()->games)
+#define ngames          (library_state()->ngames)
+#define filt            (library_state()->filt)
+#define nfilt           (library_state()->nfilt)
+#define softs           (library_state()->softs)
+#define nsofts          (library_state()->nsofts)
+#define softs_rom_was   (library_state()->softs_rom_was)
+#define glent           (library_state()->glent)
+#define ngl             (library_state()->ngl)
+#define icc             (library_state()->icc)
+#define nicc            (library_state()->nicc)
+#define zh_kkey         (i18n_state()->zh_kkey)
+#define zh_kval         (i18n_state()->zh_kval)
+#define n_zh_k          (i18n_state()->n_zh_k)
+#define zh_vkey         (i18n_state()->zh_vkey)
+#define zh_vval         (i18n_state()->zh_vval)
+#define n_zh_v          (i18n_state()->n_zh_v)
+#define zh_loaded       (i18n_state()->zh_loaded)
+
+#endif /* Z4OS_NO_COMPAT_MACROS */
 
 #endif /* Z4OS_H */

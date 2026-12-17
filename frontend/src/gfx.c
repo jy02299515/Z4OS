@@ -13,6 +13,7 @@ static int ngrads;
 static int gam_r = 100, gam_g = 100, gam_b = 100, sw_bright = 100;
 static unsigned g_card_miss;
 static Uint32 g_card_ms, g_shadow_ms;
+static unsigned char clut[3][256];   /* 颜色查找表（gcol/clut_build 用；原 app.c 全局 → gfx.c 私有） */
 
 int px(int dp) { return (int)(dp * S + 0.5f); }
 

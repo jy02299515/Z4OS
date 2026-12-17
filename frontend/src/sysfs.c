@@ -1,5 +1,6 @@
 /* sysfs —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
+#include "sys_state.h"
 
 int read_int_file(const char *path)
 {
@@ -49,3 +50,7 @@ void sysfs_write_str(const char *path, const char *val)
 
 
 
+
+/* ---- 电池/充电状态归属（原 app.c 的 battery / charging → sysfs.c 私有） ---- */
+static SysState SY = { -1, 0 };
+SysState *sys_state(void) { return &SY; }

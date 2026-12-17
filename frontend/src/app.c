@@ -11,16 +11,6 @@
  * 封面/缩略图/字形图集留到 v0.2。
  */
 #include "z4os.h"
-
-#define STB_IMAGE_IMPLEMENTATION
-#define STBI_NO_HDR
-#define STBI_NO_LINEAR
-#define STB_IMAGE_WRITE_IMPLEMENTATION
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wmissing-prototypes"
-#include "stb_image.h"
-#include "stb_image_write.h"
-#pragma GCC diagnostic pop
 #include "icons.h"
 #include <errno.h>
 #include <xf86drm.h>
@@ -42,26 +32,15 @@ SDL_Renderer *ren;
 TTF_Font *fonts[6];
 int font_px[6] = { 17, 19, 21, 24, 28, 34 };
 float S = 1.0f;
-R setting_lock_rect;   /* 被锁定行的矩形（提亮用，锁定后一直显示） */
 Platform P;
 Uint32 tick;
 static int    g_focus_req = -1;
 static int    g_lockrect_pending;      /* 预热五页：跳过 present，避免开机闪页 */
 int running = 1, dirty = 1;
-int filt[MAX_GAMES];
-int nfilt;
-int g_rows_vis = 2;
-int overlay = 0;
-char toast[128];
-Uint32 toast_until;
 static volatile sig_atomic_t got_term = 0;
-int battery = -1, charging = 0, wifi = -1;
+int wifi = -1;
 Uint32 last_input;
 static unsigned ev_count, fr_count, it_count;
-int power_open = 0, power_arm = -1, want_power_cancel = 0;
-int osk_open, osk_layer, osk_focus;
-char osk_text[160];
-int osk_len;
 WifiAp wifi_aps[WIFI_MAX];
 int  wifi_n, wifi_sel, wifi_top, wifi_open;
 int  wifi_scanning;
@@ -69,7 +48,6 @@ Uint32 wifi_scan_t0;
 char wifi_ssid[64], wifi_ip[32], wifi_msg[128];
 char wifi_state[32], wifi_signal[32];
 Uint32 wifi_status_t;
-int  osk_purpose;                 /* 0=搜索 1=Wi-Fi 密码 */
 char wifi_pending[64];
 int net_wifi_on, net_ssh_on;
 int net_pending;            /* 开关刚切换：持续刷新直到系统状态落定 */
@@ -80,61 +58,9 @@ Uint32 net_state_t;
 static int autolaunch_idx = -1;
 static char autolaunch_sys[32];
 static Uint32 autolaunch_at;
-Game games[MAX_GAMES];
-int ngames;
-char search_str[32];
-int search_open;
-int nidx;
-char idx_labels[24][8];
 const char *TABS[] = { "首页", "游戏", "软件", "模拟器", "其他" };
 const char *SYS[]  = { "全部", "DC", "FC", "GB", "GBA", "GBC", "MD", "N64", "NDS", "3DS", "PS1", "PS2", "PSP", "SFC", "SS", "WII", "街机", "Flash", "RPGMK", "ONS", "KRKR", "RENPY", "WOLF", "Ports" };
-int setting_lock = 0, setting_lock_idx = -1;
-int set_gamma_r = 100, set_gamma_g = 100, set_gamma_b = 100;
-int set_cpu_mode;                 /* 0=省电1.8G 1=高频2.0G 2=超频2.2G */
-int  cpu_nominal_khz;             /* 系统侧标称频率（V22+） */
-int  cpu_temp_c;                  /* 系统侧温度 */
-int  cpu_sys_tier = -1;           /* 系统实际档位 0/1/2 */
-Uint32 cpu_refresh_at;            /* 切档后延迟刷新时间点 */
-Copt copts[MAX_COPT];
-int ncopts;
-char core_sys[16];
-int  core_open, core_sel, core_top;
-int  core_lock;      /* 核心设置：A 选中后才允许改值，防误触 */
-int emu_top, soft_top;          /* 首行 */
-int  about_open, about_top;
-int  sysinfo_open;
-int  dirs_open, dirs_top;
-int  files_open;
-int  viewer_open;
-char dirs_lines[200][128];
-int  dirs_n = -1;
-int  input_test_open;
-char about_lines[ABOUT_MAX][128];
-int  about_n = -1;
-char copts_index[32][1024];
-int  copt_tot[32];
-int  copt_com[32];
-int  n_copt_sys = -1;
-int core_view;   /* 0=通用设置（收敛项） 1=核心设置（全部核心选项） */
-int copt_vis[MAX_COPT];
-int n_copt_vis;
-char common_keys[MAX_COPT][72];
-int  n_common = -1;
-char zh_kkey[MAX_ZH][256];
-char zh_kval[MAX_ZH][64];
-int  n_zh_k;
-char zh_vkey[MAX_ZH][256];
-char zh_vval[MAX_ZH][48];
-int  n_zh_v;
-int  zh_loaded;
-unsigned char clut[3][256];
-GLent glent[256];
-int ngl;
 const char *ROMSYS[] = { "", "dc", "fc", "gb", "gba", "gbc", "md", "n64", "nds", "3ds", "psx", "ps2", "psp", "sfc", "saturn", "wii", "fbneo", "flash", "rpgmk", "ons", "krkr", "renpy", "wolf", "port" };
-int nicc;
-Soft softs[MAX_SOFTS];
-int nsofts;
-int set_sfx_style;          /* 0=圆润 1=清脆 */
 const EmuEnt EMUS[] = {
     { "PPSSPP",      "PSP",  "/apps/emulators/psp/run.sh",  "wayland" },
     { "ARMSX2",      "PS2",  "/apps/emulators/ps2/run.sh",  "wayland" },
@@ -143,13 +69,10 @@ const EmuEnt EMUS[] = {
     { "Flycast",      "DC",   "/apps/emulators/dc-flycast/run.sh", "wayland" },
     { "Ymir",         "SS",   "/apps/emulators/saturn-ymir/run.sh", "wayland" },
 };
-int softs_rom_was = -1;
 int wifi_connecting;
 Uint32 wifi_conn_t0, wifi_poll_t0;
 char wifi_conn_ssid[64];
 pid_t wifi_conn_pid;
-int set_cat = 0, set_brightness = 100, set_volume = 78, set_standby = 1; /* defined above */
-int set_audio_out = 1, set_rgb_mode = 0, set_rgb_bright = 100;   /* audio: 0=立体声 1=单声道；rgb_mode: 0关 1彩虹 2呼吸 3静态 */
 const char *RGB_FX_NAME[4] = { "关", "彩虹流光", "呼吸", "静态" };
 const char *RGB_FX_KEY[4] = { "off", "rainbow", "breath", "static" };
 const int STANDBY_MIN[5] = { 1, 5, 10, 30, 0 };
@@ -203,11 +126,7 @@ const OskKey *const OSK_TAB[2][OSK_NROWS] = {
     { P0, P1, P2, P3 },
 };
 const float OSK_INDENT[OSK_NROWS] = { 0.0f, 0.25f, 0.5f, 0.75f };
-R osk_rect[OSK_NROWS][16];
-int osk_nkey[OSK_NROWS];
-int prewarm_done;      /* 已预热的页数 */
 
-IccEnt icc[24];
 /* ---------------- 函数原型 ---------------- */
 
 static void on_term(int sig);
