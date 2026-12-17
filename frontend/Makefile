@@ -55,7 +55,7 @@ TEST_SAN := -O2 -g
 endif
 TEST_FLAGS := -Wall -Wextra -Werror -Iinclude -Ivendor $(TEST_SAN)
 SDL_CFLAGS := $(shell pkg-config --cflags $(PKG) libdrm 2>/dev/null)
-TEST_BINS := build/tests/test_util build/tests/test_nav build/tests/test_ring build/tests/test_json build/tests/test_nav_handoff build/tests/test_nav_state build/tests/test_osk_state build/tests/test_state_defaults
+TEST_BINS := build/tests/test_util build/tests/test_nav build/tests/test_ring build/tests/test_json build/tests/test_nav_handoff build/tests/test_nav_state build/tests/test_osk_state build/tests/test_state_defaults build/tests/test_wifi_state
 build/tests:
 	mkdir -p build/tests
 build/tests/test_util: tests/unit/test_util.c src/z4util.c | build/tests
@@ -71,6 +71,8 @@ build/tests/test_nav_state: tests/unit/test_nav_state.c src/nav_state.c | build/
 build/tests/test_osk_state: tests/unit/test_osk_state.c src/osk_state.c | build/tests
 	$(CC) $(TEST_FLAGS) $^ -o $@
 build/tests/test_state_defaults: tests/unit/test_state_defaults.c src/settings_state.c src/ui_pages_state.c src/core_state.c src/library_state.c | build/tests
+	$(CC) $(TEST_FLAGS) $(SDL_CFLAGS) $^ -o $@
+build/tests/test_wifi_state: tests/unit/test_wifi_state.c src/wifi_state.c | build/tests
 	$(CC) $(TEST_FLAGS) $(SDL_CFLAGS) $^ -o $@
 build/tests/test_json: tests/unit/test_json.c src/json.c | build/tests
 	$(CC) $(TEST_FLAGS) $(SDL_CFLAGS) $^ -o $@

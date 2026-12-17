@@ -38,23 +38,8 @@ static int    g_focus_req = -1;
 static int    g_lockrect_pending;      /* 预热五页：跳过 present，避免开机闪页 */
 int running = 1, dirty = 1;
 static volatile sig_atomic_t got_term = 0;
-int wifi = -1;
 Uint32 last_input;
 static unsigned ev_count, fr_count, it_count;
-WifiAp wifi_aps[WIFI_MAX];
-int  wifi_n, wifi_sel, wifi_top, wifi_open;
-int  wifi_scanning;
-Uint32 wifi_scan_t0;
-char wifi_ssid[64], wifi_ip[32], wifi_msg[128];
-char wifi_state[32], wifi_signal[32];
-Uint32 wifi_status_t;
-char wifi_pending[64];
-int net_wifi_on, net_ssh_on;
-int net_pending;            /* 开关刚切换：持续刷新直到系统状态落定 */
-Uint32 net_pending_until;
-Uint32 net_hold_until;       /* 开关过渡期：跳过状态轮询 */
-int wifi_switch_on = 1;   /* z4wifi status 的「开关」行 */
-Uint32 net_state_t;
 static int autolaunch_idx = -1;
 static char autolaunch_sys[32];
 static Uint32 autolaunch_at;
@@ -69,10 +54,6 @@ const EmuEnt EMUS[] = {
     { "Flycast",      "DC",   "/apps/emulators/dc-flycast/run.sh", "wayland" },
     { "Ymir",         "SS",   "/apps/emulators/saturn-ymir/run.sh", "wayland" },
 };
-int wifi_connecting;
-Uint32 wifi_conn_t0, wifi_poll_t0;
-char wifi_conn_ssid[64];
-pid_t wifi_conn_pid;
 const char *RGB_FX_NAME[4] = { "关", "彩虹流光", "呼吸", "静态" };
 const char *RGB_FX_KEY[4] = { "off", "rainbow", "breath", "static" };
 const int STANDBY_MIN[5] = { 1, 5, 10, 30, 0 };
@@ -424,46 +405,9 @@ int main(int argc, char **argv)
             if (cpu_sys_tier >= 0) set_cpu_mode = cpu_sys_tier;
             dirty = 1; page_dirty = 1;
         }
-        /* 开关刚切换：持续重绘，让状态在 systemctl/z4wifi 落定后自然刷新 */
-        if (net_pending) {
-            if ((Sint32)(SDL_GetTicks() - net_pending_until) > 0) net_pending = 0;
-            else { dirty = 1; page_dirty = 1; }
-        }
-        /* Wi-Fi：扫描/连接期间保持重绘（否则要按键才会刷新列表） */
-        if (wifi_open && wifi_scanning) dirty = 1;
-        if (wifi_connecting) {
-            dirty = 1;
-            Uint32 nw = SDL_GetTicks();
-            /* z4wifi connect 结束（成功或已回滚）→ 以退出码判定 */
-            int cst = 0;
-            pid_t cr = 0;
-            if (wifi_conn_pid > 0) cr = waitpid(wifi_conn_pid, &cst, WNOHANG);
-            if (wifi_conn_pid > 0 && cr == wifi_conn_pid) {
-                wifi_conn_pid = 0;
-                wifi_connecting = 0;
-                wifi_status_load();
-                int ok = (WIFEXITED(cst) && WEXITSTATUS(cst) == 0) &&
-                         !strcmp(wifi_ssid, wifi_conn_ssid);
-                if (ok) {
-                    snprintf(wifi_msg, sizeof(wifi_msg), "已连接 %s（%s）", wifi_ssid,
-                             wifi_ip[0] ? wifi_ip : "无 IP");
-                } else {
-                    /* 中性提示：不暴露兜底逻辑与旧网络信息（发布版没有回滚） */
-                    snprintf(wifi_msg, sizeof(wifi_msg), "连接 %s 失败", wifi_conn_ssid);
-                }
-                page_dirty = 1;
-            } else if (nw - wifi_poll_t0 > 2000) {
-                wifi_poll_t0 = nw;
-                wifi_status_load();
-            }
-            if (wifi_connecting && nw - wifi_conn_t0 > 120000) {   /* z4wifi 失败回滚可能 60~90 秒 */
-                wifi_connecting = 0;
-                if (wifi_conn_pid > 0) { waitpid(wifi_conn_pid, NULL, WNOHANG); wifi_conn_pid = 0; }
-                wifi_status_load();
-                snprintf(wifi_msg, sizeof(wifi_msg), "连接超时（系统仍在回滚，稍后看状态）");
-                page_dirty = 1;
-            }
-        }
+        /* WifiConn / net 状态机（原 app.c 主循环 ~40 行逐行搬到 wifi.c：wifi_conn_tick / net_pending_tick） */
+        net_pending_tick();
+        wifi_conn_tick();
         power_read();
         power_tick();
         files_tick();

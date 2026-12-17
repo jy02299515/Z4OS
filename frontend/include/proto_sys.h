@@ -50,6 +50,8 @@ void wifi_clean_ssid(const char *in, char *out, size_t n);
 void wifi_connect(const char *ssid, const char *psk);
 void wifi_scan_read(void);
 void wifi_scan_start(void);
+void wifi_conn_tick(void);   /* wifi.c：连接状态机 tick（原 app.c 主循环 WifiConn 块） */
+void net_pending_tick(void);    /* wifi.c：网络开关过渡期重绘 tick */
 void wifi_status_load(void);
 
 /* input.c 状态归属 API（2026-12-17） */

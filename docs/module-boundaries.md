@@ -11,7 +11,7 @@
 4. **渲染缓存**：各自模块持有 + LRU 淘汰；`color_apply()` 通过各模块的 `*_reset()` 统一清理，不再直接碰别人的数组。
 5. `app.c` 只保留**跨模块共享的 UI/导航/输入/Wi-Fi 状态机**；新功能不要再往 `app.c` 加新全局，先放所属模块。
 
-## 2026-12-17 已迁出 app.c 的状态（`z4os.h` extern 168 → 45，app.c 711 → 566 行）
+## 2026-12-17 已迁出 app.c 的状态（`z4os.h` extern 168 → 25，app.c 711 → 510 行）
 
 | 状态（原 app.c 全局） | 新归属 | 对外 API |
 |---|---|---|
@@ -39,22 +39,20 @@
 | `zh_kkey/kval/vkey/vval, n_zh_k, n_zh_v, zh_loaded` | `i18n.c`（`I18nState`） | `i18n_state()` |
 | `clut[3][256]` | `gfx.c`（static） | `gcl`/`clut_build` 内部；无外部引用 |
 | `prewarm_done` | `render.c`（static `prewarm_n`） | `render_prewarm_done_ptr()`（兼容宏 `prewarm_done`） |
+| `wifi_aps/n/sel/top/open/scanning/scan_t0, wifi_ssid/ip/msg/state/signal/pending/status_t, wifi, net_wifi_on/net_ssh_on/net_pending/net_pending_until/net_hold_until/wifi_switch_on/net_state_t, wifi_connecting/conn_t0/poll_t0/conn_ssid/conn_pid` | `wifi_state.c`（`WifiState`；`wifi_ctx()`，**不能叫 `wifi_state()`：会撞 `wifi_state` 宏**） | 状态机 `wifi_conn_tick()` / `net_pending_tick()` 在 `wifi.c`（从 app.c 主循环逐行搬来）；app.c 只调这两句；`test_wifi_state` 覆盖默认/连接字段/列表独立 |
 
 `color_apply()` 现在只做：算色 → `clut_build()` → 调 `text_cache_reset()/gfx_cache_reset()/cover_cache_reset()/theme_icons_reset()/render_bg_reset()`，不再直接遍历别人的缓存数组。
 
 ## 仍留在 `app.c` 的状态
 
-只剩两类，均为有意保留：
+**只剩应用运行时 / 常量表（有意保留，不是业务状态）**：
 
-1. **WiFi / 网络连接状态机（WifiConn，下一批；功能敏感）**
-   `wifi_acknowledged` 相关：`wifi_aps, wifi_n, wifi_sel, wifi_top, wifi_open, wifi_scanning, wifi_scan_t0, wifi_ssid, wifi_ip, wifi_msg, wifi_state, wifi_signal, wifi_status_t, wifi_pending, wifi_connecting, wifi_conn_t0, wifi_poll_t0, wifi_conn_ssid, wifi_conn_pid, net_wifi_on, net_ssh_on, net_pending, net_pending_until, net_hold_until, wifi_switch_on, net_state_t, wifi`（以及 app.c 主循环里 ~50 行连接/回滚状态机）。
-   → 建议最后做：状态收进 `WifiState` + `wifi_conn_tick()`，**行为逐行等价**；改前确认设备在手边（WiFi 出问题 SSH 会断，冒烟测不到网络）。
-2. **应用运行时/常量（不是业务状态）**
-   `win, ren, fonts, font_px, S, P, tick, g_focus_req*, g_lockrect_pending*, running, dirty, page_dirty, last_input, got_term*, ev_count/fr_count/it_count*, autolaunch_*（static）, TABS/SYS/ROMSYS/EMUS/RGB_FX_NAME/RGB_FX_KEY/STANDBY_MIN/CPU_MODE_NAME/GPU_DEV/DDR_DEV/POWERS/OSK_TAB/OSK_INDENT/OskKey 表`。
-   `*` = app.c 内部 static。
+- 运行时：`win, ren, fonts, font_px, S, P, tick, g_focus_req*, g_lockrect_pending*, running, dirty, page_dirty, last_input, got_term*, ev_count/fr_count/it_count*, autolaunch_*（static）`
+- 常量表：`TABS, SYS, ROMSYS, EMUS, RGB_FX_NAME, RGB_FX_KEY, STANDBY_MIN, CPU_MODE_NAME, GPU_DEV, DDR_DEV, POWERS, OSK_TAB, OSK_INDENT, OskKey 表`（`*` = app.c 内部 static）
 
-> 兼容宏（`z4os.h` 末尾 `#ifndef Z4OS_NO_COMPAT_MACROS` 段）仍在：旧调用点零改动；新代码请用 `xxx_state()->字段`。
-> 状态实现文件（`core_state.c` / `library_state.c`）用 `#define Z4OS_NO_COMPAT_MACROS` 直接访问字段。
+> **WiFi/网络状态机（WifiConn）已收进 `wifi_state.c` + `wifi.c`（wifi_conn_tick / net_pending_tick）。**
+> 兼容宏（`z4os.h` 末尾两段 `#ifndef Z4OS_NO_COMPAT_MACROS`）仍在：旧调用点零改动；新代码请用 `xxx_state()->字段`。
+> 状态实现文件（`core_state.c` / `library_state.c` / `wifi_state.c`）用 `#define Z4OS_NO_COMPAT_MACROS` 直接访问字段。
 
 ## 构建卫生
 

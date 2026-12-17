@@ -118,22 +118,7 @@ extern int page_dirty;
 extern Platform P;
 extern Uint32 tick;
 extern int running, dirty;
-extern int wifi;
 extern Uint32 last_input;
-extern WifiAp wifi_aps[WIFI_MAX];
-extern int wifi_n, wifi_sel, wifi_top, wifi_open;
-extern int wifi_scanning;
-extern Uint32 wifi_scan_t0;
-extern char wifi_ssid[64], wifi_ip[32], wifi_msg[128];
-extern char wifi_state[32], wifi_signal[32];
-extern Uint32 wifi_status_t;
-extern char wifi_pending[64];
-extern int net_wifi_on, net_ssh_on;
-extern int net_pending;
-extern Uint32 net_pending_until;
-extern Uint32 net_hold_until;
-extern int wifi_switch_on;
-extern Uint32 net_state_t;
 extern const char *TABS[];
 extern const char *SYS[];
 extern const char *RGB_FX_NAME[4];
@@ -141,11 +126,6 @@ extern const char *RGB_FX_KEY[4];
 extern const char *CPU_MODE_NAME[];
 extern const char *ROMSYS[];
 extern const EmuEnt EMUS[];
-extern int wifi_connecting;
-extern Uint32 wifi_conn_t0;
-extern char wifi_conn_ssid[64];
-extern Uint32 wifi_conn_t0, wifi_poll_t0;
-extern pid_t wifi_conn_pid;
 extern const int STANDBY_MIN[5];
 extern const char *CPU_MODE_NAME[NCPU_MODE];
 extern const char *GPU_DEV;
@@ -172,6 +152,8 @@ extern const Uint32 SYSC[NSYS];
 #include "core_state.h"
 #include "library_state.h"
 #include "i18n_state.h"
+
+#include "wifi_state.h"
 
 #ifndef Z4OS_NO_COMPAT_MACROS   /* 状态实现文件（如 core_state.c）可关掉旧名宏，直接访问结构体字段 */
 /* ---- NavState 迁移期兼容宏（2026-12-17）----
@@ -282,6 +264,37 @@ extern const Uint32 SYSC[NSYS];
 #define n_zh_v          (i18n_state()->n_zh_v)
 #define zh_loaded       (i18n_state()->zh_loaded)
 
+#endif /* Z4OS_NO_COMPAT_MACROS */
+
+#ifndef Z4OS_NO_COMPAT_MACROS
+/* ---- WifiState 迁移期兼容宏（2026-12-17，最后一批） ---- */
+#define wifi               (wifi_ctx()->wifi)
+#define wifi_aps           (wifi_ctx()->wifi_aps)
+#define wifi_n             (wifi_ctx()->wifi_n)
+#define wifi_sel           (wifi_ctx()->wifi_sel)
+#define wifi_top           (wifi_ctx()->wifi_top)
+#define wifi_open          (wifi_ctx()->wifi_open)
+#define wifi_scanning      (wifi_ctx()->wifi_scanning)
+#define wifi_scan_t0       (wifi_ctx()->wifi_scan_t0)
+#define wifi_ssid          (wifi_ctx()->wifi_ssid)
+#define wifi_ip            (wifi_ctx()->wifi_ip)
+#define wifi_msg           (wifi_ctx()->wifi_msg)
+#define wifi_state         (wifi_ctx()->wifi_state)
+#define wifi_signal        (wifi_ctx()->wifi_signal)
+#define wifi_status_t      (wifi_ctx()->wifi_status_t)
+#define wifi_pending       (wifi_ctx()->wifi_pending)
+#define net_wifi_on        (wifi_ctx()->net_wifi_on)
+#define net_ssh_on         (wifi_ctx()->net_ssh_on)
+#define net_pending        (wifi_ctx()->net_pending)
+#define net_pending_until  (wifi_ctx()->net_pending_until)
+#define net_hold_until     (wifi_ctx()->net_hold_until)
+#define wifi_switch_on     (wifi_ctx()->wifi_switch_on)
+#define net_state_t        (wifi_ctx()->net_state_t)
+#define wifi_connecting    (wifi_ctx()->wifi_connecting)
+#define wifi_conn_t0       (wifi_ctx()->wifi_conn_t0)
+#define wifi_poll_t0       (wifi_ctx()->wifi_poll_t0)
+#define wifi_conn_ssid     (wifi_ctx()->wifi_conn_ssid)
+#define wifi_conn_pid      (wifi_ctx()->wifi_conn_pid)
 #endif /* Z4OS_NO_COMPAT_MACROS */
 
 #endif /* Z4OS_H */

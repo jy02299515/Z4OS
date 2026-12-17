@@ -203,3 +203,51 @@ void net_state_load(void)
 
 
 
+
+/* ---- WifiConn / net 状态机 tick（原 app.c 主循环块 → wifi.c；行为逐行等价） ---- */
+void net_pending_tick(void)
+{
+    /* 开关刚切换：持续重绘，让状态在 systemctl/z4wifi 落定后自然刷新 */
+    if (net_pending) {
+        if ((Sint32)(SDL_GetTicks() - net_pending_until) > 0) net_pending = 0;
+        else { dirty = 1; page_dirty = 1; }
+    }
+}
+
+void wifi_conn_tick(void)
+{
+    /* Wi-Fi：扫描/连接期间保持重绘（否则要按键才会刷新列表） */
+    if (wifi_open && wifi_scanning) dirty = 1;
+    if (!wifi_connecting) return;
+    dirty = 1;
+    Uint32 nw = SDL_GetTicks();
+    /* z4wifi connect 结束（成功或已回滚）→ 以退出码判定 */
+    int cst = 0;
+    pid_t cr = 0;
+    if (wifi_conn_pid > 0) cr = waitpid(wifi_conn_pid, &cst, WNOHANG);
+    if (wifi_conn_pid > 0 && cr == wifi_conn_pid) {
+        wifi_conn_pid = 0;
+        wifi_connecting = 0;
+        wifi_status_load();
+        int ok = (WIFEXITED(cst) && WEXITSTATUS(cst) == 0) &&
+                 !strcmp(wifi_ssid, wifi_conn_ssid);
+        if (ok) {
+            snprintf(wifi_msg, sizeof(wifi_msg), "已连接 %s（%s）", wifi_ssid,
+                     wifi_ip[0] ? wifi_ip : "无 IP");
+        } else {
+            /* 中性提示：不暴露兜底逻辑与旧网络信息（发布版没有回滚） */
+            snprintf(wifi_msg, sizeof(wifi_msg), "连接 %s 失败", wifi_conn_ssid);
+        }
+        page_dirty = 1;
+    } else if (nw - wifi_poll_t0 > 2000) {
+        wifi_poll_t0 = nw;
+        wifi_status_load();
+    }
+    if (wifi_connecting && nw - wifi_conn_t0 > 120000) {   /* z4wifi 失败回滚可能 60~90 秒 */
+        wifi_connecting = 0;
+        if (wifi_conn_pid > 0) { waitpid(wifi_conn_pid, NULL, WNOHANG); wifi_conn_pid = 0; }
+        wifi_status_load();
+        snprintf(wifi_msg, sizeof(wifi_msg), "连接超时（系统仍在回滚，稍后看状态）");
+        page_dirty = 1;
+    }
+}
