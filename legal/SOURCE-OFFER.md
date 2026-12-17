@@ -1,12 +1,12 @@
 # 对应源码获取说明（Written Offer）
 
-> 生效：2026-12-17（v0.3.0 完整版仓库发布日）｜ 有效期：3 年
+> 生效：2026-12-17（v0.3.1 完整版仓库发布日）｜ 有效期：3 年
 
 本仓库（本仓库）在 `apps/` 下分发若干 **GPL / LGPL / MPL** 组件的二进制（模拟器、核心、库）。我们按各自许可证提供**对应源码**与**修改/构建脚本**：
 
 ## 1. 项目自身代码（GPL-3.0）
 
-- 完整源码就是本仓库根目录（与 <https://github.com/jy02299515/Z4OS> 同版本，tag `v0.3.0`）：`frontend/`、`system/`、`docs/`。
+- 完整源码就是本仓库根目录（与 <https://github.com/jy02299515/Z4OS> 同版本，tag `v0.3.1`）：`frontend/`、`system/`、`docs/`。
 - 自编工具/脚本：`frontend/build-ppsspp-gles.sh`、`frontend/apply-3ds-integration.sh`、`frontend/build-z4os-ui.sh`、`system/device/launchers/`、`docs/` 里的构建/集成记录。
 
 ## 2. 第三方模拟器 / 核心（GPL / LGPL / MPL 等）
