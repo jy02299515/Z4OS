@@ -29,7 +29,7 @@ int main(int argc, char **argv)
     /* 连接状态机字段写入/读回 */
     w->wifi = 1;
     snprintf(w->wifi_ssid, sizeof(w->wifi_ssid), "HomeNet");
-    snprintf(w->wifi_ip, sizeof(w->wifi_ip), "192.168.1.50");
+    snprintf(w->wifi_ip, sizeof(w->wifi_ip), "203.0.113.50");
     snprintf(w->wifi_state, sizeof(w->wifi_state), "已连接");
     snprintf(w->wifi_signal, sizeof(w->wifi_signal), "78");
     w->wifi_connecting = 1;
@@ -39,7 +39,7 @@ int main(int argc, char **argv)
     snprintf(w->wifi_conn_ssid, sizeof(w->wifi_conn_ssid), "HomeNet");
     CHECK(wifi_ctx()->wifi == 1);
     CHECK(!strcmp(wifi_ctx()->wifi_ssid, "HomeNet"));
-    CHECK(!strcmp(wifi_ctx()->wifi_ip, "192.168.1.50"));
+    CHECK(!strcmp(wifi_ctx()->wifi_ip, "203.0.113.50"));
     CHECK(!strcmp(wifi_ctx()->wifi_state, "已连接"));
     CHECK(wifi_ctx()->wifi_connecting == 1 && wifi_ctx()->wifi_conn_t0 == 111);
     CHECK(wifi_ctx()->wifi_poll_t0 == 222 && wifi_ctx()->wifi_conn_pid == 4321);
