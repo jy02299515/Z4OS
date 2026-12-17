@@ -40,6 +40,34 @@ int main(void)
     CHECK(nav_state()->sel_chip == 0);
     CHECK(nav_state()->sel_game == 17);
 
+    /* 焦点表默认：nfocus=0、focus_idx=0；Focus 数组容量 MAX_FOCUS */
+    CHECK(s->nfocus == 0);
+    CHECK(s->focus_idx == 0);
+    CHECK(MAX_FOCUS == 64);
+    for (int i = 0; i < MAX_FOCUS; i++) {
+        s->focus[i].r.x = i * 10;
+        s->focus[i].r.y = i * 20;
+        s->focus[i].r.w = 100 + i;
+        s->focus[i].r.h = 50 + i;
+        s->focus[i].act = 7;
+        s->focus[i].idx = i;
+    }
+    s->nfocus = MAX_FOCUS;
+    s->focus_idx = MAX_FOCUS - 1;
+    CHECK(nav_state()->nfocus == MAX_FOCUS);
+    CHECK(nav_state()->focus_idx == MAX_FOCUS - 1);
+    CHECK(nav_state()->focus[0].r.x == 0 && nav_state()->focus[0].idx == 0);
+    CHECK(nav_state()->focus[63].r.x == 630 && nav_state()->focus[63].r.y == 1260);
+    CHECK(nav_state()->focus[63].r.w == 163 && nav_state()->focus[63].r.h == 113);
+    CHECK(nav_state()->focus[63].act == 7);
+    /* 焦点表与 tab/sel_* 不串扰 */
+    s->focus_idx = 3;
+    CHECK(nav_state()->tab == 1);
+    CHECK(nav_state()->sel_game == 17);
+    CHECK(nav_state()->focus_idx == 3);
+    s->nfocus = 5;
+    CHECK(nav_state()->focus_idx == 3);
+
     if (fails) { printf("test_nav_state: %d FAILED\n", fails); return 1; }
     printf("test_nav_state: OK\n");
     return 0;

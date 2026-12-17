@@ -47,8 +47,6 @@ Platform P;
 Uint32 tick;
 static int    g_focus_req = -1;
 static int    g_lockrect_pending;      /* 预热五页：跳过 present，避免开机闪页 */
-Focus focus[MAX_FOCUS];
-int nfocus, focus_idx;
 int running = 1, dirty = 1;
 int filt[MAX_GAMES];
 int nfilt;

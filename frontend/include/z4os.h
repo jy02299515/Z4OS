@@ -37,7 +37,6 @@
 #include "nav_handoff.h"
 
 /* ---------------- 宏 ---------------- */
-#define MAX_FOCUS 64
 #define GRID_COLS 4
 #define FAV_PAGES 4   /* 首页收藏 4 页；每页=home_cols()（4:3 5 / 16:9 6）→ 上限 20 / 24 */
 #define MAX_TEXC  1024
@@ -69,8 +68,6 @@ enum { ICON_BATTERY = 0, ICON_GEAR = 1, ICON_WIFI = 2 };
 enum { SFX_WARM, SFX_CRISP, SFX_OK, SFX_BACK, SFX_N };
 
 /* ---------------- 类型 ---------------- */
-typedef struct { int x, y, w, h; } R;
-typedef struct { R r; int act; int idx; } Focus;
 typedef struct {
     int w, h, hz;
     char video_mode[16];
@@ -122,8 +119,6 @@ extern R setting_lock_rect;
 extern int set_gamma_r, set_gamma_g, set_gamma_b;
 extern Platform P;
 extern Uint32 tick;
-extern Focus focus[MAX_FOCUS];
-extern int nfocus, focus_idx;
 extern int running, dirty;
 extern int filt[MAX_GAMES];
 extern int nfilt;
@@ -248,5 +243,8 @@ extern const Uint32 SYSC[NSYS];
 #define sel_emu    (nav_state()->sel_emu)
 #define sel_tile   (nav_state()->sel_tile)
 #define sel_core   (nav_state()->sel_core)
+#define focus      (nav_state()->focus)
+#define nfocus     (nav_state()->nfocus)
+#define focus_idx  (nav_state()->focus_idx)
 
 #endif /* Z4OS_H */
