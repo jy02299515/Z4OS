@@ -7,13 +7,18 @@ void launch_game(int idx)
     Game *g = &games[idx];
     /* 启动用「识别出的引擎」，显示分类用所在目录（两者可不同，比如 r18 目录里放 mkxp 游戏） */
     const char *lsys = (g->eng[0]) ? g->eng : g->sys;
-    char json[640], sh[720], emu[320];
+    char json[4096], sh[2600], emu[320];
+    char jrom[4096], qrom[2600];
+    if (zu_json_escape(jrom, sizeof(jrom), g->rom) >= sizeof(jrom) ||
+        zu_sh_quote(qrom, sizeof(qrom), g->rom) >= sizeof(qrom)) {
+        toast_set("路径过长，无法启动"); return;
+    }
     /* Ports / APPS：直接执行目录里的启动脚本（不走 launch.sh 的统一入口） */
     if (!strcmp(lsys, "port")) {
         const char *nd = (g->needs_hint[0]) ? g->needs_hint : "wayland";
         snprintf(json, sizeof(json),
-                 "{\"id\":\"port\",\"system\":\"port\",\"needs\":\"%s\",\"rom\":\"%s\"}\n",
-                 nd, g->rom);
+                 "{\"id\":\"port\",\"system\":\"port\",\"needs\":\"%s\",\"rom\":\"%.3200s\"}\n",
+                 nd, jrom);
         /* PortMaster 移植游戏：需要 PM 环境 + 它自带的 bash（镜像无 /bin/bash）+ ALSA 音频。
          * 实测：kms 栈下 gptokeyb/mono/FNA3D 都正常；wayland 下 FNA3D 拿不到 GL。 */
         snprintf(sh, sizeof(sh),
@@ -26,7 +31,7 @@ void launch_game(int idx)
                  "export LD_LIBRARY_PATH=\"$T/runtime/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\"\n"
                  "export SDL_AUDIODRIVER=alsa\n"
                  "mkdir -p \"$HOME\" \"$XDG_DATA_HOME\" 2>/dev/null\n"
-                 "exec \"$T/runtime/bin/bash\" \"%s\"\n", g->rom);
+                 "exec \"$T/runtime/bin/bash\" %.2200s\n", qrom);
         char tmp2[64];
         snprintf(tmp2, sizeof(tmp2), "/data/config/launch.json.tmp.%d", (int)getpid());
         int fd2 = open(tmp2, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -50,12 +55,12 @@ void launch_game(int idx)
     const char *gpu = gpu_of_sys(lsys);
     fprintf(stderr, "z4os-shell: launch sys=%s gpu=%s\n", lsys, gpu ? gpu : "(default)");
     if (gpu)
-        snprintf(json, sizeof(json), "{\"id\":\"%s\",\"system\":\"%s\",\"needs\":\"%s\",\"gpu\":\"%s\",\"rom\":\"%s\"}\n",
-                 lsys, lsys, need_of_sys(lsys), gpu, g->rom);
+        snprintf(json, sizeof(json), "{\"id\":\"%s\",\"system\":\"%s\",\"needs\":\"%s\",\"gpu\":\"%s\",\"rom\":\"%.3200s\"}\n",
+                 lsys, lsys, need_of_sys(lsys), gpu, jrom);
     else
-        snprintf(json, sizeof(json), "{\"id\":\"%s\",\"system\":\"%s\",\"needs\":\"%s\",\"rom\":\"%s\"}\n",
-                 lsys, lsys, need_of_sys(lsys), g->rom);
-    snprintf(sh, sizeof(sh), "#!/bin/sh\nexec \"%s\" %s \"%s\"\n", emu, lsys, g->rom);
+        snprintf(json, sizeof(json), "{\"id\":\"%s\",\"system\":\"%s\",\"needs\":\"%s\",\"rom\":\"%.3200s\"}\n",
+                 lsys, lsys, need_of_sys(lsys), jrom);
+    snprintf(sh, sizeof(sh), "#!/bin/sh\nexec \"%s\" %s %.2200s\n", emu, lsys, qrom);
 
     char tmp[64];
     snprintf(tmp, sizeof(tmp), "/data/config/launch.json.tmp.%d", (int)getpid());

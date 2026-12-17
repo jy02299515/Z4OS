@@ -43,6 +43,30 @@ dev-z4run:
 	  $(Z4RUN_SRC) -o build-dev/z4run $(DEV_LIBS) -ldl -rdynamic
 	@wc -c < build-dev/z4run | awk '{print "  build-dev/z4run", $$1, "字节"}'
 
+# ---- 主机单元测试（纯逻辑；make test / make test SAN=1）----
+SAN ?= 0
+ifeq ($(SAN),1)
+TEST_SAN := -fsanitize=address,undefined -fno-omit-frame-pointer -g -O1
+else
+TEST_SAN := -O2 -g
+endif
+TEST_FLAGS := -Wall -Wextra -Werror -Iinclude -Ivendor $(TEST_SAN)
+SDL_CFLAGS := $(shell pkg-config --cflags $(PKG) libdrm 2>/dev/null)
+TEST_BINS := build/tests/test_util build/tests/test_nav build/tests/test_ring build/tests/test_json
+build/tests:
+	mkdir -p build/tests
+build/tests/test_util: tests/unit/test_util.c src/z4util.c | build/tests
+	$(CC) $(TEST_FLAGS) $^ -o $@
+build/tests/test_nav: tests/unit/test_nav.c src/nav_logic.c | build/tests
+	$(CC) $(TEST_FLAGS) $^ -o $@
+build/tests/test_ring: tests/unit/test_ring.c z4run_ring.c | build/tests
+	$(CC) $(TEST_FLAGS) $^ -o $@
+build/tests/test_json: tests/unit/test_json.c src/json.c | build/tests
+	$(CC) $(TEST_FLAGS) $(SDL_CFLAGS) $^ -o $@
+test: $(TEST_BINS)
+	@for t in $(TEST_BINS); do echo "== $$t"; ./$$t || exit 1; done
+	@echo "ALL UNIT TESTS PASSED"
+
 clean:
 	rm -rf build build-dev app
-.PHONY: all app dev clean
+.PHONY: all app dev dev-z4run test clean

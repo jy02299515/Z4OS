@@ -30,6 +30,8 @@
 #include "stb_common.h"
 
 #include "theme.h"
+#include "z4util.h"
+#include "nav_logic.h"
 
 /* ---------------- 宏 ---------------- */
 #define MAX_FOCUS 64

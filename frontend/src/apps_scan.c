@@ -267,11 +267,16 @@ void scan_library(void)
 
 void launch_script(const char *script, const char *needs)
 {
-    char json[640], sh[720];
+    char json[4096], sh[2600];
+    char jscript[4096], qscript[2600];
+    if (zu_json_escape(jscript, sizeof(jscript), script) >= sizeof(jscript) ||
+        zu_sh_quote(qscript, sizeof(qscript), script) >= sizeof(qscript)) {
+        toast_set("路径过长，无法启动"); return;
+    }
     snprintf(json, sizeof(json),
-             "{\"id\":\"app\",\"system\":\"port\",\"needs\":\"%s\",\"rom\":\"%s\"}\n",
-             (needs && needs[0]) ? needs : "wayland", script);
-    snprintf(sh, sizeof(sh), "#!/bin/sh\nexec \"%s\"\n", script);
+             "{\"id\":\"app\",\"system\":\"port\",\"needs\":\"%s\",\"rom\":\"%.2500s\"}\n",
+             (needs && needs[0]) ? needs : "wayland", jscript);
+    snprintf(sh, sizeof(sh), "#!/bin/sh\nexec %.1800s\n", qscript);
     char tmp[64];
     snprintf(tmp, sizeof(tmp), "/data/config/launch.json.tmp.%d", (int)getpid());
     int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);

@@ -235,7 +235,8 @@ static void nav_impl(int dx, int dy)
         }
     }
 
-    /* 首页两行（最近 act7 / 收藏 act17）：左右只在同一行内移动；收藏到页边自动翻页 */
+    /* 首页两行（最近 act7 / 收藏 act17）：左右只在同一行内移动；收藏到页边自动翻页。
+     * 纯逻辑在 nav_logic.c: nav_home_h()（主机单测覆盖）。 */
     if (tab == 0 && nfocus > 0 && focus_idx < nfocus && dx != 0) {
         int act = focus[focus_idx].act;
         if (act == 7 || act == 17) {
@@ -245,43 +246,26 @@ static void nav_impl(int dx, int dy)
                 if (i == focus_idx) pos = cnt;
                 ids[cnt++] = i;
             }
-            if (dx > 0) {
-                if (pos >= 0 && pos + 1 < cnt) { focus_idx = ids[pos + 1]; dirty = 1; last_input = SDL_GetTicks(); }
-                else if (act == 17 && pos >= 0) {
-                    int cols = home_cols(), nvis = fav_visible_count();
-                    if ((home_fav_page + 1) * cols < nvis) {
-                        home_fav_page++;
-                        want_fav_focus = 0;
-                        dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
-                    }
-                }
-            } else {
-                if (pos > 0) { focus_idx = ids[pos - 1]; dirty = 1; last_input = SDL_GetTicks(); }
-                else if (act == 17 && pos == 0 && home_fav_page > 0) {
-                    home_fav_page--;
-                    want_fav_focus = 1;
-                    dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
-                }
+            NavHomeRes hr = nav_home_h(act, cnt, pos, dx, home_fav_page, fav_visible_count(), home_cols());
+            if (hr.flip) {
+                home_fav_page = hr.page;
+                want_fav_focus = (dx > 0) ? 0 : 1;
+                dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
+            } else if (hr.moved) {
+                focus_idx = ids[hr.pos];
+                dirty = 1; last_input = SDL_GetTicks();
             }
             return;
         }
     }
 
     if (nfocus == 0) return;
-    R cur = focus[focus_idx].r;
-    int best = -1; float bestScore = 1e9f;
+    NavBox boxes[MAX_FOCUS];
     for (int i = 0; i < nfocus; i++) {
-        if (i == focus_idx) continue;
-        int ddx = cx_of(focus[i].r) - cx_of(cur);
-        int ddy = cy_of(focus[i].r) - cy_of(cur);
-        int primary, secondary;
-        if (dx < 0) { if (ddx > -4) continue; primary = -ddx; secondary = abs(ddy); }
-        else if (dx > 0) { if (ddx < 4) continue; primary = ddx; secondary = abs(ddy); }
-        else if (dy < 0) { if (ddy > -4) continue; primary = -ddy; secondary = abs(ddx); }
-        else { if (ddy < 4) continue; primary = ddy; secondary = abs(ddx); }
-        float sc = primary + secondary * 2.2f;
-        if (sc < bestScore) { bestScore = sc; best = i; }
+        boxes[i].x = focus[i].r.x; boxes[i].y = focus[i].r.y;
+        boxes[i].w = focus[i].r.w; boxes[i].h = focus[i].r.h;
     }
+    int best = nav_geom_pick(boxes, nfocus, focus_idx, dx, dy);   /* 纯逻辑：nav_logic.c */
     if (best >= 0) {
         focus_idx = best;
         if (focus[best].act == 7 && focus[best].idx >= 0) sel_game = focus[best].idx;

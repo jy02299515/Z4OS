@@ -58,11 +58,8 @@ int home_row(const char *label, int y, int fav_mode, int act)
             if (fav_find(games[i].rom) >= 0) all[na++] = i;
         int cap = fav_cap();
         if (na > cap) na = cap;
-        int pages = (na + cols - 1) / cols;
-        if (pages < 1) pages = 1;
-        if (pages > FAV_PAGES) pages = FAV_PAGES;
-        if (home_fav_page >= pages) home_fav_page = pages - 1;
-        if (home_fav_page < 0) home_fav_page = 0;
+        int pages = fav_pages(na, cols, FAV_PAGES);       /* 纯逻辑：nav_logic.c */
+        home_fav_page = fav_page_clamp(home_fav_page, pages);
         int start = home_fav_page * cols;
         for (int k = 0; k < cols && start + k < na; k++) idxs[n++] = all[start + k];
     } else {

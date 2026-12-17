@@ -12,8 +12,7 @@ bad()  { echo "  [FAIL] $1"; FAIL=$((FAIL+1)); }
 run()  { $SSH $H "sh -s" 2>/dev/null; }
 
 echo "=== 0) 连接 ==="
-IP=${H#*@}
-if ping -c1 -W2 "$IP" >/dev/null 2>&1; then ok "设备在线"; else bad "设备不在线"; echo "中止"; exit 1; fi
+if $SSH $H true >/dev/null 2>&1; then ok "设备在线（SSH）"; else bad "设备不在线"; echo "中止"; exit 1; fi
 
 echo "=== 1) 服务与二进制 ==="
 S=$(run <<'EOF'

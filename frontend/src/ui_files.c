@@ -31,45 +31,6 @@ static void fm_load(void);
 static void fm_fit(char *out, size_t n, const char *in, int maxw, int size);
 
 
-static int fm_in_root(const char *p)
-{
-    if (!p) return 0;
-    if (strncmp(p, FM_ROOT, strlen(FM_ROOT)) != 0) return 0;
-    return (p[strlen(FM_ROOT)] == 0 || p[strlen(FM_ROOT)] == '/');
-}
-
-
-static void fm_join(char *out, size_t n, const char *dir, const char *name)
-{
-    if (!strcmp(name, "..")) {
-        size_t l = strlen(dir);
-        while (l > 0 && dir[l - 1] != '/') l--;
-        if (l > 1) l--;                                  /* 去掉末尾 '/' */
-        if (l == 0) { snprintf(out, n, "%s", FM_ROOT); return; }
-        if (l >= n) l = n - 1;
-        memcpy(out, dir, l);
-        out[l] = 0;
-        return;
-    }
-    size_t dl = strlen(dir), nl = strlen(name);
-    if (dl + nl + 2 > n) {
-        if (n <= 2) { if (n) out[0] = 0; return; }
-        nl = n - dl - 2;
-    }
-    memcpy(out, dir, dl);
-    out[dl] = '/';
-    memcpy(out + dl + 1, name, nl);
-    out[dl + 1 + nl] = 0;
-}
-
-
-static const char *fm_base(const char *p)
-{
-    const char *s = strrchr(p, '/');
-    return s ? s + 1 : p;
-}
-
-
 static int fm_prog_active;
 static unsigned long long fm_prog_done, fm_prog_total;
 static char fm_prog_name[256];
@@ -122,7 +83,7 @@ static void fm_prog_cb(const char *name, unsigned long long done, unsigned long 
     (void)ud;
     fm_prog_done = done;
     if (total) fm_prog_total = total;
-    if (name && name[0]) snprintf(fm_prog_name, sizeof(fm_prog_name), "%.200s", fm_base(name));
+    if (name && name[0]) snprintf(fm_prog_name, sizeof(fm_prog_name), "%.200s", zu_base(name));
     Uint32 now = SDL_GetTicks();
     if (now - fm_prog_t < 80) return;
     fm_prog_t = now;
@@ -177,7 +138,7 @@ static void fm_load(void)
             if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
             if (e->d_name[0] == '.') continue;    /* 隐藏文件不显示 */
             char p[FM_PATH];
-            fm_join(p, sizeof(p), fm_cwd, e->d_name);
+            zu_join(p, sizeof(p), fm_cwd, e->d_name);
             struct stat st;
             if (lstat(p, &st) != 0) continue;
             if (S_ISDIR(st.st_mode)) fm_add(e->d_name, 1, 0);
@@ -220,7 +181,7 @@ static void fm_pick_entry(int i, char *out, size_t n, int *kind)
     out[0] = 0;
     *kind = -1;
     if (i < 0 || i >= fm_n) return;
-    fm_join(out, n, fm_cwd, fm_ent[i].name);
+    zu_join(out, n, fm_cwd, fm_ent[i].name);
     *kind = fm_ent[i].kind;
 }
 
@@ -230,7 +191,7 @@ void files_open_at(const char *dir)
     fm_mode = 0;
     fm_menu = 0;
     fm_confirm = 0;
-    snprintf(fm_cwd, sizeof(fm_cwd), "%s", (dir && fm_in_root(dir)) ? dir : FM_ROOT);
+    snprintf(fm_cwd, sizeof(fm_cwd), "%s", (dir && zu_in_root(dir, FM_ROOT)) ? dir : FM_ROOT);
     files_open = 1;
     fm_load();
     page_dirty = 1;
@@ -299,7 +260,7 @@ static void fm_enter(void)
     int kind;
     fm_pick_entry(fm_sel, p, sizeof(p), &kind);
     if (kind == 2 || kind == 1) {
-        if (!fm_in_root(p)) return;
+        if (!zu_in_root(p, FM_ROOT)) return;
         snprintf(fm_cwd, sizeof(fm_cwd), "%s", p);
         fm_load();
         page_dirty = 1;
@@ -379,7 +340,7 @@ static void fm_copy_here(void)
     if (fm_mode == 0 || !fm_pending[0]) return;
     if (fm_thread_running) return;
     char dst[FM_PATH];
-    fm_join(dst, sizeof(dst), fm_cwd, fm_base(fm_pending));
+    zu_join(dst, sizeof(dst), fm_cwd, zu_base(fm_pending));
     if (!strcmp(dst, fm_pending)) { toast_set("源和目标是同一个位置"); return; }
     if (fm_pending_dir) {
         size_t pl = strlen(fm_pending);
@@ -471,13 +432,13 @@ void files_osk_done(void)
     if (!files_open) return;
     if (osk_purpose == 12) {
         char dst[FM_PATH];
-        fm_join(dst, sizeof(dst), fm_cwd, osk_text);
+        zu_join(dst, sizeof(dst), fm_cwd, osk_text);
         if (!fm_name_ok(osk_text)) toast_set("名字不合法");
         else if (!strcmp(dst, fm_pending)) toast_set("名字没有变化");
         else toast_set(fops_rename(fm_pending, dst) == 0 ? "已重命名" : "重命名失败");
     } else if (osk_purpose == 13) {
         char dst[FM_PATH];
-        fm_join(dst, sizeof(dst), fm_cwd, osk_text);
+        zu_join(dst, sizeof(dst), fm_cwd, osk_text);
         if (!fm_name_ok(osk_text)) toast_set("名字不合法");
         else toast_set(fops_mkdir(dst) == 0 ? "已新建文件夹" : "新建失败（可能已存在）");
     }
@@ -771,7 +732,7 @@ void page_files(void)
         card_border(c, px(18), C_ACC, 2);
         text_b("删除", c.x + px(26), c.y + px(20), 18, C_TXT);
         char nm[240];
-        fm_fit(nm, sizeof(nm), fm_base(fm_pending), c.w - px(52), 14);
+        fm_fit(nm, sizeof(nm), zu_base(fm_pending), c.w - px(52), 14);
         text(nm, c.x + px(26), c.y + px(70), 14, C_TXT);
         text(fm_pending_dir ? "目录及其中所有文件都会被删除，不可恢复" : "文件将被删除，不可恢复",
              c.x + px(26), c.y + px(102), 12, C_AMBER);

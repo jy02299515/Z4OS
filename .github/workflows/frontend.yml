@@ -39,3 +39,6 @@ jobs:
             grep 'warning:' build.log | head -30
             exit 1
           fi
+
+      - name: 主机单元测试（ASan + UBSan）
+        run: make -C frontend test SAN=1
