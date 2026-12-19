@@ -52,8 +52,9 @@ Z4OS 的 PC 串流入口：在掌机上以 **moonlight-embedded 2.7.1** 连接 P
 
 - 配对密钥：`/data/moonlight/.cache/moonlight/{key.pem,client.pem,client.p12,uniqueid.dat}`（换 PC 重新 `moonlight pair <IP>`）
 - `run.sh`：`HOME=/data/moonlight`、`XDG_RUNTIME_DIR=/run/z4os`、`LD_LIBRARY_PATH=/apps/emulators/moonlight/lib:/usr/lib/mali/g29p1`、`SDL_VIDEODRIVER=kmsdrm`、`SDL_AUDIODRIVER=alsa`，经 `/apps/frontend/z4watch` 启动并记录 `/data/logs/game.log`
-- `etc/moonlight.conf`：`width=1024 height=768 fps=60 bitrate=12000 codec=h264 platform=sdl app=Desktop address=192.168.31.148`
+- `etc/moonlight.conf`（2026-12-19 弱 WiFi 调优版）：`width=1024 height=768 fps=30 bitrate=2500 codec=h264 platform=sdl app=Desktop address=192.168.31.148`、`packetsize=1024`、`remote=yes`（FEC）
   - **面板是 1024×768（4:3）**：串流分辨率必须同为 4:3（如 1024×768）；用 1280×720 会被拉伸
+  - **2.4GHz 弱 Wi-Fi 调优**（设备仅 2.4G：ch4/40MHz，-60~-67dBm，TX 11~34Mbps；PC 侧 ping 最大 ~515ms）：原 60fps/12Mbps 在 ~37s 时因严重丢包（`Unrecoverable frame` 刷屏、`Network dropped audio`、PC `Ping Timeout`、`Connection terminated with error: -1`）退出；改为上述 30fps/2500kbps/FEC/1024 后 4 组 20s 实测均 0 丢帧 0 丢音频、可稳定使用（`Receive failed`/`Decode failed` 行是 rkmpp 噪声，不影响）。**网络变好后可回调 fps/bitrate（如 60/6000~12000、去掉 remote/packetsize）**；要彻底解决建议 USB-C 有线网卡或 5GHz（本机网卡/路由当前没有 5G）
   - SDL 平台**不能**写 `audio = ...`（main.c 会直接退出）；音频走 `SDL_AUDIODRIVER=alsa`
 - 注意：`-config FILE` 已含 `address` 时**不要再在命令行传 host**（会 "Too many options"）；`moonlight -verbose stream -config /apps/emulators/moonlight/etc/moonlight.conf`
 
