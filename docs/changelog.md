@@ -1205,3 +1205,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 
 | 2026-12-14 23:05 | **系统更新（v42–v48）** | **FFmpeg 6.1.5 + rkmpp 硬解/硬编进镜像；低电量切 2016 掉频修复；cpuclk PMU 版** | ①`ffmpeg`/`ffprobe` 在镜像（软解 h264/hevc/vp9、libx264 软编、kmsgrab）②rkmpp 硬解 `h264_rkmpp`/`hevc_rkmpp`/`vp8_rkmpp`/`vp9_rkmpp`，硬编 `h264_rkmpp`（RK3562 仅 H.264 硬编；hevc 硬编不支持）③实测 1080p30 硬解 3.26× 实时，4K30 0.86×（建议最高 1080p）④`z4os-cpu-oc.sh` 修低电量首切 2016 掉频；`cpuclk` 改 PMU 版（输出→实测 NNNN MHz）⑤新增 `rockchip-mpp` 外部包与 ffmpeg 0008/0009 补丁 | 前端可用 `libav*` 或 `/usr/bin/ffmpeg`；接口 `platform.json.cpu.*` 不变 | `system/`（v48 交付包）；FFmpeg 6.1.5 | 后续可做视频播放/录屏 |
+
+
+---
+
+## v0.3.2（2026-12-19）— Moonlight 串流 + KRKR2 启动修复 + 兼容宏清零
+
+- **新功能：Moonlight 串流**（`apps/emulators/moonlight/` + 软件页入口 `z4os-app`）：moonlight-embedded 2.7.1（官方源码 + ROCKNIX rkmpp 补丁 + Z4OS 修改：去 avahi/固定 IP、SDL 音频主线程初始化、默认软件 H.264、解码出错 flush+IDR 恢复、音频缓冲 1024 + 120ms 队列上限）；静态 OpenSSL/Opus/curl；1024×768@30 / 2500kbps / FEC / packetsize=1024（弱 2.4G 调优）。提交 `835ea9d` → `36a114a` → `a77a1a1` → `9aa7361`；文档 `Z4OS-Moonlight串流接入.md`。
+- **KRKR2 启动链修复**（提交 `75c02ec`）：有 `data.xp3` 时直接传 xp3；补 cp932 gconv（20MB，Debian glibc 2.41 arm64，GCONV_PATH）；`HOME=/data/krkr2` + 字体种子（wqy-zenhei → fonts/NotoSansCJK-Regular.ttc）+ `cd $HOME`。商业加密/补丁脚本（9-nine- 中文补丁）仍 `corrupted execution file`（游戏兼容问题，需 Wine+box64），纯文本 startup.tjs 测试正常。
+- **质量**（提交 `4644cd7`）：删除 `z4os.h` 124 个兼容宏 + `prewarm_done`（11935→4905 字节）；39 文件 1503 处改函数内局部状态指针（193 个 `z4s_*`）；移除 5 处 `Z4OS_NO_COMPAT_MACROS`；`z4run_ring` drop 统计按 `frames - i` 计未入队帧并补多帧丢弃单测；顺手消 `library.c` -Wrestrict。`make dev` 零警告；`make test` + SAN 全过。
+- 版本号：`0.3.1 → 0.3.2`（关于页/系统信息/设置页）；发布说明 `docs/release-notes-v0.3.2-short.md`。
