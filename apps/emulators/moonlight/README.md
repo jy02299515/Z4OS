@@ -89,3 +89,15 @@ Z4OS 的 PC 串流入口：在掌机上以 **moonlight-embedded 2.7.1** 连接 P
 ### 备注
 - 若日志出现 `Server notified termination reason: 0x80030023`（`NVST_DISCONN_SERVER_TERMINATED_CLOSED`）→ **Sunshine 侧应用/会话结束**（例如 PC 上应用关闭/切换），不是解码冻屏；`quitappafter` 会跟着发 quit。
 - Sunshine 新增了应用 `YS8`（`E:\Ys VIII Lacrimosa of Dana\ys8.exe`）；当前 `app = Desktop`，要直启 YS8 可把 config 的 `app` 改成 `YS8` 或改回 Desktop。
+
+
+## 2026-12-19 21:00 音频延迟优化（视频正常、音频延迟重）
+
+- **音频码率不能/不必降**：Moonlight 音频固定为 **Opus 48 kHz 立体声 96 kbps LOWDELAY**（Sunshine 日志 `Opus initialized: 48 kHz, 2 channels, 96 kbps (total), LOWDELAY`），moonlight-embedded 没有音频码率配置项；降码率也不会降延迟。
+- 延迟来源：`src/audio/sdl.c` 原来 `want.samples = 4096`（48k ≈85ms 设备缓冲）+ `SDL_QueueAudio` **无上限**（WiFi 抖动/FEC 突发 → 队列越积越长 → 延迟越来越重）+ PipeWire/ALSA 缓冲。
+- 修改（`src/audio/sdl.c`）：
+  - `want.samples 4096 → 1024`（≈21ms）
+  - 队列上限 **120ms**：`SDL_GetQueuedAudioSize(dev) > audioQueueCap` → `SDL_ClearQueuedAudio(dev)` 丢积压、保留当前帧（stderr 日志 `audio backlog > 120ms -> cleared`）
+  - 启动时打印 `SDL audio: <rate> Hz, <ch> ch, want.samples=..., have.samples=..., queue cap=...`
+- 生效：需**退出 Moonlight 再重进**（新二进制 `c9f5357d…`；已部署 `/apps/emulators/moonlight/bin/moonlight` 并同步仓库）。
+- 若仍偏重：可继续降 `want.samples` 到 512（≈11ms）/队列上限 60ms，或调 PipeWire 缓冲（`PIPEWIRE_LATENCY`），或改有线网络减少抖动；过小缓冲在弱网下可能爆音/断续，需权衡。

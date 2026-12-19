@@ -1,5 +1,5 @@
 # Z4OS changes on top of moonlight-embedded v2.7.1 + ROCKNIX rkmpp patches
-# (avahi/mDNS removed -> fixed IP; SDL audio init on main thread; FFmpeg debug/forced-sw env hooks; decoder-error flush+IDR recovery)
+# (avahi/mDNS removed -> fixed IP; SDL audio init on main thread + low-latency buffer/queue cap; FFmpeg debug/forced-sw env hooks; decoder-error flush+IDR recovery)
 --- src/sdl.c	2025-12-01 06:38:13.000000000 +0800
 +++ src/sdl.c	2026-12-19 20:04:33.148757639 +0800
 @@ -24,12 +24,18 @@
@@ -110,8 +110,22 @@
          }
 
 --- src/audio/sdl.c	2025-12-01 06:38:13.000000000 +0800
-+++ src/audio/sdl.c	2026-12-19 20:04:33.148889807 +0800
-@@ -41,7 +41,7 @@
++++ src/audio/sdl.c	2026-12-19 20:54:55.078841094 +0800
+@@ -30,27 +30,33 @@
+ static int samplesPerFrame;
+ static SDL_AudioDeviceID dev;
+ static int channelCount;
++static int audioRate = 48000;
++static Uint32 audioQueueCap; /* bytes; ~120ms 上限，超过丢积压保实时 */
+ 
+ static int sdl_renderer_init(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, void* context, int arFlags) {
+   int rc;
+   decoder = opus_multistream_decoder_create(opusConfig->sampleRate, opusConfig->channelCount, opusConfig->streams, opusConfig->coupledStreams, opusConfig->mapping, &rc);
+ 
+   channelCount = opusConfig->channelCount;
++  audioRate = opusConfig->sampleRate;
+   samplesPerFrame = opusConfig->samplesPerFrame;
+   pcmBuffer = malloc(sizeof(short) * channelCount * samplesPerFrame);
    if (pcmBuffer == NULL)
      return -1;
  
@@ -120,6 +134,33 @@
  
    SDL_AudioSpec want, have;
    SDL_zero(want);
+   want.freq = opusConfig->sampleRate;
+   want.format = AUDIO_S16LSB;
+   want.channels = opusConfig->channelCount;
+-  want.samples = 4096;
++  want.samples = 1024; /* Z4OS: 4096 -> 1024 (~21ms)，降低音频延迟 */
+ 
+   dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
++  audioQueueCap = (Uint32)((audioRate * channelCount * (int)sizeof(short) * 120) / 1000);
++  printf("SDL audio: %d Hz, %d ch, want.samples=%d, have.samples=%d, queue cap=%u bytes(120ms)\n",
++         audioRate, channelCount, want.samples, have.samples, audioQueueCap);
+   if (dev == 0) {
+     printf("Failed to open audio: %s\n", SDL_GetError());
+     return -1;
+@@ -81,7 +87,12 @@
+ static void sdl_renderer_decode_and_play_sample(char* data, int length) {
+   int decodeLen = opus_multistream_decode(decoder, data, length, pcmBuffer, samplesPerFrame, 0);
+   if (decodeLen > 0) {
+-    SDL_QueueAudio(dev, pcmBuffer, decodeLen * channelCount * sizeof(short));
++    Uint32 bytes = (Uint32)decodeLen * channelCount * (Uint32)sizeof(short);
++    if (audioQueueCap && SDL_GetQueuedAudioSize(dev) > audioQueueCap) {
++      fprintf(stderr, "audio backlog > 120ms -> cleared (was %u bytes)\n", (unsigned)SDL_GetQueuedAudioSize(dev));
++      SDL_ClearQueuedAudio(dev);
++    }
++    SDL_QueueAudio(dev, pcmBuffer, bytes);
+   } else if (decodeLen < 0) {
+     printf("Opus error from decode: %d\n", decodeLen);
+   }
 
 --- src/video/ffmpeg.c	2025-12-01 06:38:13.000000000 +0800
 +++ src/video/ffmpeg.c	2026-12-19 20:32:24.442963497 +0800
