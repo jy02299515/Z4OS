@@ -1,0 +1,22 @@
+== host GPT test (real TF GPT head/tail; sparse images) ==
+CHECK_SOURCE_OK entries=128 entry_size=128 crc=f8bd816e
+BUILD_TARGET_OK
+CHECK_TARGET_OK
+NEG_CRC_OK (目标主 GPT 头与预期不一致（CRC/字段）)
+GPT_TEST_PASS
+
+== sgdisk -v target ==
+result in problems with some disk encryption tools.
+
+No problems found. 24542 free sectors (12.0 MiB) available in 1
+segments, the largest of which is 24542 (12.0 MiB) in size.
+
+== fdisk -l target ==
+Disklabel type: gpt
+Disk identifier: 6363BC3D-F89C-4B1C-8D95-AED95F2916BE
+
+Device                     Start     End Sectors  Size Type
+/home/jy022/gpt_dst.img1   24576  286719  262144  128M Microsoft basic data
+/home/jy022/gpt_dst.img2  286720 2646015 2359296  1.1G Linux filesystem
+/home/jy022/gpt_dst.img3 2646016 6316031 3670016  1.8G Linux filesystem
+/home/jy022/gpt_dst.img4 6316032 7733214 1417183  692M Linux filesystem

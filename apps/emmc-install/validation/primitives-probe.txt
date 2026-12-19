@@ -1,0 +1,8 @@
+Z4OS eMMC installer — protection primitives probe on device (2026-12-19 22:55, no data written)
+excl_open=3 errno=0(Success)          # open("/dev/mmcblk0", O_RDWR|O_EXCL) succeeded
+size64=3959422976 r=0 ro=0 r=0 flush=0 errno=0(Success)   # BLKGETSIZE64 / BLKROGET / BLKFLSBUF
+freeze /data: freeze=0(Success) thaw=0(Success)
+freeze /apps: freeze=0(Success) thaw=0(Success)
+remount ro rc=0      # /boot vfat remount read-only
+remount rw rc=0
+probe_rc=0

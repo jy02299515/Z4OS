@@ -1246,3 +1246,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
   - 顺手：`kill_leftovers` 加 `[ -r /proc/$p/cmdline ] || continue`，消掉退出时 `/proc/.../cmdline: no such file` 噪音。
 - **验证**：真机同款 cage 命令启动 DC「鸦-Karous」；`pipewire-pulse` 存活且 fd 无 cage 管道；结束游戏后 **cage 1.25s 退出、rc=0**，无残留 cage；`pipewire-pulse` 仍存活、socket 在；重启前端 `active`；`sh -n` 通过；game.log 干净。MD5：`dc-flycast/run.sh a84ce7c017da5eb35300ebce3c8ce6bc`、`saturn-ymir/run.sh 15271fe0a87aff414873f79a2b9c05f6`。
 - 备注：这是「cage 应用树里有常驻 daemon」这一类问题的首个实例；根治应让 supervisor 在 `z4os-run-game` 退出后收尾 cage（当前 rootfs 只读，属系统侧后续项）。
+
+
+### 2026-12-19 23:00 新增 ROM 卡 APPS 工具：写入 eMMC（TF→eMMC 全量克隆，纯 C + KMSDRM UI）
+
+- 位置：ROM 卡 `APPS/Z4OS-EMMC-Install/`（`config.json`/`icon.jpg`/`run.sh`/`z4os-emmc-install`/`README.md`/`emmc-install.log`）；**删掉整个文件夹即可移除**，不改系统、不装服务。
+- 源码：`apps/emmc-install/src/{z4os_emmc_install.c,emmc_gpt.c,emmc_gpt.h,emmc_gpt_test.c}`；`build.sh`；`validation/`。
+- 功能：把当前 TF 系统卡 `/dev/mmcblk1`（4 分区 boot/system/apps/data，含 apps/data）完整克隆到内置 eMMC `/dev/mmcblk0`（7,733,248 扇区 = 3776MiB，覆盖原 ROCKNIX 兜底），整盘回读校验并重建 eMMC 尺寸 GPT；写完可关机拔 TF 从 eMMC 启动。参考 `rf45-emmc-full-install-20261117`（RF45/EmuELEC 同类工具），按 Z4OS 布局重写、无 Python。
+- 保护：源必须是当前 TF 标准 Z4OS 布局（已从 eMMC 启动则拒绝）；目标 eMMC 精确 7,733,248 扇区/boot0/非只读/未挂载/无 swap/无 holder/无进程打开 + `O_RDWR|O_EXCL`；源 GPT 主/备 CRC+entries 逐字节一致+恰好 4 分区校验；AC/USB 外部电源三处检查（预检每 300ms 刷新、上膛后、子进程写前）+ 写入中持续监控告警；双确认 + 按住 A 1.5s；`/tmp/z4os-emmc-install.lock` 单实例/死锁恢复；`sync`+`FIFREEZE` /data、/apps + `/boot` remount ro；父 UI + 子安装进程（`PR_SET_PDEATHSIG`），任何退出/信号/父死都 thaw + remount rw（run.sh trap 兜底）；`fsync`+`BLKFLSBUF` 后整盘 3,959,422,976 字节逐字节回读比对（报偏移/扇区）；GPT 重建保留 entries/GUID/磁盘 GUID/MBR 引导区与磁盘签名，只改 target 尺寸字段，再回读校验 MBR/双 GPT/CRC；全部通过才显示成功。
+- 验证（未写 eMMC）：GPT host 测试 `GPT_TEST_PASS` + `sgdisk -v` No problems found（含篡改负例）；真机保护原语（O_EXCL/BLKGETSIZE64/BLKROGET/BLKFLSBUF/FIFREEZE/FITHAW/boot remount）全过；`--check` READY（AC 30% Charging）；真实 KMS 冒烟 + `kms-preflight-live.png`；10 张状态预览；initramfs `/init` 找根含 `mmcblk0p2`、boot 候选含 `mmcblk0p1` → eMMC 克隆可独立启动。
+- **真实写 eMMC 尚未执行**（会覆盖 ROCKNIX 兜底；等用户确认/实操）。当前设备 AC 已接、预检 READY。
+- 二进制：`apps/emmc-install/z4os-emmc-install` md5 `542be8732fbadb29d858e056f4cda5bd`（设备 ROM 卡同）。

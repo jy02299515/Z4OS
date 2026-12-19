@@ -1,0 +1,20 @@
+=== Z4OS eMMC install tool 2026-12-19 22:56:54 ===
+2026-12-19 22:56:54 === Z4OS eMMC install UI start pid=6776 ===
+2026-12-19 22:56:54 LOCK acquired pid=6776
+2026-12-19 22:56:54 PREFLIGHT_OK src=/dev/mmcblk1 sectors=60698624 dst=/dev/mmcblk0 sectors=7733248 gpt=Z4OS-4part
+2026-12-19 22:56:54 FONT: /usr/share/fonts/wqy-zenhei/wqy-zenhei.ttc
+2026-12-19 22:56:54 input: opened fd=20
+2026-12-19 22:56:54 SHOT saved /tmp/emmc_kms_preflight.bmp
+2026-12-19 22:56:54 LOCK released pid=6776
+2026-12-19 22:56:54 === UI exit code=0 ===
+tool_exit=0
+=== Z4OS eMMC install tool 2026-12-19 22:57:32 ===
+2026-12-19 22:57:32 === Z4OS eMMC install UI start pid=7236 ===
+2026-12-19 22:57:32 LOCK acquired pid=7236
+2026-12-19 22:57:32 PREFLIGHT_OK src=/dev/mmcblk1 sectors=60698624 dst=/dev/mmcblk0 sectors=7733248 gpt=Z4OS-4part
+2026-12-19 22:57:32 FONT: /usr/share/fonts/wqy-zenhei/wqy-zenhei.ttc
+2026-12-19 22:57:32 input: opened fd=20
+2026-12-19 22:57:32 SHOT saved /tmp/emmc_kms_preflight.bmp
+2026-12-19 22:57:32 LOCK released pid=7236
+2026-12-19 22:57:32 === UI exit code=0 ===
+tool_exit=0
