@@ -100,7 +100,6 @@ int g_toast_w, g_toast_h;
 SDL_Texture *g_toast_sdl;
 /* 音量 OSD（预渲染 21 档 PNG） */
 int g_vol_state = 70;
-int g_vol_fd = -1;
 Uint32 g_vol_until;
 char g_vol_img[256];
 unsigned char *g_vol_px;
@@ -361,6 +360,14 @@ void toast_draw_gl(int ow, int oh)
 /* ---------------- 音量 OSD + 音量键 ---------------- */
 static int read_settings_volume(void)
 {
+    /* 优先读全局音量文件（/data/config/volume：前端/z4os-volume/全局音量键守护都会更新它），
+     * 避免其它模拟器/串流里用音量键调过之后，z4run 还拿旧 settings.json 而跳回旧值。 */
+    int v = -1;
+    FILE *vf = fopen("/data/config/volume", "r");
+    if (vf) {
+        if (fscanf(vf, "%d", &v) == 1 && v >= 0 && v <= 100) { fclose(vf); return v; }
+        fclose(vf);
+    }
     FILE *f = fopen("/data/config/settings.json", "r");
     if (!f) return -1;
     char b[2048];
@@ -394,31 +401,18 @@ static void vol_osd_show(void)
     g_vol_until = SDL_GetTicks() + 2000;
 }
 
+/* 音量键由全局 daemon 唯一处理（写 /data/config/volume）；z4run 只观察文件变化并显示自己的 OSD。 */
 static void vol_poll(void)
 {
-    if (g_vol_fd < 0) return;
-    struct input_event ve[16];
-    ssize_t vn;
-    while ((vn = read(g_vol_fd, ve, sizeof(ve))) > 0) {
-        int cnt = (int)(vn / sizeof(ve[0]));
-        for (int i = 0; i < cnt; i++) {
-            if (ve[i].type != EV_KEY || ve[i].value != 1) continue;
-            if (ve[i].code == 115) g_vol_state += 5;
-            else if (ve[i].code == 114) g_vol_state -= 5;
-            else continue;
-            if (g_vol_state < 0) g_vol_state = 0;
-            if (g_vol_state > 100) g_vol_state = 100;
-            char cmd[96];
-            snprintf(cmd, sizeof(cmd), "z4os-volume set %d >/dev/null 2>&1 &", g_vol_state);
-            if (system(cmd) != 0) {}
-            {   /* 交接给前端：游戏内改的音量要同步回设置 */
-                FILE *vf = fopen("/data/config/volume.txt", "w");
-                if (vf) { fprintf(vf, "%d\n", g_vol_state); fclose(vf); }
-            }
-            vol_osd_show();
-            fprintf(stderr, "z4run: 音量 %d%%\n", g_vol_state);
-        }
+    FILE *f = fopen("/data/config/volume", "r");
+    if (!f) return;
+    int v = -1;
+    if (fscanf(f, "%d", &v) == 1 && v >= 0 && v <= 100 && v != g_vol_state) {
+        g_vol_state = v;
+        vol_osd_show();
+        fprintf(stderr, "z4run: 音量 -> %d%%（/data/config/volume）\n", g_vol_state);
     }
+    fclose(f);
 }
 
 static void vol_draw_sdl(int ow, int oh)
@@ -1116,7 +1110,6 @@ int main(int argc, char **argv)
         save_stem = (np >= 3 && pos[2][0]) ? pos[2] : NULL;
     }
 
-    g_vol_fd = open("/dev/input/event2", O_RDONLY | O_NONBLOCK);
     {
         int cv = read_settings_volume();
         if (cv >= 0 && cv <= 100) g_vol_state = cv;
@@ -1444,10 +1437,6 @@ int main(int argc, char **argv)
                 char vcmd[96];
                 snprintf(vcmd, sizeof(vcmd), "z4os-volume set %d >/dev/null 2>&1 &", g_vol_state);
                 if (system(vcmd) != 0) {}
-                {
-                    FILE *vf = fopen("/data/config/volume.txt", "w");
-                    if (vf) { fprintf(vf, "%d\n", g_vol_state); fclose(vf); }
-                }
                 vol_osd_show();
             }
         }

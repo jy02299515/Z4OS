@@ -89,7 +89,6 @@ extern int g_stick_pad;
 extern int g_swap_ab, g_swap_xy;
 extern int g_tex_w, g_tex_h;
 extern int g_toast_w, g_toast_h;
-extern int g_vol_fd;
 extern atomic_int g_vol_pct;
 extern int g_vol_state;
 extern int g_vol_w, g_vol_h;

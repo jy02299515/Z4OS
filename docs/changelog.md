@@ -1225,3 +1225,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **JSON 严格 UTF-8**：`zu_json_escape()` 严格校验 UTF-8 序列（拒绝超长/代理区/越界/截断），非法字节 → U+FFFD（`EF BF BD`），合法 UTF-8 原样；`launch.c`/`apps_scan.c` 写 `launch.json` 的 `rom` 字段前用 `utf8_display()` 把 GBK 路径转 UTF-8（可读），`launch.sh` 仍用 `zu_sh_quote()` 的原始字节路径（启动不受影响）。
 - 单测 `test_util` 新增 GBK/混合/截断/超长/代理区/越界/合法 4 字节/缓冲边界用例；`make dev` 零警告；`make test` + `SAN=1` 全过。
 - 二进制：`z4os-ui` md5 `fbd85b51e5f2439ca692f42c98a9f847`（465640B，版本号仍 0.3.2）；已部署设备 + 仓库 `apps/frontend/z4os-ui` 同步；截图烟测 OK。
+
+
+### 音量键统一（2026-12-19，v0.3.2 之后）
+
+- **新增 `frontend/z4os-volkeyd.c` → `/apps/frontend/z4os-volkeyd`**：全局音量键**唯一**处理者。读 `/dev/input/event2`（adc-keys，KEY_VOLUMEDOWN/UP=114/115），按住 400ms 后每 120ms ±5（不依赖驱动 EV_REP，忽略 value==2 防双计），调 `z4os-volume set`（PipeWire 默认 sink；mono 时是 `z4os_mono_sink`）并写 `/data/config/volume`。pidfile `/run/z4os/z4os-volkeyd.pid` 单实例。
+- **前端 `input.c`**：去掉 vol_fd/按键处理/连发；`vol_read()` 改为只观察 `/data/config/volume`：值变 → 更新 `set_volume` + `settings_save()` + 弹现有 OSD（`vol_osd_until`/`draw_volume_osd`）。`vol_daemon_spawn()` 在前端启动时拉起 daemon；启动时从 `/data/config/volume` 同步 `set_volume`（防旧 settings.json 覆盖）；移除 `volume.txt` 交接。
+- **`z4run.c`**：不再读音量键/写 `volume.txt`；`vol_poll()` 改为观察 `/data/config/volume` → 值变弹自带 `vol_XX.png` OSD；`read_settings_volume()` 优先读 `/data/config/volume`。
+- **独立模拟器（PPSSPP/Flycast/Ymir/Azahar/PS2…）与 Moonlight 串流**：由 daemon 直接改 PipeWire sink → 音量键生效；它们**不显示 OSD**（app 不配合画不了；全局 OSD 要抢 DRM/Wayland 图层，不可靠）。
+- **systemd**：新增 `system/board/z4os/overlay/etc/systemd/system/z4os-volkeyd.service`（下次镜像可系统侧 enable 开机常驻，pidfile 与前端拉起不冲突）；当前镜像 rootfs 只读，由前端 `vol_daemon_spawn` 拉起（实测生效）。
+- 验证：`make dev` 零警告；`make test` + SAN 全过；FIFO 模拟：按住音量+ 1.05s → 50→55/60/65/70/75/80，松开停；按住音量- 0.7s → 80→75/70/65，松开稳定；`wpctl`/`/data/config/volume`/settings.json 同步；用户真机按键实测 50→20 生效。二进制：`z4os-ui` `2474d0004ddf78c30ab141823dce0c3c`、`z4run` `cf24b59f15e5c1ad3b024e57634343a0`、`z4os-volkeyd` `a3412256be0308cba691a6d86445f95c`。

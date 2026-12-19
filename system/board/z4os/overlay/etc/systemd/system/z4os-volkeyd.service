@@ -1,0 +1,15 @@
+[Unit]
+Description=Z4OS: global volume-key daemon (frontend/z4run draw OSD from /data/config/volume)
+Documentation=file:/apps/frontend/z4os-volkeyd
+After=local-fs.target z4os-audio-init.service
+ConditionPathExists=/apps/frontend/z4os-volkeyd
+
+[Service]
+Type=simple
+Environment=XDG_RUNTIME_DIR=/run/z4os
+ExecStart=/apps/frontend/z4os-volkeyd /dev/input/event2
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

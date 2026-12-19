@@ -16,13 +16,16 @@ OBJ := $(SRC:src/%.c=build/%.o)
 CFLAGS += -MMD -MP
 DEPS   := $(OBJ:.o=.d)
 
-all: app
+all: app volkeyd
 app: $(OBJ)
 	$(CC) $(OBJ) -o $@ $(LDLIBS)
 build/%.o: src/%.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
 build:
 	mkdir -p build
+volkeyd: build/z4os-volkeyd
+build/z4os-volkeyd: z4os-volkeyd.c | build
+	$(CC) $(CFLAGS) -o $@ z4os-volkeyd.c
 
 # ---- 设备交叉编译 ----
 Z4OS_BUILDROOT ?= $(HOME)/z4os/src/buildroot/output
@@ -36,6 +39,8 @@ dev:
 	mkdir -p build-dev
 	$(DEV_CC) $(DEV_CFLAGS) $(SRC) -o build-dev/z4os-ui $(DEV_LIBS)
 	@wc -c < build-dev/z4os-ui | awk '{print "  build-dev/z4os-ui", $$1, "字节"}'
+	$(DEV_CC) -O2 -Wall -Wextra -Werror -Iinclude z4os-volkeyd.c -o build-dev/z4os-volkeyd
+	@wc -c < build-dev/z4os-volkeyd | awk '{print "  build-dev/z4os-volkeyd", $$1, "字节"}'
 
 Z4RUN_SRC := $(wildcard z4run*.c)
 
@@ -84,4 +89,4 @@ test: $(TEST_BINS)
 
 clean:
 	rm -rf build build-dev app
-.PHONY: all app dev dev-z4run test clean
+.PHONY: all app volkeyd dev dev-z4run test clean

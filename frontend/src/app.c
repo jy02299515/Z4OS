@@ -173,19 +173,19 @@ int main(int argc, char **argv)
     recent_load();
     favs_load();
     settings_load();
-    /* 游戏内改过音量（z4run 写了 volume.txt）→ 同步回设置并应用 */
+    /* 全局音量键守护（独立模拟器/串流期间）会改 /data/config/volume → 前端启动时同步，
+     * 避免旧 settings.json 里的 set_volume 再把系统音量覆盖回去。 */
     {
-        FILE *vf = fopen("/data/config/volume.txt", "r");
+        FILE *vf = fopen("/data/config/volume", "r");
         if (vf) {
             int nv = -1;
-            if (fscanf(vf, "%d", &nv) == 1 && nv >= 0 && nv <= 100) {
+            if (fscanf(vf, "%d", &nv) == 1 && nv >= 0 && nv <= 100 && nv != z4s_set->set_volume) {
                 z4s_set->set_volume = nv;
                 volume_apply();
                 settings_save();
-                fprintf(stderr, "z4os-shell: 音量同步自游戏内 %d%%\n", nv);
+                fprintf(stderr, "z4os-shell: 音量同步自 /data/config/volume %d%%\n", nv);
             }
             fclose(vf);
-            unlink("/data/config/volume.txt");
         }
     }
     gpu_ddr_restore();    /* 回前端：GPU/DDR 还原 ondemand */
@@ -327,7 +327,7 @@ int main(int argc, char **argv)
         }
     }
     power_open_dev();
-    vol_open_dev();
+    vol_daemon_spawn();
 
     fprintf(stderr, "z4os-shell: %dx%d mode=%s driver=%s renderer=%s pad=%s font=%s games=%d\n",
             P.w, P.h, P.video_mode, SDL_GetCurrentVideoDriver(), info.name,

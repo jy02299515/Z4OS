@@ -6,7 +6,6 @@
  * 其他模块通过 proto_sys.h 的 input_* API 访问（poll、inputtest、OSD、debug）。 */
 static int pad_fd = -1;
 static int pwr_fd = -1;
-static int vol_fd = -1;
 static int  pad_raw[KEY_MAX + 1];      /* 原始按键状态（按键测试页用） */
 static int  pad_ax[4];                 /* ABS_X/Y/RX/RY */
 static Uint32 pwr_down_at;
@@ -197,46 +196,29 @@ void power_read(void)
 }
 
 
-void vol_open_dev(void)
-{
-    const char *dev = (P.volume[0]) ? P.volume : "/dev/input/event2";
-    if (vol_fd < 0) vol_fd = open(dev, O_RDONLY | O_NONBLOCK);
-}
-
-
+/* 音量键由全局 daemon（/apps/frontend/z4os-volkeyd）唯一处理并写 /data/config/volume；
+ * 前端只观察文件变化：更新 set_volume、保存设置、弹 OSD（不再自己读音量键 evdev）。 */
 void vol_read(void)
 {
     SettingsState *z4s_set = settings_state();
-    if (vol_fd < 0) return;
-    struct input_event ev[32];
-    ssize_t n;
-    while ((n = read(vol_fd, ev, sizeof(ev))) > 0) {
-        int cnt = (int)(n / sizeof(ev[0]));
-        for (int i = 0; i < cnt; i++) {
-            if (ev[i].type == EV_KEY && ev[i].value == 0 && ev[i].code == h_code) {
-                /* 松手：若还有别的方向键按着，切换到它继续连发 */
-                int nc = 0, nx = 0, ny = 0;
-                for (int k = 0; k < 8 && !nc; k++) {
-                    static const int codes[8] = { 103, 108, 105, 106, 544, 545, 546, 547 };
-                    if (codes[k] != h_code && codes[k] <= KEY_MAX && pad_raw[codes[k]] == 1 &&
-                        dpad_dir(codes[k], &nx, &ny)) nc = codes[k];
-                }
-                if (nc) h_code = nc, h_dx = nx, h_dy = ny;
-                else h_code = 0;
-                continue;
+    static int last_vol = -1;
+    FILE *f = fopen("/data/config/volume", "r");
+    if (!f) return;
+    int v = -1;
+    if (fscanf(f, "%d", &v) == 1 && v >= 0 && v <= 100) {
+        if (last_vol < 0) last_vol = z4s_set->set_volume;
+        if (v != last_vol) {
+            last_vol = v;
+            if (z4s_set->set_volume != v) {
+                z4s_set->set_volume = v;
+                settings_save();
+                vol_osd_until = SDL_GetTicks() + 2000;
+                dirty = 1;
+                fprintf(stderr, "z4os-shell: 音量 -> %d%%（/data/config/volume）\n", v);
             }
-            if (ev[i].type != EV_KEY || ev[i].value != 1) continue;
-            if (ev[i].code == 115) z4s_set->set_volume += 5;
-            else if (ev[i].code == 114) z4s_set->set_volume -= 5;
-            else continue;
-            if (z4s_set->set_volume < 0) z4s_set->set_volume = 0;
-            if (z4s_set->set_volume > 100) z4s_set->set_volume = 100;
-            volume_apply();
-            settings_save();
-            vol_osd_until = SDL_GetTicks() + 2000;
-            dirty = 1;
         }
     }
+    fclose(f);
 }
 
 
@@ -288,7 +270,6 @@ int input_pollfds(struct pollfd *pfds, int npfd, int max)
     if (!pfds) return npfd;
     if (pad_fd >= 0 && npfd < max) { pfds[npfd].fd = pad_fd; pfds[npfd].events = POLLIN; pfds[npfd].revents = 0; npfd++; }
     if (pwr_fd >= 0 && npfd < max) { pfds[npfd].fd = pwr_fd; pfds[npfd].events = POLLIN; pfds[npfd].revents = 0; npfd++; }
-    if (vol_fd >= 0 && npfd < max) { pfds[npfd].fd = vol_fd; pfds[npfd].events = POLLIN; pfds[npfd].revents = 0; npfd++; }
     return npfd;
 }
 
@@ -299,4 +280,18 @@ int input_vol_osd_expired(void)
 {
     if (vol_osd_until && SDL_GetTicks() >= vol_osd_until) { vol_osd_until = 0; return 1; }
     return 0;
+}
+
+
+/* 拉起全局音量键守护（独立模拟器 / 串流时前端与 z4run 都不在，由它接管）。
+ * 守护自己用 pidfile 保证单实例；这里每次前端启动都可安全调用。 */
+void vol_daemon_spawn(void)
+{
+    if (access("/apps/frontend/z4os-volkeyd", X_OK) != 0) return;
+    char cmd[512];
+    if (P.volume[0])
+        snprintf(cmd, sizeof(cmd), "/apps/frontend/z4os-volkeyd '%s' >>/tmp/z4os-volkeyd.log 2>&1 &", P.volume);
+    else
+        snprintf(cmd, sizeof(cmd), "/apps/frontend/z4os-volkeyd >>/tmp/z4os-volkeyd.log 2>&1 &");
+    if (system(cmd) != 0) { /* 忽略：守护不可用不影响前端自身音量键 */ }
 }
