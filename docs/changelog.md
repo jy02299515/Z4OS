@@ -1209,6 +1209,18 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+## v0.3.3（2026-12-20）— 音量键统一 + 显示/UTF-8 修复 + DC/Saturn 修复 + eMMC 工具 + V56 挂载修复
+
+- **新功能：ROM 卡 APPS「eMMC 工具」**（`apps/emmc-install/`，入口 label=eMMC 工具；纯 C + SDL2 KMSDRM；生产 md5 `8551f16a…`）：主界面三选项——写入系统到 EMMC（TF Z4OS 全量克隆 + 整盘回读 + GPT 重建；eMMC ≥3776MiB，大容量按实际 GPT 适配/多余空间不分区；真机写入 331,980ms + 冷启动成功）、备份 EMMC 系统到 ROM 卡（通用整盘 raw 镜像，任意原 EMMC 系统/布局，不解析 GPT；`/media/roms/EMMC-BACKUP/emmc-system.img` + `.info` v2；tmp→回读 SHA-256→元数据→成功才替换旧备份）、还原备份系统（先校验 SHA-256；要求容量==备份；整盘 raw 写回；回读整盘 SHA-256==备份）。保护：TF 身份/GPT 校验、eMMC 未占用 + O_EXCL、AC 三处检查+监控、双确认+按住 A 1.5s、锁、冻结/解冻、父子 PDEATHSIG、失败绝不报成功。实测：备份 PASS（445,824ms，sha `acdb4dd1…`）、还原 PASS（写 338,263ms，`RESTORE_SUCCESS`，独立 sha256 eMMC==备份，GPT 4 分区不变）。限制：单槽/同容量还原/不含 boot0,1/备份大小=eMMC 容量/须 TF 启动。
+- **音量键统一**：`z4os-volkeyd`（`frontend/z4os-volkeyd.c`，md5 `a3412256…`）全局唯一读音量键（event2，按住 400ms 后 120ms ±5，写 `/data/config/volume`）；前端/z4run 观察文件弹 OSD；独立模拟器/串流由 daemon 改 PipeWire sink 生效；`z4os-volkeyd.service` 加入 system overlay；真机 50→20。
+- **显示/JSON 修复**：`aa_circle()` 走 `gcol()`（软件亮度/伽马回退）；`zu_json_escape()` 严格 UTF-8 + GBK 路径 `utf8_display()`；单测新增。
+- **DC/Saturn 退出黑屏**：4 份 run.sh 起 pipewire-pulse 改嵌套 `sh -c` 关闭 fd>2 再 exec；`kill_leftovers` /proc 可读；验证 cage 1.25s 退出 rc=0。
+- **系统侧 V56**：fstab 去 `LABEL=BOOT/APPS/DATA` + systemd generator `z4os-follow-root`（按 root 设备生成 boot/apps/data.mount）；TF/eMMC 各挂各盘；交付包 `z4os-system-20261213.tar.gz`（sha256 `f69be0e9…`）；源码同步进仓库（`system/board/z4os/overlay/...` + `system/build/90-selfcheck.sh`）。
+- 版本号 `0.3.2 → 0.3.3`（关于页/系统信息/设置页/about/legal/manifest）；`z4os-ui` md5 `4d57d48d9847ba9b1223e2b5480a70c3`（465,616B）、`z4run` `cf24b59f…`、`z4os-volkeyd` `a3412256…`；`make dev` 零警告，`make test` + SAN 全过；发布说明 `docs/release-notes-v0.3.3-short.md`。
+- 工具 v3 详细设计/实测/23 预览见 `apps/emmc-install/README.md`、`validation/` 与下方原「未发布」段。
+
+---
+
 ## v0.3.2（2026-12-19）— Moonlight 串流 + KRKR2 启动修复 + 兼容宏清零
 
 - **新功能：Moonlight 串流**（`apps/emulators/moonlight/` + 软件页入口 `z4os-app`）：moonlight-embedded 2.7.1（官方源码 + ROCKNIX rkmpp 补丁 + Z4OS 修改：去 avahi/固定 IP、SDL 音频主线程初始化、默认软件 H.264、解码出错 flush+IDR 恢复、音频缓冲 1024 + 120ms 队列上限）；静态 OpenSSL/Opus/curl；1024×768@30 / 2500kbps / FEC / packetsize=1024（弱 2.4G 调优）。提交 `835ea9d` → `36a114a` → `a77a1a1` → `9aa7361`；文档 `Z4OS-Moonlight串流接入.md`。
@@ -1219,7 +1231,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
-## 未发布（v0.3.2 之后，2026-12-19）
+## v0.3.3 内容明细（2026-12-19~20；原「未发布」段）
 
 - **软件调色回退：`aa_circle()` 走 `gcol()`**：入口先 `color = gcol(color)`（与 `setc`/`card_border` 一致），缓存 key 用映射后颜色；`gfx_cache_reset()` 同步清 `circs`。纯软件亮度/伽马回退时圆点（首页分页点、机种色点、HUD 键位点）随全局变暗。
 - **JSON 严格 UTF-8**：`zu_json_escape()` 严格校验 UTF-8 序列（拒绝超长/代理区/越界/截断），非法字节 → U+FFFD（`EF BF BD`），合法 UTF-8 原样；`launch.c`/`apps_scan.c` 写 `launch.json` 的 `rom` 字段前用 `utf8_display()` 把 GBK 路径转 UTF-8（可读），`launch.sh` 仍用 `zu_sh_quote()` 的原始字节路径（启动不受影响）。

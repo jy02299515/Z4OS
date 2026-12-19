@@ -1,11 +1,14 @@
 # Z4OS 挂载表
+# 2026-12-19: /boot, /apps, /data 不再用 LABEL= 解析
+#   eMMC 装了 Z4OS 克隆后，TF 与 eMMC 的 label/UUID 完全相同 -> fstab 的 LABEL=
+#   可能先解析到 eMMC（TF 启动时 /apps、/data 挂到 eMMC，混合挂载）。
+#   这三处改由 systemd generator /usr/lib/systemd/system-generators/z4os-follow-root
+#   根据 / 的块设备生成 boot.mount / apps.mount / data.mount（同盘 p1/p3/p4）。
 #
 # 关键：末尾 nofail —— 任何一个挂载失败都不应让 local-fs.target 失败，
 # 否则 systemd 会直接跳进 emergency 模式（我们踩过这个坑）。
 #
 # dump/pass 都写 0：pass=2 会插入 fsck 依赖，而镜像里没有 fsck.vfat/ext4。
-LABEL=BOOT       /boot   vfat   rw,noatime,nofail,x-systemd.device-timeout=30   0 0
-LABEL=Z4OS-DATA  /data   ext4   rw,noatime,nofail,x-systemd.device-timeout=30   0 0
 tmpfs            /tmp    tmpfs  defaults,nosuid,nodev                          0 0
 # 蓝牙配对信息：systemd 的 StateDirectory 需要可写目录
 tmpfs  /var/lib/bluetooth  tmpfs  mode=0700,nodev,nosuid  0 0
@@ -15,7 +18,6 @@ tmpfs  /var/lib/bluetooth  tmpfs  mode=0700,nodev,nosuid  0 0
 LABEL=Z4OS-ROM  /media/roms  exfat  rw,noatime,nofail,x-systemd.device-timeout=30  0 0
 
 # APPS：模拟器 / libretro 核心 / 前端二进制（可写，和只读系统分离）
-LABEL=Z4OS-APPS  /apps  ext4  rw,noatime,nofail,x-systemd.device-timeout=30  0 0
 
 # timesyncd 的 StateDirectory（只读 rootfs 上建不出来，和蓝牙同类问题）
 tmpfs  /var/lib/systemd/timesync  tmpfs  mode=0700,nodev,nosuid  0 0

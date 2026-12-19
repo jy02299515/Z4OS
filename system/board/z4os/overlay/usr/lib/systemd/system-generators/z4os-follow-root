@@ -1,0 +1,57 @@
+#!/bin/sh
+# Z4OS systemd generator — /boot, /apps, /data 跟随当前 root 所在的那块盘
+#
+# 背景（2026-12-19）：eMMC 装上了 Z4OS（TF 卡克隆），TF 与 eMMC 的 4 个分区
+# label/UUID 完全相同 → fstab 里的 LABEL=Z4OS-APPS / Z4OS-DATA 可能先解析到 eMMC，
+# TF 启动时出现 /apps、/data 挂到 eMMC 的混合挂载。
+# 改为：由 / 的块设备推出同一块盘的 p1/p3/p4，生成 boot.mount / apps.mount / data.mount：
+#   root=/dev/mmcblk1p2 (TF)   → /boot mmcblk1p1, /apps mmcblk1p3, /data mmcblk1p4
+#   root=/dev/mmcblk0p2 (eMMC) → /boot mmcblk0p1, /apps mmcblk0p3, /data mmcblk0p4
+# （对应的 fstab LABEL= 三行已删除）
+#
+# systemd 调用：$1 = normal generator dir（新 3 参数约定也兼容，$1 即 normal）
+# 测试用：Z4OS_MOUNTINFO=/path/mountinfo 可替换 mountinfo 输入
+set -u
+
+out="${1:-}"
+[ -n "$out" ] || exit 0
+
+mi="${Z4OS_MOUNTINFO:-/proc/self/mountinfo}"
+mm=$(awk '$5 == "/" { print $3; exit }' "$mi" 2>/dev/null)
+[ -n "${mm:-}" ] || exit 0
+
+path="/sys/dev/block/$mm"
+[ -e "$path" ] || exit 0
+real=$(readlink -f "$path" 2>/dev/null) || real="$path"
+name="${real##*/}"          # mmcblk1p2 / sda2 / nvme0n1p2
+prefix="${name%[0-9]*}"     # mmcblk1p  / sda  / nvme0n1p
+[ -n "$prefix" ] || exit 0
+
+mkdir -p "$out" || exit 0
+
+mk_mount() {  # $1=name(boot|apps|data) $2=dev $3=fstype
+    cat > "$out/$1.mount" <<EOF
+[Unit]
+Description=Z4OS /$1 (follow root device)
+DefaultDependencies=no
+Before=local-fs.target
+After=local-fs-pre.target
+
+[Mount]
+What=$2
+Where=/$1
+Type=$3
+Options=rw,noatime
+TimeoutSec=30
+
+[Install]
+WantedBy=local-fs.target
+EOF
+    mkdir -p "$out/local-fs.target.wants"
+    ln -sf "../$1.mount" "$out/local-fs.target.wants/$1.mount"
+}
+
+mk_mount boot "/dev/${prefix}1" vfat
+mk_mount apps "/dev/${prefix}3" ext4
+mk_mount data "/dev/${prefix}4" ext4
+exit 0
