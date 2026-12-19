@@ -559,7 +559,7 @@ static void draw_phase_chip(int idx, int phase, int done_all)
 
 static void render_preflight(const UiModel *m)
 {
-    draw_header("写入 eMMC", "将当前 TF 系统完整克隆到内置 eMMC");
+    draw_header("写入 eMMC", "把当前 TF 系统写入内置 eMMC，作为兜底快照");
     panel_box((Box){ 56, 136, 912, 176 }, C_SURF, C_BORDER, 2);
     const char *labels[4] = { "源系统", "目标磁盘", "克隆容量", "分区布局" };
     char vals[4][256];
@@ -696,7 +696,7 @@ static void render_running(const UiModel *m)
 static void render_result(const UiModel *m, int success, int fatal)
 {
     const char *title = success ? "写入完成" : (fatal ? "无法写入 eMMC" : "写入失败");
-    const char *sub = success ? "整盘回读校验与 eMMC GPT 检查均已通过"
+    const char *sub = success ? "eMMC 兜底快照已写入，整盘回读与 GPT 校验通过"
                     : (fatal ? "预检未通过，未对 eMMC 做任何写入" : "TF 系统卡未被修改，可继续从 TF 使用");
     SDL_Color accent = success ? C_GREEN : (fatal ? C_RED : C_YELLOW);
     draw_header(title, sub);
@@ -704,15 +704,15 @@ static void render_result(const UiModel *m, int success, int fatal)
     int y = 184;
     if (success) {
         const char *lines[] = {
-            "当前 TF 系统已完整克隆到内置 eMMC（boot / system / apps / data）。",
-            "请先关机，再拔出 TF 系统卡（BOOT / Z4OS-APPS / Z4OS-DATA 那张）。",
-            "然后重新开机：系统将从内置 eMMC 启动；ROM 卡可保留。",
-            "eMMC 内原有系统与数据已被覆盖；TF 卡保留可作救援盘。",
+            "eMMC 已写入并校验，可作为 TF 系统的兜底快照。",
+            "日常仍在 TF 系统卡上启动和修改；插着 TF 时会优先从 TF 启动。",
+            "需要兜底启动：关机后拔出 TF 系统卡，再开机从 eMMC 启动。",
+            "TF 上的后续修改不会自动同步到 eMMC；改完可再次运行本工具刷新兜底。",
         };
         for (int i = 0; i < 4; i++) { y += text_wrap(i == 0 ? f_h2 : f_body, lines[i], 90, y, 840, i == 0 ? 38 : 34, i == 0 ? C_TXT : C_MUTED, 2) * (i == 0 ? 38 : 34); if (i == 0) y += 8; }
         fill_box((Box){ 88, 408, 848, 1 }, C_BORDER);
-        text_at(f_body, "接下来：A 关机 → 拔出 TF 系统卡 → 开机从 eMMC 启动", 90, 422, C_GREEN);
-        text_at(f_small, "保持 TF 卡插入时仍会优先从 TF 启动；TF 卡可继续作救援盘。", 90, 460, C_DIM);
+        text_at(f_body, "接下来：A 关机 → 拔 TF 系统卡 → 开机从 eMMC 启动（验完插回 TF 日常用）", 90, 422, C_GREEN);
+        text_at(f_small, "eMMC 原有系统与数据已被覆盖；TF 卡保留作主系统/救援盘。", 90, 460, C_DIM);
     } else {
         const char *detail = m->err[0] ? m->err : (fatal ? "预检未通过" : "写入或校验未完成");
         y += text_wrap(f_body, detail, 90, y, 840, 34, C_TXT, 4) * 34 + 14;

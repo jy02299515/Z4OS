@@ -35,3 +35,8 @@ Z4OS_EMMC_LOG=/tmp/emmc-prev.log /media/roms/APPS/Z4OS-EMMC-Install/z4os-emmc-in
 # 真实 KMS 一帧（需停前端；仅测试）
 Z4OS_EMMC_SHOT=/tmp/kms.bmp sh /media/roms/APPS/Z4OS-EMMC-Install/run.sh
 ```
+
+
+## 定位（2026-12-19 23:30 用户确认）
+- **以后修改仍在 TF 卡；eMMC 仅作兜底快照**（当前 eMMC = 23:24 验收版；日常 TF 启动，仅验收/兜底才拔 TF 从 eMMC 启动）。
+- **TF 后续修改不会自动同步 eMMC**；需要刷新兜底时插 TF 启动重跑本工具。成功页/README 已同步此定位；`10-success.png` 已更新。

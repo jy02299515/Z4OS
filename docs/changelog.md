@@ -1280,3 +1280,11 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - 安全复核：从 eMMC 启动时运行工具 `--check` → 正确拒绝「当前系统是从内置 eMMC 启动的…」，`check_rc=1`；确认不会 eMMC→eMMC 误刷。
 - 日志位置：完整安装日志在 ROM 卡 `APPS/Z4OS-EMMC-Install/emmc-install.log`；本次验收后已复制到 eMMC `/data/logs/emmc-install.log`（A 关机流程不会自动把本次日志带进克隆后的 eMMC `/data`，README 已说明）。
 - 验收证据：`apps/emmc-install/validation/{acceptance-emmc-install.log,acceptance-summary.txt,check-from-emmc.txt}`。
+
+
+### 2026-12-19 23:30 eMMC 定位明确：TF 为日常系统，eMMC 仅作兜底快照（用户确认）
+
+- **以后所有修改仍在 TF 系统卡上进行；eMMC 不再作为开发/更新目标，只作兜底快照**。当前 eMMC（2026-12-19 23:24 验收成功的 TF 快照）能启动即已满足兜底需求。
+- 日常从 TF 启动（插着 TF 自动优先 TF）；只有验收/兜底才拔 TF 从 eMMC 启动。**TF 后续修改不会自动同步 eMMC**；需要刷新兜底时插 TF 启动再跑一次 APPS「写入 eMMC」。
+- 工具成功页/README 同步此定位（成功页：eMMC 已写入并校验，可作为 TF 系统的兜底快照；日常仍在 TF 启动和修改；TF 后续修改不会自动同步 eMMC，改完可再次运行本工具刷新兜底）。
+- 新二进制 md5 `4d058d1dc8a6c006214b7072f8434001` + README md5 `b526e986…` 已更新到 ROM 卡 `APPS/Z4OS-EMMC-Install/`；成功页预览 `validation/10-success.png` 更新；**eMMC 未再写入**（仍为 23:24 快照）。
