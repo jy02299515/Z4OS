@@ -38,3 +38,7 @@ DejaVu Sans	系统字体	—	Bitstream Vera / 公有领域	https://dejavu-fonts.
 图标 / 占位封面 / 音效	apps/assets/	0.3.0	项目原创（AI 辅助后人工调整）	本项目	不含现有作品角色/标识；不得用官方 logo
 自检工具	apps/selftest/	随包	GPL-3.0	本项目	-
 glibc gconv (cp932/SHIFT_JIS)	apps/emulators/krkr2/lib/gconv	2.41-12+deb13u6 (Debian arm64)	LGPL-2.1 / GPL-2.0（glibc；见 glibc-gconv.copyright.txt）	https://sourceware.org/git/glibc.git / https://deb.debian.org/debian/pool/main/g/glibc/	系统 /usr/lib/gconv 为空；KrKr2-Next iconv 读 cp932 需要；GCONV_PATH 指向此处
+Moonlight (moonlight-embedded)	apps/emulators/moonlight	2.7.1 + ROCKNIX rkmpp 补丁 + Z4OS 修改	GPL-3.0		https://github.com/moonlight-stream/moonlight-embedded	PC 串流（Sunshine）；RK MPP 硬解 h264_rkmpp→NV12；补丁/构建/部署见 README.md、BUILD.md；软件页入口 z4os-app→/media/roms/APPS/Moonlight；静态链 OpenSSL/Opus/curl
+OpenSSL（静态链入 Moonlight）	apps/emulators/moonlight/licenses/openssl3.copyright.txt	3.6.5 (Debian libssl-dev 3.6.5-2 arm64)	Apache-2.0		https://www.openssl.org/	仅编译期静态库；未单独分发 .so
+Opus（静态链入 Moonlight）	apps/emulators/moonlight/licenses/opus.copyright.txt	1.6.1 (Debian libopus-dev 1.6.1-1+b1 arm64)	BSD-3-Clause		https://opus-codec.org/	仅编译期静态库
+curl（静态链入 Moonlight）	apps/emulators/moonlight/licenses/curl.COPYING.txt	8.11.1（自编静态，OpenSSL）	curl license (MIT-like)		https://curl.se/	仅编译期静态库；配置见 BUILD.md

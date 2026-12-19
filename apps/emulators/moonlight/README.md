@@ -1,0 +1,73 @@
+# Moonlight 串流（moonlight-embedded 2.7.1 + RK MPP 硬解）
+
+Z4OS 的 PC 串流入口：在掌机上以 **moonlight-embedded 2.7.1** 连接 PC 上运行的 **Sunshine**，视频经 **RK MPP 硬解（h264_rkmpp）** → DRM PRIME 下载 NV12 → SDL2（KMSDRM/GLES）全屏显示；音频经 SDL2 ALSA（设备 `default` → PipeWire）。
+
+## 来源与修改
+
+- 上游：**moonlight-stream/moonlight-embedded v2.7.1**（官方 tag）
+  - 源码：https://github.com/moonlight-stream/moonlight-embedded/releases/tag/v2.7.1
+  - 子模块（tarball 不含，需自行补）：`moonlight-common-c` @ `b126e481a195fdc7152d211def17190e3434bcce`；其 `enet` @ `dea6fb5414b180908b58c0293c831105b5d124dd`（cgutman/enet）；`SDL_GameControllerDB` 的 `gamecontrollerdb.txt`
+- **ROCKNIX 补丁**（`patches/moonlight-0001..0004`，2026-10-16，sunshineinabox；ROCKNIX GPL-2.0-or-later）：
+  - 0001 触摸屏无原生触摸修复（未使用）
+  - 0002 FFmpeg 探测到第一个能打开的解码器即停（否则硬件解码器会被软件解码覆盖）
+  - 0003 SDL 渲染 NV12/NV21 帧（rkmpp 输出格式）
+  - 0004 FFmpeg 在 Rockchip 上硬解：尝试 `h264_rkmpp`/`hevc_rkmpp`，DRM PRIME → NV12 下载
+  - 来源：https://github.com/ROCKNIX/distribution/tree/dev/projects/ROCKNIX/packages/apps/moonlight
+- **Z4OS 修改**（`patches/z4os-changes-on-v2.7.1.patch`）：
+  - 去掉 avahi/mDNS 依赖（`libgamestream/discover.c` 打桩，固定 IP 配置）
+  - SDL 音频在主线程 `SDL_Init(...| SDL_INIT_AUDIO)` 时初始化（否则音频线程里 `SDL_OpenAudioDevice` 报 "Audio subsystem is not initialized"）
+  - `MOONLIGHT_FFDEBUG=1` 打开 FFmpeg 调试日志；`MOONLIGHT_FORCE_SW=1` 跳过 rkmpp 做软件解码对照
+
+## 依赖（静态/系统）
+
+- **静态链入**（不进 NEEDED，许可文件在 `licenses/`）：
+  - OpenSSL 3.6.5（Debian `libssl-dev` 3.6.5-2 arm64，`libssl.a`/`libcrypto.a`；Apache-2.0）
+  - Opus 1.6.1（Debian `libopus-dev` 1.6.1-1+b1 arm64，`libopus.a`；BSD）
+  - curl 8.11.1（自编静态，`--with-openssl`；curl license）
+  - 另需 zstd 静态（Debian `libzstd-dev` 1.6.0，libcrypto.a 依赖）
+- **系统动态库**：SDL2 2.30.12、FFmpeg 6.1.5（**带 `--enable-rkmpp`**，`h264_rkmpp`/`hevc_rkmpp`）、ALSA、libevdev、libudev、expat、uuid、z、atomic、libmali g29p1
+- 运行环境：RK3562 / Linux 6.1.172 / Buildroot 2025.02（Z4OS）；内核 `/dev/mpp_service`、`/dev/dri/card0`
+
+## 构建（WSL 交叉，摘要）
+
+工具链：`/home/jy022/z4os/src/buildroot/output/host/bin/aarch64-buildroot-linux-gnu-gcc`，sysroot 同目录 `aarch64-buildroot-linux-gnu/sysroot`。
+
+1. 官方 v2.7.1 源码 + 子模块 → 打 `patches/moonlight-0002..0004` → 再打 `patches/z4os-changes-on-v2.7.1.patch`
+2. 依赖解包到 `debs/{ssl,opus,zstd}`；编 curl 8.11.1 静态（`--with-openssl --disable-shared --enable-static --without-libidn2 --without-nghttp2 --without-brotli --without-zstd --without-libpsl --without-librtmp --without-libssh2`；补 `-lzstd`）
+3. cmake 关键参数：`-DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64 -DCMAKE_C_COMPILER=<cross gcc> -DCMAKE_SYSROOT=<sysroot> -DCMAKE_DISABLE_FIND_PACKAGE_Rockchip=TRUE -DENABLE_X11=OFF -DENABLE_CEC=OFF -DENABLE_PULSE=OFF -DENABLE_SDL=ON -DENABLE_FFMPEG=ON`，显式指定 `OPUS_LIBRARY/OPENSSL_*_LIBRARY/CURL_LIBRARY` 为 `.a`，`CMAKE_C_STANDARD_LIBRARIES="-L<ssl/lib> -lzstd -lz -ldl -lpthread -latomic -lssl -lcrypto"`；`PKG_CONFIG_LIBDIR` 用改写为 sysroot 绝对前缀的 `.pc` 目录
+4. `cmake --install` → `bin/moonlight`、`lib/libgamestream.so.*`、`lib/libmoonlight-common.so.*`、`etc/moonlight.conf`、`share/moonlight/gamecontrollerdb.txt`
+
+## 部署（设备）
+
+```
+/apps/emulators/moonlight/
+  bin/moonlight
+  lib/libgamestream.so* libmoonlight-common.so*
+  etc/moonlight.conf
+  share/moonlight/gamecontrollerdb.txt
+  run.sh
+/media/roms/APPS/Moonlight/          # 软件页入口（z4os-app/ 拷过去）
+  config.json  icon.jpg  run.sh
+```
+
+- 配对密钥：`/data/moonlight/.cache/moonlight/{key.pem,client.pem,client.p12,uniqueid.dat}`（换 PC 重新 `moonlight pair <IP>`）
+- `run.sh`：`HOME=/data/moonlight`、`XDG_RUNTIME_DIR=/run/z4os`、`LD_LIBRARY_PATH=/apps/emulators/moonlight/lib:/usr/lib/mali/g29p1`、`SDL_VIDEODRIVER=kmsdrm`、`SDL_AUDIODRIVER=alsa`，经 `/apps/frontend/z4watch` 启动并记录 `/data/logs/game.log`
+- `etc/moonlight.conf`：`width=1024 height=768 fps=60 bitrate=12000 codec=h264 platform=sdl app=Desktop address=192.168.31.148`
+  - **面板是 1024×768（4:3）**：串流分辨率必须同为 4:3（如 1024×768）；用 1280×720 会被拉伸
+  - SDL 平台**不能**写 `audio = ...`（main.c 会直接退出）；音频走 `SDL_AUDIODRIVER=alsa`
+- 注意：`-config FILE` 已含 `address` 时**不要再在命令行传 host**（会 "Too many options"）；`moonlight -verbose stream -config /apps/emulators/moonlight/etc/moonlight.conf`
+
+## PC 端（Sunshine）
+
+- 便携版：`C:\Users\jy022\Desktop\Sunshine\sunshine.exe`（2026.914.233613）；Web UI：`https://localhost:47990`（首次设用户名/密码；本机已设置，用户名 `sunshine`）
+- 配对：设备 `moonlight pair 192.168.31.148` → 得 4 位 PIN → `https://localhost:47990/pin` 输入（新版需先选 pending pairing；API：`GET /api/pin` → `POST /api/pin {pairing_id, pin, name}`，Basic Auth）
+- 防火墙：入站 TCP 47984/47989/47990/48010、UDP 47998–48010；启动文件夹快捷方式 `Sunshine.lnk`
+- 手柄：**ViGEmBus 1.22.0** 已装（`ViGEm.ViGEmBus`；Sunshine 通过它给游戏提供虚拟 Xbox 手柄）
+- 应用列表：默认 `Desktop`（`app = Desktop`）；要直接启动老游戏可在 Sunshine Web UI 添加应用（`cmd` 指向游戏 exe）
+
+## 排查记录（2026-12-19）
+
+- 曾用 Moonlight-VPlus 6.6.0 aarch64 AppImage（Qt6）：设备缺桌面 `libGL/GLX`（Mali 只有 GLES）、缺 bash/fusermount、缺 host 库 → 放弃，改 moonlight-embedded（原生 EGL/GLES + rkmpp）
+- SDL 音频：系统 SDL2 无 pulseaudio 驱动 → `SDL_AUDIODRIVER=alsa`；并把 `SDL_INIT_AUDIO` 提前到主线程 `SDL_Init`
+- 硬解验证：日志 `Using FFmpeg decoder: h264_rkmpp`；`MOONLIGHT_FFDEBUG=1` 时可见 `mpp[...]` 及 `[h264_rkmpp]`
+- 首次串流（1024×768）：正常显示 PC 桌面；第二次（1280×720）：4:3 面板被拉伸 → 已改回 1024×768

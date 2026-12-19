@@ -30,3 +30,10 @@
 - GPL/LGPL 组件：随附声明 + 许可证全文 + 源码获取方式（`SOURCE-OFFER.md`，有效期 3 年）；自编/修改的版本请按 `SOURCE-OFFER` 索取对应源码/补丁。
 - **non-commercial 核心**（FBNeo / Genesis Plus GX / Snes9x 等）：仅限**非商业**使用；不得出售或用于商业产品/活动。
 - 发现遗漏/错误或权利人异议：请提 Issue，我们会核实并更正/移除。
+
+
+## Moonlight 串流（moonlight-embedded 2.7.1）
+
+- `apps/emulators/moonlight/`：**moonlight-embedded v2.7.1**（GPL-3.0，`licenses/moonlight-embedded.GPL-3.0.txt`），基于官方源码 + ROCKNIX 的 4 个补丁（GPL-2.0-or-later；0002/0003/0004 为 RK 硬解/NV12 渲染）+ Z4OS 修改（去 avahi、SDL 音频初始化、调试开关；见 `patches/`）。
+- 静态链入：OpenSSL 3.6.5（Apache-2.0）、Opus 1.6.1（BSD-3-Clause）、curl 8.11.1（curl license）、zstd 1.6.0（BSD）；许可/版权文件在 `apps/emulators/moonlight/licenses/`。对应源码获取方式见 `SOURCE-OFFER.md`（上游链接 + 本仓库 `patches/`、`BUILD.md`）。
+- 软件页入口：`z4os-app/`（配置 + 图标 + 启动脚本）需复制到用户卡 `/media/roms/APPS/Moonlight/`；图标由用户提供。
