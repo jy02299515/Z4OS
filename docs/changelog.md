@@ -1235,3 +1235,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **独立模拟器（PPSSPP/Flycast/Ymir/Azahar/PS2…）与 Moonlight 串流**：由 daemon 直接改 PipeWire sink → 音量键生效；它们**不显示 OSD**（app 不配合画不了；全局 OSD 要抢 DRM/Wayland 图层，不可靠）。
 - **systemd**：新增 `system/board/z4os/overlay/etc/systemd/system/z4os-volkeyd.service`（下次镜像可系统侧 enable 开机常驻，pidfile 与前端拉起不冲突）；当前镜像 rootfs 只读，由前端 `vol_daemon_spawn` 拉起（实测生效）。
 - 验证：`make dev` 零警告；`make test` + SAN 全过；FIFO 模拟：按住音量+ 1.05s → 50→55/60/65/70/75/80，松开停；按住音量- 0.7s → 80→75/70/65，松开稳定；`wpctl`/`/data/config/volume`/settings.json 同步；用户真机按键实测 50→20 生效。二进制：`z4os-ui` `2474d0004ddf78c30ab141823dce0c3c`、`z4run` `cf24b59f15e5c1ad3b024e57634343a0`、`z4os-volkeyd` `a3412256be0308cba691a6d86445f95c`。
+
+
+### 2026-12-19 22:37 DC/Saturn 退出黑屏修复（pipewire-pulse 继承 cage 管道）
+
+- **现象**：DC（Flycast，wayland/cage）按 SELECT+START 后 Flycast/`z4watch`/`z4os-run-game` 都正常退出（rc=0），但屏幕黑屏；`cage` 残留、supervisor 没打印「游戏结束」，前端没重启。
+- **根因**：cage 0.2.0 靠 primary-client 管道 HANGUP 判定「应用树全部退出」。DC 的 `run.sh`（及 Saturn 的 `saturn-ymir/run.sh`）在 cage 应用树里 `nohup /usr/bin/pipewire-pulse &` 起常驻 Pulse 兼容层；它继承了 cage 的管道写端，游戏退出后 daemon 仍活着 → cage 永远收不到 HANGUP。现场验证：kill `pipewire-pulse` 后 cage 立刻退出、supervisor 打出「游戏结束 rc=0」并重启前端。
+- **修复**：`dc-flycast/run.sh`、`saturn-ymir/run.sh`（+ `system/device/launchers/run_flycast.sh`/`run_ymir.sh` 副本）起 `pipewire-pulse` 时改用**嵌套 `sh -c`**，先 `exec N>&-` 关闭所有 fd>2（只留 0/1/2 并重定向）再 `exec nohup pipewire-pulse` → 彻底脱离应用树 fd；socket `/run/z4os/pulse/native` 仍复用，daemon 仍常驻。
+  - 坑：不能在被 sh 读着的当前脚本子 shell 里关 fd（会把脚本 fd 一起关掉，后面的 export/exec 不执行 → pulse 起不来）。
+  - 顺手：`kill_leftovers` 加 `[ -r /proc/$p/cmdline ] || continue`，消掉退出时 `/proc/.../cmdline: no such file` 噪音。
+- **验证**：真机同款 cage 命令启动 DC「鸦-Karous」；`pipewire-pulse` 存活且 fd 无 cage 管道；结束游戏后 **cage 1.25s 退出、rc=0**，无残留 cage；`pipewire-pulse` 仍存活、socket 在；重启前端 `active`；`sh -n` 通过；game.log 干净。MD5：`dc-flycast/run.sh a84ce7c017da5eb35300ebce3c8ce6bc`、`saturn-ymir/run.sh 15271fe0a87aff414873f79a2b9c05f6`。
+- 备注：这是「cage 应用树里有常驻 daemon」这一类问题的首个实例；根治应让 supervisor 在 `z4os-run-game` 退出后收尾 cage（当前 rootfs 只读，属系统侧后续项）。
