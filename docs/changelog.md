@@ -1307,3 +1307,12 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - ①「写入系统到 EMMC」描述去掉「，作为兜底快照」→「把当前 TF 系统写入 eMMC（全量写入 + 整盘校验）」。
 - 底部 B 按钮「返回前端」→「退出」，与 A「进入」呼应；提示行同步；右上角统一「Z4OS · eMMC 工具」。
 - 新二进制 md5 `8551f16a03770f3d7d710024a96609ab`，部署 ROM 卡；23 张预览更新（`validation/00-menu.png` 等）。
+
+
+### 2026-12-20 00:40 收工记录：eMMC 工具三功能验收完成 + V56 同步 + 最终状态
+
+- **eMMC 工具 v3 验收完成**：主界面三选项（写入 / 备份原 EMMC 系统 / 还原备份）；备份 PASS（00:05:26–00:14:55，COPY 445,824ms，sha `acdb4dd1…`）、还原 PASS（00:18:41–00:28:06，写 338,263ms，`RESTORE_SUCCESS`，独立 `sha256sum /dev/mmcblk0`==备份，GPT 4 分区不变，前端恢复）；主菜单简化（commit `819a5ed`，生产二进制 md5 `8551f16a…`、README `065bd8df…`、config label `eMMC 工具`）。
+- **系统侧 V56 同步**：交付包 `z4os-system-20261213.tar.gz`（23:47，2,500,792B，sha256 `f69be0e9ce8ffba9f2a1de9…`）含 fstab 去 `LABEL=BOOT/Z4OS-APPS/Z4OS-DATA` + systemd generator `z4os-follow-root`；设备 TF 根 v56（raw p2 md5 `4658d56a…`），TF 启动 `/`=mmcblk1p2、/boot=p1、/apps=p3、/data=p4；eMMC 仍 v55 快照（p2 md5 `31497873…`，整盘 SHA `acdb4dd1…` == ROM 卡备份）。
+- **当前**：ROM 卡 `APPS/Z4OS-EMMC-Install/` 工具 md5 `8551f16a…`；备份 `/media/roms/EMMC-BACKUP/emmc-system.img` 3,959,422,976B（00:14:54）+ `.info`；frontend active；工作区文档/改动日志/工作日记/待办已补全；快照 `20261220_eMMC工具v3_收工归档`。
+- **约定**：以后修改继续在 TF；eMMC 只作兜底快照，不自动同步；需要刷新兜底时插 TF 启动再跑「写入 eMMC」。备份/还原为通用整盘 raw（任意原 EMMC 系统；还原要求同容量；单槽；不含 boot0/boot1；须 TF 启动）。
+- **未尽**：v0.3.3 未发版（等用户）；还原后未重复拔 TF 冷启动（SHA 一致，冷启动已 12-19 23:24 验证）。
