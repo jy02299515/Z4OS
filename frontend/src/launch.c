@@ -9,8 +9,11 @@ void launch_game(int idx)
     /* 启动用「识别出的引擎」，显示分类用所在目录（两者可不同，比如 r18 目录里放 mkxp 游戏） */
     const char *lsys = (g->eng[0]) ? g->eng : g->sys;
     char json[4096], sh[2600], emu[320];
-    char jrom[4096], qrom[2600];
-    if (zu_json_escape(jrom, sizeof(jrom), g->rom) >= sizeof(jrom) ||
+    char jrom[4096], qrom[2600], rom_u8[2048];
+    /* launch.json 必须是严格 UTF-8 JSON：rom 字段用显示用 UTF-8（GBK 自动转码）；
+     * 真正启动仍用 launch.sh 里 zu_sh_quote(g->rom) 的原始字节路径。 */
+    utf8_display(g->rom, rom_u8, sizeof(rom_u8));
+    if (zu_json_escape(jrom, sizeof(jrom), rom_u8) >= sizeof(jrom) ||
         zu_sh_quote(qrom, sizeof(qrom), g->rom) >= sizeof(qrom)) {
         toast_set("路径过长，无法启动"); return;
     }

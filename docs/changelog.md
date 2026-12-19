@@ -1215,3 +1215,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **KRKR2 启动链修复**（提交 `75c02ec`）：有 `data.xp3` 时直接传 xp3；补 cp932 gconv（20MB，Debian glibc 2.41 arm64，GCONV_PATH）；`HOME=/data/krkr2` + 字体种子（wqy-zenhei → fonts/NotoSansCJK-Regular.ttc）+ `cd $HOME`。商业加密/补丁脚本（9-nine- 中文补丁）仍 `corrupted execution file`（游戏兼容问题，需 Wine+box64），纯文本 startup.tjs 测试正常。
 - **质量**（提交 `4644cd7`）：删除 `z4os.h` 124 个兼容宏 + `prewarm_done`（11935→4905 字节）；39 文件 1503 处改函数内局部状态指针（193 个 `z4s_*`）；移除 5 处 `Z4OS_NO_COMPAT_MACROS`；`z4run_ring` drop 统计按 `frames - i` 计未入队帧并补多帧丢弃单测；顺手消 `library.c` -Wrestrict。`make dev` 零警告；`make test` + SAN 全过。
 - 版本号：`0.3.1 → 0.3.2`（关于页/系统信息/设置页）；发布说明 `docs/release-notes-v0.3.2-short.md`。
+
+
+---
+
+## 未发布（v0.3.2 之后，2026-12-19）
+
+- **软件调色回退：`aa_circle()` 走 `gcol()`**：入口先 `color = gcol(color)`（与 `setc`/`card_border` 一致），缓存 key 用映射后颜色；`gfx_cache_reset()` 同步清 `circs`。纯软件亮度/伽马回退时圆点（首页分页点、机种色点、HUD 键位点）随全局变暗。
+- **JSON 严格 UTF-8**：`zu_json_escape()` 严格校验 UTF-8 序列（拒绝超长/代理区/越界/截断），非法字节 → U+FFFD（`EF BF BD`），合法 UTF-8 原样；`launch.c`/`apps_scan.c` 写 `launch.json` 的 `rom` 字段前用 `utf8_display()` 把 GBK 路径转 UTF-8（可读），`launch.sh` 仍用 `zu_sh_quote()` 的原始字节路径（启动不受影响）。
+- 单测 `test_util` 新增 GBK/混合/截断/超长/代理区/越界/合法 4 字节/缓冲边界用例；`make dev` 零警告；`make test` + `SAN=1` 全过。
+- 二进制：`z4os-ui` md5 `fbd85b51e5f2439ca692f42c98a9f847`（465640B，版本号仍 0.3.2）；已部署设备 + 仓库 `apps/frontend/z4os-ui` 同步；截图烟测 OK。

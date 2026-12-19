@@ -43,6 +43,32 @@ static void test_sh_quote(void)
     CHECK(zu_sh_quote(NULL, 0, "abc") == 5);
 }
 
+/* 严格 UTF-8 校验（测试用；拒绝超长/代理区/越界/截断） */
+static int utf8_ok(const char *s)
+{
+    const unsigned char *p = (const unsigned char *)s;
+    while (*p) {
+        if (*p < 0x80) { p++; continue; }
+        unsigned char c = *p; size_t n;
+        if (c >= 0xC2 && c <= 0xDF) { n = 2; if (p[1] < 0x80 || p[1] > 0xBF) return 0; }
+        else if (c >= 0xE0 && c <= 0xEF) {
+            n = 3; unsigned char b = p[1];
+            if (b < 0x80 || b > 0xBF) return 0;
+            if (c == 0xE0 && b < 0xA0) return 0;
+            if (c == 0xED && b > 0x9F) return 0;
+            if (p[2] < 0x80 || p[2] > 0xBF) return 0;
+        } else if (c >= 0xF0 && c <= 0xF4) {
+            n = 4; unsigned char b = p[1];
+            if (b < 0x80 || b > 0xBF) return 0;
+            if (c == 0xF0 && b < 0x90) return 0;
+            if (c == 0xF4 && b > 0x8F) return 0;
+            if (p[2] < 0x80 || p[2] > 0xBF || p[3] < 0x80 || p[3] > 0xBF) return 0;
+        } else return 0;
+        p += n;
+    }
+    return 1;
+}
+
 static void test_json_escape(void)
 {
     char o[256];
@@ -61,6 +87,37 @@ static void test_json_escape(void)
 
     n = zu_json_escape(o, sizeof o, "");
     CHECK(n == 0); CHECK(o[0] == 0);
+
+    /* 非法 UTF-8（GBK 路径字节）：逐个替换为 U+FFFD，输出必须是合法 UTF-8 JSON 字符串 */
+    n = zu_json_escape(o, sizeof o, "\xC4\xE3\xBA\xC3");          /* GBK "你好" */
+    CHECK(n == 12);
+    CHECK(!strcmp(o, "\xEF\xBF\xBD\xEF\xBF\xBD\xEF\xBF\xBD\xEF\xBF\xBD"));
+    CHECK(utf8_ok(o));
+
+    /* 混合：ASCII + 合法 UTF-8（中）+ 非法字节 + ASCII */
+    n = zu_json_escape(o, sizeof o, "A\xE4\xB8\xAD\xC4\xE3z");
+    CHECK(n == 1 + 3 + 6 + 1);
+    CHECK(!strcmp(o, "A\xE4\xB8\xAD\xEF\xBF\xBD\xEF\xBF\xBDz"));
+    CHECK(utf8_ok(o));
+
+    /* 截断序列 / 超长编码 / 代理区 / >U+10FFFF：都不得原样透传 */
+    n = zu_json_escape(o, sizeof o, "\xE4\xB8");
+    CHECK(n == 6 && !strcmp(o, "\xEF\xBF\xBD\xEF\xBF\xBD") && utf8_ok(o));
+    n = zu_json_escape(o, sizeof o, "\xC0\xAF");
+    CHECK(n == 6 && !strcmp(o, "\xEF\xBF\xBD\xEF\xBF\xBD") && utf8_ok(o));
+    n = zu_json_escape(o, sizeof o, "\xED\xA0\x80");
+    CHECK(n == 9 && utf8_ok(o));
+    n = zu_json_escape(o, sizeof o, "\xF4\x90\x80\x80");
+    CHECK(n == 12 && utf8_ok(o));
+
+    /* 合法 4 字节 UTF-8 原样通过 */
+    n = zu_json_escape(o, sizeof o, "\xF0\x9F\x98\x80");
+    CHECK(n == 4 && !strcmp(o, "\xF0\x9F\x98\x80") && utf8_ok(o));
+
+    /* 非法字节替换也需要空间：tiny 放不下就置空并返回所需长度 */
+    char tiny2[3] = "zz";
+    n = zu_json_escape(tiny2, sizeof tiny2, "\xC4");
+    CHECK(n == 3 && tiny2[0] == 0);
 
     char tiny[4] = "zzz";
     n = zu_json_escape(tiny, sizeof tiny, "a\"b");

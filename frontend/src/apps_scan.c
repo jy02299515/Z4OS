@@ -272,8 +272,10 @@ void scan_library(void)
 void launch_script(const char *script, const char *needs)
 {
     char json[4096], sh[2600];
-    char jscript[4096], qscript[2600];
-    if (zu_json_escape(jscript, sizeof(jscript), script) >= sizeof(jscript) ||
+    char jscript[4096], qscript[2600], script_u8[2048];
+    /* JSON 的 rom 字段用 UTF-8 显示路径（GBK 自动转码）；launch.sh 仍用原始字节 script */
+    utf8_display(script, script_u8, sizeof(script_u8));
+    if (zu_json_escape(jscript, sizeof(jscript), script_u8) >= sizeof(jscript) ||
         zu_sh_quote(qscript, sizeof(qscript), script) >= sizeof(qscript)) {
         toast_set("路径过长，无法启动"); return;
     }

@@ -241,6 +241,7 @@ void shadow_side(R r, int radius, int spread, int alpha)
 
 void aa_circle(int cx, int cy, int r, Uint32 color)
 {
+    color = gcol(color);   /* Z4OS: 软件亮度/伽马回退时圆点也要随全局变暗（与 setc/card_border 一致） */
     SDL_Texture *t = NULL;
     int ci = -1;
     for (int i = 0; i < ncircs; i++)
@@ -352,6 +353,9 @@ static void gfx_cache_reset(void)
     ncards = 0;
     for (int i = 0; i < ngrads; i++) if (grads[i].t) { SDL_DestroyTexture(grads[i].t); grads[i].t = NULL; }
     ngrads = 0;
+    /* 圆点纹理按 gcol() 映射后的颜色缓存：调亮度/伽马后清掉旧映射颜色 */
+    for (int i = 0; i < ncircs; i++) if (circs[i].t) { SDL_DestroyTexture(circs[i].t); circs[i].t = NULL; }
+    ncircs = 0;
 }
 
 void color_apply(void)
