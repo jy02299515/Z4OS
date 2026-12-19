@@ -1,0 +1,24 @@
+== Z4OS eMMC real install acceptance — 2026-12-19 ==
+Run: 23:16:48 UI start; 23:16:59 INSTALL_CHILD start; 23:22:31 COPY_DONE (331,980 ms);
+     23:24:12 VERIFY_DONE (72,827 ms); 23:24:12 INSTALL_SUCCESS; 23:24:16 POWEROFF.
+Log: acceptance-emmc-install.log (1996 lines; 1x INSTALL_SUCCESS).
+
+== After reboot (booted from eMMC, TF card removed, ROM card inserted) ==
+root: /dev/mmcblk0p2 (squashfs); /boot=/dev/mmcblk0p1 (vfat); /apps=/dev/mmcblk0p3 (ext4); /data=/dev/mmcblk0p4 (ext4)
+ROM card: /dev/mmcblk2p1 on /media/roms (exfat)
+frontend=active, ui=895, volkeyd=939
+GPT: 4 partitions unchanged (boot 24576..286719, system 286720..2646015, apps 2646016..6316031, data 6316032..7733214); disk GUID 6363bc3d-f89c-4b1c-8d95-aed95f2916be preserved
+boot log: init start boot=/dev/mmcblk0p1; 尝试挂载 /dev/mmcblk0p2; 已挂载; switch_root -> /dev/mmcblk0p2
+
+== Safety: running tool from eMMC boot ==
+2026-12-19 23:25:31 PREFLIGHT_FAIL: 当前系统是从内置 eMMC 启动的（root=/dev/mmcblk0p2），不能再写 eMMC。请插入 TF 系统卡并从 TF 启动后运行本工具。
+Z4OS eMMC installer --check
+root=/dev/mmcblk0p2 boot=/dev/mmcblk0p1 apps=/dev/mmcblk0p3 data=/dev/mmcblk0p4
+source=/dev/mmcblk1 sectors=0 copy_bytes=3959422976
+target=/dev/mmcblk0 sectors=0 expected=7733248
+error=当前系统是从内置 eMMC 启动的（root=/dev/mmcblk0p2），不能再写 eMMC。请插入 TF 系统卡并从 TF 启动后运行本工具。
+power: ac=1 usb=0 present=1 battery=44% status=Charging
+RESULT=FAIL
+check_rc=1
+
+== eMMC /data/logs/emmc-install.log now updated with real log (copied from ROM card after boot) ==

@@ -1,0 +1,9 @@
+2026-12-19 23:25:31 PREFLIGHT_FAIL: 当前系统是从内置 eMMC 启动的（root=/dev/mmcblk0p2），不能再写 eMMC。请插入 TF 系统卡并从 TF 启动后运行本工具。
+Z4OS eMMC installer --check
+root=/dev/mmcblk0p2 boot=/dev/mmcblk0p1 apps=/dev/mmcblk0p3 data=/dev/mmcblk0p4
+source=/dev/mmcblk1 sectors=0 copy_bytes=3959422976
+target=/dev/mmcblk0 sectors=0 expected=7733248
+error=当前系统是从内置 eMMC 启动的（root=/dev/mmcblk0p2），不能再写 eMMC。请插入 TF 系统卡并从 TF 启动后运行本工具。
+power: ac=1 usb=0 present=1 battery=44% status=Charging
+RESULT=FAIL
+check_rc=1

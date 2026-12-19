@@ -103,7 +103,13 @@ TF 的 4 个分区正好排到 eMMC 的 `last_usable = 7,733,214`；所以数据
 - **通用性（更大 eMMC）**：host 测试用 **59.5 GiB 目标（124,735,488 扇区，比源 TF 还大）**重建成功 → 回读校验 PASS、`sgdisk -v` 无问题、4 分区不变、剩余 55.8 GiB 空闲；过小目标（7,000,000 扇区）被正确拒绝；UI 增加 `01b-preflight-ok-large-emmc` 预览。
 - **真实 KMS 窗口冒烟**：`Z4OS_EMMC_SHOT` 在 kmsdrm 下渲染预检页并保存 BMP（`validation/kms-preflight-live.*`）。
 - **界面全状态预览**：`--preview` 生成 10 张 BMP（preflight ok / no-power / arming / writing / writing-stall / flushing-stall / verifying / failure / fatal / success），见 `validation/*.png`。
-- ⚠️ **真实写 eMMC 的最终验收尚未执行**（会覆盖 eMMC 内现有系统与全部数据；需要用户确认/在真机执行）。首次实机写入时请确认：`validation/` 之外保留 `/data/logs/emmc-install.log` 与 `emmc-install.log`（ROM 卡工具目录）。
+- ✅ **真实写入 + 拔 TF 冷启动验收成功（2026-12-19 23:16–23:24）**：
+  - 安装日志：`validation/acceptance-emmc-install.log`（完整）、`acceptance-summary.txt`
+  - 时间：`INSTALL_CHILD` 23:16:59 开始 → `COPY_DONE` 23:22:31（331,980 ms，3,959,422,976 字节）→ `VERIFY_DONE` 23:24:12（72,827 ms，整盘回读一致）→ `INSTALL_SUCCESS` → 23:24:16 关机
+  - 冷启动：`/boot/z4os-boot.log` 显示 `boot=/dev/mmcblk0p1 → 挂载 /dev/mmcblk0p2 → switch_root -> /dev/mmcblk0p2`；/ = `mmcblk0p2`、/boot=p1、/apps=p3、/data=p4；TF 系统卡已拔，ROM 卡在 `mmcblk2p1`；前端 active
+  - eMMC GPT：4 分区起止/大小与源一致，磁盘 GUID `6363bc3d-…` 保留；`--check` 从 eMMC 启动时正确拒绝（`当前系统是从内置 eMMC 启动的…`，`check_rc=1`）
+  - 完整安装日志在 ROM 卡 `APPS/Z4OS-EMMC-Install/emmc-install.log`（推荐取这里）；本次验收后已把真实日志复制到 eMMC `/data/logs/emmc-install.log`（一般 A 关机流程不会自动带进 eMMC `/data`，见下）
+- **日志位置说明**：ROM 卡工具目录 `emmc-install.log` 是完整日志；`run.sh` 返回前端时会尝试复制到 `/data/logs/emmc-install.log`，但按 A 关机时 / 克隆后的 eMMC `/data` 可能没有本次日志（克隆发生在日志生成之前）——以 ROM 卡日志为准。
 
 ---
 

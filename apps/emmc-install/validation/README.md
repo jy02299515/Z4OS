@@ -1,6 +1,6 @@
 # Z4OS 写入 eMMC — 验证记录（2026-12-19）
 
-全部验证均**未写 eMMC**（保护 ROCKNIX 兜底；真实写入验收待用户确认/执行）。
+2026-12-19 23:16–23:24 已完成一次**真实写 eMMC + 拔 TF 冷启动验收并成功**（见下）；此前各项只读/模拟验证仍保留作为保护措施证据。
 
 | 验证 | 结果 | 记录 |
 |---|---|---|
@@ -13,7 +13,11 @@
 | 界面全状态预览（软件渲染，与 KMS 同一 `render_model`） | 11 张：preflight-ok / **preflight-ok-large-emmc** / nopower / arming / writing / writing-stall / flushing-stall / verifying / failure / fatal / success | `01..10-*.png` + `01b-*.png` |
 | 启动链只读核对 | initramfs `/init` 找根：mmcblk2p2→mmcblk1p2→**mmcblk0p2**；boot 分区候选含 **mmcblk0p1**；不依赖 TF 身份 | （见工作区文档） |
 
-未执行：**真实写 eMMC + 拔 TF 从 eMMC 冷启动**（会覆盖 eMMC 内现有系统与全部数据；需用户确认后执行）。
+## 真机验收（2026-12-19 23:16–23:24）— PASS
+- 实际运行工具写入 eMMC：`COPY_DONE` 331,980 ms、`VERIFY_DONE` 72,827 ms、`INSTALL_SUCCESS`、关机；完整日志 `acceptance-emmc-install.log`，摘要 `acceptance-summary.txt`。
+- 拔 TF 系统卡冷启动成功：`/`=`mmcblk0p2`、/boot=p1、/apps=p3、/data=p4；`/boot/z4os-boot.log` `switch_root -> /dev/mmcblk0p2`；前端 active；ROM 卡仍在 `mmcblk2p1`。
+- eMMC GPT 4 分区与源一致，磁盘 GUID 保留；从 eMMC 启动时 `--check` 正确拒绝（`check-from-emmc.txt`）。
+- 备注：真实日志保存在 ROM 卡工具目录；验收后已复制到 eMMC `/data/logs/emmc-install.log`。
 
 ## 复现
 ```sh

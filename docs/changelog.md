@@ -1269,3 +1269,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **提示去 ROCKNIX 化**：预检警告改为「eMMC 内现有系统与全部数据将被替换，无法恢复。」；成功页/失败提示同步改为通用措辞（不再假设兜底系统是 ROCKNIX）。README/validation 文档同步。
 - UI 动态显示实际 eMMC 容量（如 `内置 eMMC /dev/mmcblk0 · 59.48 GiB`、`124735488 扇区 · 59.48 GiB（≥ 最小 3776 MiB，GPT 按实际容量适配）`）；新增 `01b-preflight-ok-large-emmc` 预览。
 - 验证：host GPT 测试新增 **59.5GiB 目标（比源 TF 大）** → 重建/回读/负例 PASS、`sgdisk -v` 无问题、4 分区不变、55.8GiB 空闲；过小目标 7,000,000 扇区正确拒绝；当前机 `--check` READY（7733248 扇区、AC 35% Charging）；新二进制 KMS 冒烟 rc=0、前端恢复 active。二进制 md5 `beea18ee3c8f757e285642d93130eac0`（ROM 卡 + 仓库）。
+
+
+### 2026-12-19 23:25 写入 eMMC 工具真机验收成功（TF→eMMC 全量克隆 + 冷启动）
+
+- 实机操作：从 TF 启动 → ROM 卡 APPS「写入 eMMC」→ 确认 + 按住 A → 写入/校验 → A 关机 → 拔 TF 系统卡 → 开机。
+- 日志（`apps/emmc-install/validation/acceptance-emmc-install.log`）：23:16:59 `INSTALL_CHILD` → 23:22:31 `COPY_DONE`（331,980 ms，3,959,422,976 字节）→ 23:24:12 `VERIFY_DONE`（72,827 ms，整盘回读一致）→ `INSTALL_SUCCESS`（eMMC GPT 回读校验通过）→ 23:24:16 关机。
+- 冷启动成功：`/boot/z4os-boot.log`：`boot=/dev/mmcblk0p1 → 挂载 /dev/mmcblk0p2 → switch_root -> /dev/mmcblk0p2`；`/`=`mmcblk0p2`、/boot=p1、/apps=p3、/data=p4；TF 系统卡已拔，ROM 卡 `mmcblk2p1`；前端 active、volkeyd 在。
+- eMMC GPT：4 分区（boot 24576..286719 / system 286720..2646015 / apps 2646016..6316031 / data 6316032..7733214）与源一致，磁盘 GUID `6363bc3d-f89c-4b1c-8d95-aed95f2916be` 保留，标签/UUID 保留。
+- 安全复核：从 eMMC 启动时运行工具 `--check` → 正确拒绝「当前系统是从内置 eMMC 启动的…」，`check_rc=1`；确认不会 eMMC→eMMC 误刷。
+- 日志位置：完整安装日志在 ROM 卡 `APPS/Z4OS-EMMC-Install/emmc-install.log`；本次验收后已复制到 eMMC `/data/logs/emmc-install.log`（A 关机流程不会自动把本次日志带进克隆后的 eMMC `/data`，README 已说明）。
+- 验收证据：`apps/emmc-install/validation/{acceptance-emmc-install.log,acceptance-summary.txt,check-from-emmc.txt}`。
