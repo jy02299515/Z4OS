@@ -1288,3 +1288,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - 日常从 TF 启动（插着 TF 自动优先 TF）；只有验收/兜底才拔 TF 从 eMMC 启动。**TF 后续修改不会自动同步 eMMC**；需要刷新兜底时插 TF 启动再跑一次 APPS「写入 eMMC」。
 - 工具成功页/README 同步此定位（成功页：eMMC 已写入并校验，可作为 TF 系统的兜底快照；日常仍在 TF 启动和修改；TF 后续修改不会自动同步 eMMC，改完可再次运行本工具刷新兜底）。
 - 新二进制 md5 `4d058d1dc8a6c006214b7072f8434001` + README md5 `b526e986…` 已更新到 ROM 卡 `APPS/Z4OS-EMMC-Install/`；成功页预览 `validation/10-success.png` 更新；**eMMC 未再写入**（仍为 23:24 快照）。
+
+
+### 2026-12-20 00:31 eMMC 工具 v3：主界面三选项 + 备份原 EMMC 系统到 ROM 卡 + 还原备份（通用整盘镜像）
+
+- **主界面 3 选项**：写入系统到 EMMC / 备份 EMMC 系统到 ROM 卡 / 还原备份系统；十字键选择、A 进入、B 返回；APPS 入口 label 改为「eMMC 工具」。
+- **备份（②）**：通用整盘镜像（任意原 EMMC 系统/分区布局，不解析/不要求 GPT）：TF 启动且 eMMC 离线 → 读 `/dev/mmcblk0` 全部容量（本机 3,959,422,976B）→ 写 ROM 卡 `/media/roms/EMMC-BACKUP/emmc-system.img`（+ `.info` v2：bytes/emmc_sectors/sha256/created）→ 回读 SHA-256 → 元数据 → 才替换旧备份（失败保留旧备份、清理 tmp）；ROM 空间/AC/锁/确认/按住 A 1.5s 保护；单备份槽。
+- **还原（③）**：先校验备份元数据/大小/SHA-256（不通过绝不写）→ 要求 eMMC 容量扇区==备份 → `O_RDWR|O_EXCL` → 整盘 raw 写回（不重建 GPT）→ `fsync`+`BLKFLSBUF` → 回读整盘 SHA-256 == 备份 → 成功；失败提示勿从 eMMC 启动、保持 TF 可重试。
+- **SHA-256**：新增 `emmc_sha256.c/h`（host 测试 OK）；新增备份/还原子进程、元数据、通用预检、主菜单/确认/运行/结果界面、D-pad 输入、预览 23 张。
+- **实测**（`-DEMC_AUTO_TEST` 测试构建，生产二进制不含钩子）：备份 PASS 00:05:26–00:14:55（COPY_DONE 445,824ms；BACKUP_SUCCESS；sha `acdb4dd1…`）；还原 PASS 00:18:41–00:28:06（备份 SHA 校验 104s；写 eMMC 338,263ms；RESTORE_SUCCESS；独立 `sha256sum /dev/mmcblk0`==备份 SHA；GPT 4 分区不变；UI exit 0；前端恢复 active）。
+- **限制**：还原要求 eMMC 容量与备份完全一致；单备份槽；镜像不含 `mmcblk0boot0/1` 硬件分区；备份大小=eMMC 实际容量，大 eMMC 需 ROM 卡空间足够；备份/还原须从 TF 启动（eMMC 离线）。
+- 生产二进制 md5 `1c59ca0156318974ca1aca26fe4eaf68`、README `d5133763…`、config label=eMMC 工具，均已部署 ROM 卡；证据 `apps/emmc-install/validation/`。

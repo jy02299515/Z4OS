@@ -1,6 +1,9 @@
-# Z4OS 写入 eMMC（ROM 卡 APPS 小工具）
+# Z4OS eMMC 工具（写入 / 备份 / 还原）— ROM 卡 APPS
 
-把**当前 TF 系统卡上的 Z4OS 完整克隆到内置 eMMC**，并做整盘回读校验与 eMMC 尺寸的 GPT 重建。
+内置 eMMC 的兜底快照工具，**主界面 3 个选项**：
+1. **写入系统到 EMMC** —— 把当前 TF Z4OS 完整写入内置 eMMC 作为兜底快照（整盘回读校验 + eMMC 尺寸 GPT 适配）
+2. **备份 EMMC 系统到 ROM 卡** —— 把 eMMC 内**原系统整盘**（任意系统/分区布局）备份成 ROM 卡镜像（SHA-256 校验）
+3. **还原备份系统** —— 把 ROM 卡整盘镜像原样写回 eMMC（要求容量与备份完全一致）
 工具放在 ROM 卡 `APPS/Z4OS-EMMC-Install/`，**不需要时直接删掉整个文件夹即可**（不改系统、不装服务、不写 rootfs）。
 
 > **定位：eMMC = TF 系统的兜底快照。** 以后日常修改/启动仍在 **TF 系统卡** 上进行（插着 TF 时会优先从 TF 启动）；eMMC 只用于**兜底/验收**（当前 eMMC 是 2026-12-19 23:24 验收成功的 TF 快照）。**TF 上的后续修改不会自动同步到 eMMC**——需要刷新兜底时，插着 TF 启动并再运行本工具即可。
@@ -10,18 +13,46 @@
 
 ---
 
-## 用法
+## 用法（主界面 3 选项）
 
-1. **保持 TF 系统卡插入**（当前 Z4OS 就在它上面运行），插好 **ROM 卡**，接上**外接电源**。
-2. 进入前端 **APPS** → 选择 **「写入 eMMC」**。
-3. 预检页会显示源/目标/容量/警告与安全预检结果（外接电源未接时 A 不可用，接上后自动变绿）。
-4. 按 **A** 进入再次确认 → **按住 A 1.5 秒**才开始写入（提前松开或按 B 取消）。
-5. 写入 + 整盘回读校验 + GPT 适配校验全部完成后，出现「写入完成」。
-6. 写入校验成功后：eMMC 即成为 TF 系统的**兜底快照**。**日常继续用 TF 卡启动与修改**（插着 TF 自动优先 TF）；需要验收/兜底时才按 **A 关机 → 拔 TF 系统卡 → 开机从 eMMC 启动**（BOOT / Z4OS-APPS / Z4OS-DATA 那张；ROM 卡可保留）。
-7. TF 上的后续修改**不会自动同步**到 eMMC；要刷新兜底时，插着 TF 启动再运行本工具（会重新全量写入+校验）。若失败：按 B 回前端（TF 卡未被修改）。**不要从 eMMC 启动**，保持 TF 卡插入，可重新运行本工具。
+进入前端 **APPS** → 选择 **「eMMC 工具」**（APPS 入口名；旧称「写入 eMMC」）→ 出现主界面：`① 写入系统到 EMMC / ② 备份 EMMC 系统到 ROM 卡 / ③ 还原备份系统`。
+**十字键上下选择，A 进入，B 返回前端**（在子页面 B 返回主菜单）。
 
-> 写入/校验期间**不能取消**（只有断电/致命 I/O/信号才会中止）；页面会提示不要断电、不要拔卡。
-> 页面进度来自**实际写入/回读字节数**，`fsync` 等落盘等待超过 3 秒会显示"设备仍在处理 I/O…已 N 秒未更新进度"，不伪造进度、不跳 100%。
+> 三个任务都要求：**从 TF 系统卡启动**（eMMC 离线）、**插好 ROM 卡**、**接上外接电源**；预检页实时显示电源/容量/检查结果（未接外接电源时 A 不可用，接上后自动变绿）。
+> 正式开始前：**按 A 进入确认页 → 再次按 A 上膛 → 按住 A 1.5 秒**（提前松开或按 B 取消）。
+
+### ① 写入系统到 EMMC（TF → eMMC，Z4OS 兜底快照）
+1. 主菜单选 **① 写入系统到 EMMC** → 预检页（源 = 当前 TF Z4OS；目标 = 内置 eMMC）
+2. **按 A → 再次确认 → 按住 A 1.5 秒**开始写入
+3. 6 阶段：验证系统 → 冻结数据 → 写入 eMMC → 刷新缓存 → 整盘校验 → 适配并检查 GPT；全程真实进度，不可取消
+4. 成功后：eMMC 即成为 TF 系统的**兜底快照**。**日常继续用 TF 卡启动与修改**（插 TF 自动优先 TF）；需要验收/兜底时才 **A 关机 → 拔 TF 系统卡 → 开机从 eMMC 启动**（ROM 卡可保留）；按 B 返回主菜单
+5. TF 后续修改**不会自动同步** eMMC；刷新兜底时插 TF 启动再跑一次 ①（全量写入+校验）
+6. 失败：B 返回主菜单（TF 未被修改）；**不要从 eMMC 启动**，保持 TF，可重跑 ①
+
+### ② 备份 EMMC 系统到 ROM 卡（通用整盘镜像，原 EMMC 任意系统）
+1. 插着 TF 启动（eMMC 离线；**不要从 eMMC 启动**），插好 ROM 卡、接外接电源
+2. 主菜单选 **② 备份 EMMC 系统到 ROM 卡** → 确认页显示 eMMC 实际容量、备份文件、已有备份、ROM 可用空间
+3. **按 A → 再次确认 → 按住 A 1.5 秒**开始
+4. 5 阶段：验证系统 → 读取 EMMC 并写入备份 → 校验备份 → 写入元数据 → 完成检查
+5. 成功后：`/media/roms/EMMC-BACKUP/emmc-system.img` + `emmc-system.info`（format v2：bytes/emmc_sectors/sha256/created）
+   - 备份到 **eMMC 整盘原始字节**：任意系统 / GPT / MBR / 分区布局都能备份（不要求是 Z4OS，不解析分区表）
+   - 先写 `.tmp` → 回读 SHA-256 校验 → 写元数据 → 全部通过才替换旧备份；**失败/中止旧备份保持不变**，临时文件清理
+   - 旧备份存在时需同时容纳新旧备份（ROM 卡剩余空间需 ≥ 新备份 + 旧备份 + 256MiB）
+6. 成功后 A 返回主菜单 / B 返回前端；备份在 ROM 卡上，可拷到 PC 保存
+
+### ③ 还原备份系统（ROM 卡整盘镜像 → eMMC，任意原系统）
+1. 插着 TF 启动（eMMC 离线），插好带备份的 ROM 卡、接外接电源
+2. 主菜单选 **③ 还原备份系统** → 确认页显示备份文件/时间/大小（bytes·源 eMMC 扇区）、目标 eMMC 容量、SHA-256 校验说明
+3. **按 A → 再次确认 → 按住 A 1.5 秒**开始
+4. 6 阶段：验证系统 → 校验备份 → 写入 eMMC → 刷新缓存 → 整盘校验 → 完成检查
+5. **安全判据**：
+   - 备份元数据完整、备份文件大小 == bytes、**备份 SHA-256 与元数据一致**（不通过绝不写 eMMC）
+   - **当前 eMMC 容量必须与备份源 eMMC 扇区数完全一致**（整盘 raw 镜像原样写回，不重排 GPT/分区表；容量不同直接拒绝，绝不冒险）
+   - `O_RDWR|O_EXCL` 独占 eMMC；整盘写入 → `fsync`+`BLKFLSBUF` → **回读整盘 SHA-256 与备份一致** → 才成功
+6. 成功后：eMMC 已还原为备份系统（原系统全部内容，逐字节一致），**TF 未被修改**；可 **A 关机 → 拔 TF → 从 eMMC 启动验证/兜底**；B 返回主菜单
+
+> 三个任务：写入/校验期间**不能取消**（只有断电/致命 I/O/信号才会中止）；页面提示不要断电、不要拔卡。
+> 页面进度来自**实际读取/写入/回读字节数**，`fsync` 等落盘等待超过 3 秒会显示"设备仍在处理 I/O…已 N 秒未更新进度"，不伪造进度、不跳 100%。
 
 ---
 
@@ -46,6 +77,21 @@
 TF 的 4 个分区正好排到 eMMC 的 `last_usable = 7,733,214`；所以数据布局不变，只需把 GPT 的备份表/尺寸字段改成 eMMC 尺寸。
 
 ---
+
+## 备份 / 还原（通用整盘镜像）与三任务的区别
+
+| 任务 | 源 | 目标 | 要求 eMMC 内容 | 是否改 eMMC |
+|---|---|---|---|---|
+| ① 写入系统到 EMMC | TF Z4OS（标准 4 分区） | eMMC（≥ 3776MiB） | 任意（会被覆盖） | 是（整盘写 3.77GiB + GPT 适配） |
+| ② 备份 EMMC 系统到 ROM 卡 | eMMC 整盘（`/dev/mmcblk0` 全部容量） | ROM 卡 `EMMC-BACKUP/emmc-system.img` | **任意系统/布局** | 否（只读） |
+| ③ 还原备份系统 | ROM 卡整盘镜像 | eMMC 整盘（**容量必须与备份一致**） | 被备份覆盖 | 是（整盘 raw 写回） |
+
+- **镜像格式（备份）**：完整读取 eMMC 全部扇区（`sectors × 512` 字节；本机 3,959,422,976 字节 / 3.69GiB），**不含** eMMC 独立硬件分区 `mmcblk0boot0/boot1`（通常为空/未使用；本工具不读写它们）。
+- **元数据** `/media/roms/EMMC-BACKUP/emmc-system.info`：`format=z4os-emmc-backup-v2`、`bytes=`、`emmc_sectors=`、`sha256=`、`created=`。
+- **单备份槽**：新备份成功后才替换旧备份；还原总是使用当前这一份。
+- **为什么还原要求容量完全一致**：备份是任意系统的整盘镜像（GPT/MBR/引导区/分区表原样）；不同容量 eMMC 的备份/还原若强行重排分区表，可能让原系统无法启动。因此容量不同直接拒绝（提示备份来自 N 扇区、当前 M 扇区），绝不写。
+- **备份大小 = eMMC 实际容量**：更大的 eMMC（8G/16G/32G/64G…）备份文件相应更大，请确保 ROM 卡空间足够（预检/子进程都会检查；空间不足明确拒绝，不写半份）。
+- **备份/还原不要求 eMMC 是 Z4OS 布局**：可在其他机器的原系统（如 ROCKNIX 等）上先用 ② 备份原 EMMC，再 ① 写入 Z4OS 作为兜底；要回到原系统时 ③ 还原。①（写入 Z4OS）仍只支持标准 Z4OS 4 分区 TF → eMMC。
 
 ## 保护措施（重点）
 
@@ -82,6 +128,13 @@ TF 的 4 个分区正好排到 eMMC 的 `last_usable = 7,733,214`；所以数据
 4. **回读校验目标 GPT/MBR**：生成的 MBR 与预期逐字节一致、主/备 GPT 头 CRC 正确、entries 与源逐字节一致且 CRC 正确、磁盘 GUID/分区 GUID 未变、4 分区起止正确、`last_usable=target-34`、备份 entries 与主表一致。全部通过才显示"写入完成"。
 5. **成功页**：明确下一步（A 关机 → 拔 TF 系统卡 → 开机从 eMMC 启动），并提醒 eMMC 原有系统与数据已被覆盖、TF 卡可留作救援盘。
 
+### D. 备份 / 还原的保护
+
+- **备份**：仅 TF 启动（eMMC 离线）；eMMC 未被挂载/swap/holder/其它进程占用、非只读；只读打开 eMMC（`O_RDONLY`），**不修改 eMMC**；先写 `emmc-system.img.tmp`，回读 SHA-256 与读取数据一致、元数据落盘后，才 rename 替换旧备份（失败保留旧备份、清理临时文件）；空间不足/ROM 卡不可写/电源缺失直接拒绝。
+- **还原**：仅 TF 启动（eMMC 离线）；`O_RDWR|O_EXCL` 独占 eMMC；先校验备份元数据、文件大小、**备份 SHA-256**（不通过**不写 eMMC**）；要求 eMMC 容量与备份完全一致；整盘写 → `fsync`+`sync`+`BLKFLSBUF` → **回读整盘 SHA-256** 与备份一致；任何失败明确提示"eMMC 可能未完成，勿从 eMMC 启动，保持 TF 卡可重试"；**绝不把失败报成功**。
+- **不冻结 TF**（备份/还原只读 ROM 卡/eMMC，不读 TF 数据分区）：TF 系统无需冻结；eMMC 全程离线、不在挂载状态。
+- 三个任务共用：AC 三处检查+运行中监控、双确认+按住 A 1.5s、单实例锁、子进程 `PR_SET_PDEATHSIG`、失败不报成功、全程日志。
+
 ### 失败/异常后的恢复
 
 - **任何失败/中止**：TF 系统卡都未被修改，继续插着 TF 就能正常启动 Z4OS；保持 TF 插入（会优先从 TF 启动），重新运行本工具即可重试（从头全量写入+校验，不依赖 eMMC 之前的状态）。
@@ -102,7 +155,10 @@ TF 的 4 个分区正好排到 eMMC 的 `last_usable = 7,733,214`；所以数据
 - **真机 `--check`**：`root=mmcblk1p2/boot=p1/apps=p3/data=p4`、源 GPT 与备份一致（entries=128/crc=f8bd816e）、目标 7,733,248 扇区（当前机 eMMC）、未挂载/未占用、电源 READY → `RESULT=READY`。
 - **通用性（更大 eMMC）**：host 测试用 **59.5 GiB 目标（124,735,488 扇区，比源 TF 还大）**重建成功 → 回读校验 PASS、`sgdisk -v` 无问题、4 分区不变、剩余 55.8 GiB 空闲；过小目标（7,000,000 扇区）被正确拒绝；UI 增加 `01b-preflight-ok-large-emmc` 预览。
 - **真实 KMS 窗口冒烟**：`Z4OS_EMMC_SHOT` 在 kmsdrm 下渲染预检页并保存 BMP（`validation/kms-preflight-live.*`）。
-- **界面全状态预览**：`--preview` 生成 10 张 BMP（preflight ok / no-power / arming / writing / writing-stall / flushing-stall / verifying / failure / fatal / success），见 `validation/*.png`。
+- **界面全状态预览**：`--preview` 生成 **23 张** BMP：主菜单（有/无备份）、写入确认/大 eMMC 确认/无电源/上膛/写入/落盘等待/校验/失败/致命/成功、备份确认（3.69GiB 与 8G eMMC 示例）/还原确认、备份运行/成功/失败、还原运行/成功/失败/无备份致命；见 `validation/*.png`。
+- **SHA-256 host 测试**：`test_sha256: OK`（空串 / abc / 长向量 / 1M 个 a）；`validation/sha256-host-test.log`
+- **v3 真实备份（2026-12-20 00:05–00:14，TF 启动、eMMC 离线）**：整盘 3,959,422,976 字节 → ROM 卡 `/media/roms/EMMC-BACKUP/emmc-system.img` + `.info`；`BACKUP_COPY_DONE` 445,824ms；回读 SHA-256 一致（`acdb4dd1…`）；`BACKUP_SUCCESS`；`UI exit code=0`；日志 `validation/backup-test.log`、摘要 `backup-test-summary.txt`。通用整盘镜像：不解析 GPT、不限定 Z4OS 布局。
+- **v3 真实还原（2026-12-20 00:18–00:28，同一份备份）**：`RESTORE_SUCCESS` 00:28:06；备份 SHA-256 校验 104s → 写 eMMC 338,263ms → 回读校验；独立 `sha256sum /dev/mmcblk0` == 备份 SHA `acdb4dd1…`；GPT 4 分区不变；`UI exit code=0`；前端恢复 active。日志 `validation/restore-test.log`、摘要 `restore-test-summary.txt`。还原为整盘 raw 写回（任意原系统；要求容量一致；不重建 GPT）；本次写回内容与当前 eMMC 相同（v55 快照），未重复拔 TF 冷启动。
 - ✅ **真实写入 + 拔 TF 冷启动验收成功（2026-12-19 23:16–23:24）**：
   - 安装日志：`validation/acceptance-emmc-install.log`（完整）、`acceptance-summary.txt`
   - 时间：`INSTALL_CHILD` 23:16:59 开始 → `COPY_DONE` 23:22:31（331,980 ms，3,959,422,976 字节）→ `VERIFY_DONE` 23:24:12（72,827 ms，整盘回读一致）→ `INSTALL_SUCCESS` → 23:24:16 关机
@@ -117,14 +173,21 @@ TF 的 4 个分区正好排到 eMMC 的 `last_usable = 7,733,214`；所以数据
 
 ```
 APPS/Z4OS-EMMC-Install/
-  config.json          APPS 配置（label=写入 eMMC, needs=kms）
+  config.json          APPS 配置（label=eMMC 工具, needs=kms）
   icon.jpg             图标
   run.sh               APPS 启动脚本（KMS 环境 + 兜底解冻 + 日志副本）
   z4os-emmc-install    交叉编译的静态工具（动态链接 SDL2/SDL2_ttf）
   emmc-install.log     运行日志（自动生成，位于 ROM 卡）
 ```
 
-源码在仓库 `apps/emmc-install/src/`：`z4os_emmc_install.c`（UI/保护/复制/校验）、`emmc_gpt.c/h`（GPT/MBR）、`emmc_gpt_test.c`（host 测试）。
+备份（放在 ROM 卡根目录，删工具也不影响备份）：
+```
+/media/roms/EMMC-BACKUP/
+  emmc-system.img       eMMC 整盘镜像（大小 = eMMC 实际容量；本机 3.69 GiB）
+  emmc-system.info      元数据（format=v2 / bytes / emmc_sectors / sha256 / created）
+```
+
+源码在仓库 `apps/emmc-install/src/`：`z4os_emmc_install.c`（UI/保护/三任务/复制/校验）、`emmc_gpt.c/h`（GPT/MBR，安装用）、`emmc_sha256.c/h`（SHA-256，备份/还原完整性）、`emmc_gpt_test.c`、`emmc_sha256_test.c`（host 测试）。
 
 构建：`bash apps/emmc-install/build.sh`（需要 Buildroot aarch64 工具链与 sysroot 的 SDL2/SDL2_ttf）。
 Host GPT 测试：
@@ -138,9 +201,10 @@ gcc -O2 -Wall -Wextra -Werror -Wmissing-prototypes -Wstrict-prototypes \
 
 ## 已知限制 / 不做什么
 
-- 支持 **TF 启动的标准 Z4OS（3776 MiB 布局）→ 容量 ≥ 3776 MiB 的任意 eMMC**（更大 eMMC 的多余空间不分区/不格式化）；不写镜像文件、不调整分区大小、不保留 eMMC 原有系统/数据。
+- **① 写入系统**支持 TF 启动的标准 Z4OS（3776 MiB 布局）→ 容量 ≥ 3776 MiB 的任意 eMMC（更大 eMMC 的多余空间不分区/不格式化）；不保留 eMMC 原有系统/数据（需要保留请先 ② 备份）。
+- **② 备份 / ③ 还原**为通用整盘镜像：支持任意原 EMMC 系统/分区布局；还原**要求 eMMC 容量与备份源完全一致**（不跨容量重排）；单备份槽；镜像为 `/dev/mmcblk0` 用户区整盘（**不含 `mmcblk0boot0/boot1` 硬件分区**）；备份大小 = eMMC 实际容量，需 ROM 卡有足够空间。
 - **eMMC 只是某一时刻的 TF 快照，不做自动同步/双系统同步**；日常修改在 TF 卡上进行，改完需要时重跑本工具刷新兜底。
-- 不备份 eMMC 原内容（TF 卡本身就是完整源/救援盘）。
+- 备份/还原需从 TF 启动 Z4OS（eMMC 离线）；不能从 eMMC 启动时备份/还原自身。
 - 写入中不提供取消（设计如此）；只有信号/致命错误会中止。
 - 运行期间前端不运行（APPS 的 kms 栈），没有 OSD 音量条（音量键由系统 daemon 处理；后台脚本/冻结期间的写入会自然阻塞，解冻后恢复）。
 - `--check` / `--preview` 为只读/纯渲染调试模式（不写设备）；`Z4OS_EMMC_SHOT` 仅测试用。

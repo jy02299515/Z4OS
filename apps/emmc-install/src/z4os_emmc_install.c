@@ -39,8 +39,10 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <sys/statvfs.h>
 
 #include "emmc_gpt.h"
+#include "emmc_sha256.h"
 
 #ifndef FIFREEZE
 #define FIFREEZE _IOWR('X', 119, int)
@@ -67,6 +69,10 @@
 #define KEY_B_CODE 304
 #define IO_CHUNK (4ULL * 1024ULL * 1024ULL)
 #define HOLD_MS 1500
+#define BACKUP_DIR "/media/roms/EMMC-BACKUP"
+#define BACKUP_IMG "/media/roms/EMMC-BACKUP/emmc-system.img"
+#define BACKUP_META "/media/roms/EMMC-BACKUP/emmc-system.info"
+#define BACKUP_EXTRA_FREE (256ULL * 1024ULL * 1024ULL)
 
 /* ------------------------------------------------------------------ utils */
 
@@ -380,6 +386,114 @@ static int preflight_static(Preflight *pf)
     return 0;
 }
 
+/* ------------------------------------------------------------------ generic backup metadata / preflight */
+
+/* Generic preflight for backup/restore: tool must run from the TF card, eMMC must be
+ * offline/idle. The eMMC content may be ANY system (we do not inspect its partitions). */
+static int preflight_generic_base(Preflight *pf)
+{
+    memset(pf, 0, sizeof *pf);
+    pf->static_ok = 0;
+    char root[128] = "";
+    if (mount_source_of("/", root, sizeof root) != 0) {
+        pf_set_err(pf, "无法识别当前根文件系统设备");
+        return -1;
+    }
+    snprintf(pf->root_dev, sizeof pf->root_dev, "%s", root);
+    if (strncmp(root, "/dev/mmcblk0", 12) == 0) {
+        pf_set_err(pf, "当前系统是从内置 eMMC 启动的（root=%s），不能备份/还原 eMMC；请从 TF 系统卡启动后运行。", root);
+        return -1;
+    }
+    if (strncmp(root, "/dev/mmcblk1", 12) != 0) {
+        pf_set_err(pf, "当前系统不是从 TF 系统卡启动的（root=%s），为安全起见拒绝。", root);
+        return -1;
+    }
+    struct stat st_src, st_dst;
+    if (stat(SRC_DISK, &st_src) != 0) { pf_set_err(pf, "找不到源 TF 设备 %s", SRC_DISK); return -1; }
+    if (stat(DST_DISK, &st_dst) != 0) { pf_set_err(pf, "找不到目标 eMMC 设备 %s", DST_DISK); return -1; }
+    if (st_src.st_rdev == st_dst.st_rdev) { pf_set_err(pf, "源设备与目标设备相同，拒绝"); return -1; }
+    if (access("/sys/block/mmcblk0boot0", F_OK) != 0 || access("/sys/block/mmcblk0boot1", F_OK) != 0) {
+        pf_set_err(pf, "%s 不像内置 eMMC（缺少 boot0/boot1），为安全起见拒绝", DST_DISK); return -1;
+    }
+    pf->src_sectors = block_sectors("mmcblk1");
+    pf->dst_sectors = block_sectors("mmcblk0");
+    if (pf->dst_sectors == 0) { pf_set_err(pf, "无法读取 eMMC 容量"); return -1; }
+    char detail[256] = "";
+    if (target_has_mount(detail, sizeof detail)) {
+        pf_set_err(pf, "eMMC 仍被挂载（%s），请从 TF 启动、不挂载 eMMC 后再运行", detail); return -1;
+    }
+    if (target_in_swaps(detail, sizeof detail)) { pf_set_err(pf, "eMMC 正被用作 swap（%s）", detail); return -1; }
+    if (target_holders(detail, sizeof detail)) { pf_set_err(pf, "eMMC 正被内核其他驱动占用（holder: %s）", detail); return -1; }
+    if (target_open_by_other(detail, sizeof detail)) {
+        pf_set_err(pf, "eMMC 正被其它进程打开（%s），拒绝", detail); return -1;
+    }
+    int tfd = open(DST_DISK, O_RDONLY | O_CLOEXEC);
+    if (tfd < 0) { pf_set_err(pf, "无法只读打开 eMMC %s: %s", DST_DISK, strerror(errno)); return -1; }
+    int ro = 0;
+    if (ioctl(tfd, BLKROGET, &ro) == 0 && ro != 0) {
+        close(tfd);
+        pf_set_err(pf, "eMMC 处于只读状态，无法备份/还原"); return -1;
+    }
+    close(tfd);
+    pf->static_ok = 1;
+    log_line("GENERIC_PREFLIGHT_OK root=%s src=%s dst=%s sectors=%llu", root, SRC_DISK, DST_DISK,
+             (unsigned long long)pf->dst_sectors);
+    return 0;
+}
+
+typedef struct {
+    int ok;
+    char created[32];
+    char sha256[65];
+    uint64_t bytes;
+    uint64_t emmc_sectors;
+} BackupMeta;
+
+static uint64_t rom_free_bytes(void)
+{
+    struct statvfs st;
+    if (statvfs("/media/roms", &st) != 0) return 0;
+    return (uint64_t)st.f_bavail * (uint64_t)st.f_frsize;
+}
+
+/* Read/validate ROM-card backup metadata (v2: whole-eMMC raw image) + image file size. */
+static int backup_meta_read(BackupMeta *bm, char *err, size_t errsz)
+{
+    memset(bm, 0, sizeof *bm);
+    FILE *f = fopen(BACKUP_META, "r");
+    if (!f) { if (err && errsz) snprintf(err, errsz, "备份元数据不存在（%s）", BACKUP_META); return -1; }
+    char line[512];
+    int fmt_ok = 0, sha_ok = 0, size_ok = 0;
+    while (fgets(line, sizeof line, f)) {
+        char *nl = strchr(line, '\n'); if (nl) *nl = 0;
+        char *eq = strchr(line, '=');
+        if (!eq) continue;
+        *eq = 0;
+        const char *k = line, *v = eq + 1;
+        if (!strcmp(k, "format")) fmt_ok = !strcmp(v, "z4os-emmc-backup-v2");
+        else if (!strcmp(k, "bytes")) bm->bytes = strtoull(v, NULL, 10);
+        else if (!strcmp(k, "emmc_sectors")) bm->emmc_sectors = strtoull(v, NULL, 10);
+        else if (!strcmp(k, "created")) snprintf(bm->created, sizeof bm->created, "%.31s", v);
+        else if (!strcmp(k, "sha256")) {
+            size_t l = strlen(v);
+            int hexok = (l == 64);
+            for (size_t i = 0; hexok && i < l; i++) if (!((v[i] >= '0' && v[i] <= '9') || (v[i] >= 'a' && v[i] <= 'f'))) hexok = 0;
+            if (hexok) { snprintf(bm->sha256, sizeof bm->sha256, "%s", v); sha_ok = 1; }
+        }
+    }
+    fclose(f);
+    size_ok = bm->emmc_sectors > 0 && bm->bytes == bm->emmc_sectors * 512ULL;
+    struct stat st;
+    int img_ok = stat(BACKUP_IMG, &st) == 0 && S_ISREG(st.st_mode) && size_ok &&
+                 (uint64_t)st.st_size == bm->bytes;
+    if (!fmt_ok || !sha_ok || !size_ok || !img_ok) {
+        if (err && errsz) snprintf(err, errsz, "备份文件/元数据不完整或损坏（%s）", BACKUP_IMG);
+        return -1;
+    }
+    bm->ok = 1;
+    return 0;
+}
+
 /* ------------------------------------------------------------------ small UI toolkit */
 
 typedef struct { int x, y, w, h; } Box;
@@ -521,10 +635,34 @@ static void draw_header(const char *title, const char *subtitle)
 
 /* ------------------------------------------------------------------ UI model & screens */
 
-typedef enum { MODE_PREFLIGHT, MODE_ARMING, MODE_RUNNING, MODE_SUCCESS, MODE_FAILURE, MODE_FATAL } UiMode;
+typedef enum { MODE_MENU, MODE_PREFLIGHT, MODE_BACKUP_CONFIRM, MODE_RESTORE_CONFIRM,
+               MODE_ARMING, MODE_RUNNING, MODE_SUCCESS, MODE_FAILURE, MODE_FATAL } UiMode;
+enum { TASK_INSTALL = 0, TASK_BACKUP = 1, TASK_RESTORE = 2 };
+
+static const char *const kPhasesInstall[6] = {
+    "验证系统", "冻结数据", "写入 eMMC", "刷新缓存", "整盘校验", "适配并检查 GPT"
+};
+static const char *const kPhasesBackup[5] = {
+    "验证系统", "读取 EMMC 并写入备份", "校验备份", "写入元数据", "完成检查"
+};
+static const char *const kPhasesRestore[6] = {
+    "验证系统", "校验备份", "写入 eMMC", "刷新缓存", "整盘校验", "完成检查"
+};
 
 typedef struct {
     UiMode mode;
+    int task;
+    int menu_sel;
+    int return_mode;
+    const char *const *phase_names;
+    int nphases;
+    int backup_exists;
+    int backup_dest_present;
+    uint64_t backup_bytes;
+    uint64_t backup_sectors;
+    char backup_created[32];
+    char backup_sha[65];
+    uint64_t rom_free_bytes;
     Preflight pf;
     PowerInfo power;
     int arm_percent;
@@ -539,21 +677,86 @@ typedef struct {
     char logpath[512];
 } UiModel;
 
-static const char *kPhaseNames[6] = {
-    "验证系统", "冻结数据", "写入 eMMC", "刷新缓存", "整盘校验", "适配并检查 GPT"
-};
-
-static void draw_phase_chip(int idx, int phase, int done_all)
+static void backup_info_refresh(UiModel *m)
 {
+    BackupMeta bm; char e[128];
+    m->rom_free_bytes = rom_free_bytes();
+    m->backup_exists = backup_meta_read(&bm, e, sizeof e) == 0;
+    if (m->backup_exists) {
+        snprintf(m->backup_created, sizeof m->backup_created, "%s", bm.created);
+        snprintf(m->backup_sha, sizeof m->backup_sha, "%s", bm.sha256);
+        m->backup_bytes = bm.bytes;
+        m->backup_sectors = bm.emmc_sectors;
+    } else {
+        m->backup_created[0] = 0; m->backup_sha[0] = 0; m->backup_bytes = 0;
+    }
+    struct stat st;
+    m->backup_dest_present = stat(BACKUP_IMG, &st) == 0;
+}
+
+/* task_preflight: install uses strict Z4OS layout validation; backup/restore are
+ * generic (any original eMMC system / partition layout, whole-disk raw image). */
+static int task_preflight(UiModel *m)
+{
+    m->err[0] = 0;
+    int pr = (m->task == TASK_INSTALL) ? preflight_static(&m->pf) : preflight_generic_base(&m->pf);
+    if (pr != 0) {
+        snprintf(m->err, sizeof m->err, "%s", m->pf.err);
+        return -1;
+    }
+    backup_info_refresh(m);
+    char err[512] = "";
+    if (m->task == TASK_BACKUP) {
+        if (access("/media/roms", W_OK) != 0) {
+            snprintf(m->err, sizeof m->err, "未检测到可写的 ROM 卡（/media/roms）；请插好 ROM 卡后重试。");
+            m->pf.static_ok = 0; log_line("BACKUP_PREFLIGHT_FAIL: %s", m->err); return -1;
+        }
+        uint64_t emmc_bytes = m->pf.dst_sectors * 512ULL;
+        struct stat st;
+        uint64_t old_bytes = stat(BACKUP_IMG, &st) == 0 ? (uint64_t)st.st_size : 0;
+        uint64_t need = emmc_bytes + old_bytes + BACKUP_EXTRA_FREE;
+        if (m->rom_free_bytes < need) {
+            snprintf(m->err, sizeof m->err, "ROM 卡可用空间不足（可用 %.2f GiB，需要 ≥ %.2f GiB；备份整盘 eMMC 需 %.2f GiB，已有备份时需同时容纳新旧备份）",
+                     (double)m->rom_free_bytes / 1073741824.0, (double)need / 1073741824.0,
+                     (double)emmc_bytes / 1073741824.0);
+            m->pf.static_ok = 0; log_line("BACKUP_PREFLIGHT_FAIL: %s", m->err); return -1;
+        }
+    } else if (m->task == TASK_RESTORE) {
+        BackupMeta bm;
+        if (backup_meta_read(&bm, err, sizeof err) != 0) {
+            if (access(BACKUP_IMG, F_OK) != 0)
+                snprintf(m->err, sizeof m->err, "没有找到 EMMC 备份（%s）；请先在主菜单执行「备份 EMMC 系统到 ROM 卡」。", BACKUP_IMG);
+            else
+                snprintf(m->err, sizeof m->err, "%s", err);
+            m->pf.static_ok = 0; log_line("RESTORE_PREFLIGHT_FAIL: %s", m->err); return -1;
+        }
+        if (bm.emmc_sectors != m->pf.dst_sectors || bm.bytes != m->pf.dst_sectors * 512ULL) {
+            snprintf(m->err, sizeof m->err, "备份来自 %llu 扇区 eMMC（%llu 字节），当前 eMMC 为 %llu 扇区（%llu 字节）；整盘原样还原要求容量完全一致，未写入 eMMC。",
+                     (unsigned long long)bm.emmc_sectors, (unsigned long long)bm.bytes,
+                     (unsigned long long)m->pf.dst_sectors, (unsigned long long)(m->pf.dst_sectors * 512ULL));
+            m->pf.static_ok = 0; log_line("RESTORE_PREFLIGHT_FAIL: %s", m->err); return -1;
+        }
+    }
+    log_line("TASK_PREFLIGHT_OK task=%d src=%s dst=%s backup=%d free=%llu", m->task, SRC_DISK, DST_DISK,
+             m->backup_exists, (unsigned long long)m->rom_free_bytes);
+    return 0;
+}
+
+static void draw_phase_chip(int idx, int phase, int done_all, const char *const *names, int n)
+{
+    if (idx < 0 || idx >= n) return;
     int col = idx % 3, row = idx / 3;
     int x = 88 + col * 300;
-    int y = 158 + row * 92;
+    int y = 558 + row * 0; /* unused: grid drawn inside render_running card */
+    (void)x; (void)y;
     int complete = done_all || idx < phase;
     int active = (idx == phase) && !done_all;
     SDL_Color dot = complete ? C_GREEN : (active ? C_YELLOW : C_DIM);
-    fill_box((Box){ x, y + 5, 18, 18 }, dot);
-    text_at(f_body, kPhaseNames[idx], x + 30, y, (complete || active) ? C_TXT : C_MUTED);
-    text_at(f_small, complete ? "完成" : (active ? "进行中" : "等待"), x + 30, y + 30,
+    int gx = 88 + col * 300;
+    int gy = 158 + row * 92;
+    fill_box((Box){ gx, gy + 5, 18, 18 }, dot);
+    text_at(f_body, names[idx], gx + 30, gy, (complete || active) ? C_TXT : C_MUTED);
+    text_at(f_small, complete ? "完成" : (active ? "进行中" : "等待"), gx + 30, gy + 30,
             complete ? C_GREEN : (active ? C_YELLOW : C_DIM));
 }
 
@@ -618,17 +821,173 @@ static void render_preflight(const UiModel *m)
 
     if (!pwr_ok) {
         text_center(f_small, "请接上外接电源（工具会自动检测）；未接电源时不能开始写入。", 512, 670, C_YELLOW);
-        footer_buttons("A", "确认开始", 0, C_GREEN, "B", "返回前端", 1, C_ACC);
+        footer_buttons("A", "确认开始", 0, C_GREEN, "B", "返回主菜单", 1, C_ACC);
     } else {
-        footer_buttons("A", "确认开始", 1, C_GREEN, "B", "返回前端", 1, C_ACC);
+        footer_buttons("A", "确认开始", 1, C_GREEN, "B", "返回主菜单", 1, C_ACC);
     }
+}
+
+static void render_menu(const UiModel *m)
+{
+    draw_header("Z4OS eMMC 工具", "TF 系统卡为日常系统，eMMC 作为兜底快照");
+    const char *titles[3] = { "写入系统到 EMMC", "备份 EMMC 系统到 ROM 卡", "还原备份系统" };
+    const char *descs[3] = {
+        "把当前 TF 系统写入 eMMC，作为兜底快照（全量写入 + 整盘校验）",
+        "把 eMMC 当前系统保存为 ROM 卡备份镜像（约 3.69 GiB，SHA-256 校验）",
+        "把 ROM 卡备份镜像写回 eMMC（覆盖 eMMC 现有系统与数据）"
+    };
+    for (int i = 0; i < 3; i++) {
+        int y = 142 + i * 126;
+        int sel = (m->menu_sel == i);
+        Box b = { 56, y, 912, 110 };
+        panel_box(b, sel ? C_FOCUS : C_SURF, sel ? C_ACC : C_BORDER, sel ? 3 : 2);
+        Box num = { 84, y + 34, 42, 42 };
+        panel_box(num, sel ? C_ACC : C_PANEL, sel ? C_ACC : C_BORDER, 2);
+        char n[8];
+        snprintf(n, sizeof n, "%d", i + 1);
+        text_center(f_h2, n, 84 + 21, y + 40, sel ? C_BG : C_MUTED);
+        text_at(f_h2, titles[i], 146, y + 20, sel ? C_TXT : C_MUTED);
+        text_at(f_small, descs[i], 146, y + 63, sel ? C_TXT : C_DIM);
+        if (sel) text_right(f_small, "▶", 944, y + 20, C_ACC);
+    }
+    panel_box((Box){ 56, 524, 912, 104 }, C_SURF, C_BORDER, 2);
+    char line[512];
+    if (m->backup_exists) {
+        snprintf(line, sizeof line, "已找到备份 · %s · %.2f GiB（SHA-256 完整）",
+                 m->backup_created[0] ? m->backup_created : "时间未知", (double)m->backup_bytes / 1073741824.0);
+        text_at(f_body, line, 84, 538, C_GREEN);
+    } else {
+        text_at(f_body, "尚无备份（可先备份 EMMC 系统）", 84, 538, C_MUTED);
+    }
+    if (m->rom_free_bytes > 0)
+        snprintf(line, sizeof line, "备份位置：%s   ROM 卡可用 %.2f GiB", BACKUP_IMG,
+                 (double)m->rom_free_bytes / 1073741824.0);
+    else
+        snprintf(line, sizeof line, "备份位置：%s   ROM 卡不可用？", BACKUP_IMG);
+    text_at(f_small, line, 84, 584, C_DIM);
+    text_center(f_small, "十字键 上下选择    A 进入    B 返回前端", 512, 664, C_MUTED);
+    footer_buttons("A", "进入", 1, C_ACC, "B", "返回前端", 1, C_ACC);
+}
+
+/* Generic confirm page for backup / restore (install uses its own render_preflight). */
+static void render_confirm_page(const UiModel *m, const char *title, const char *subtitle,
+                                const char *rlabels[4], const char *rvals[4],
+                                const char *wtitle, const char *wline, const char *wsmall,
+                                const char *clabels[3], const char *cvals[3],
+                                const char *a_label, const char *extra_hint)
+{
+    draw_header(title, subtitle);
+    panel_box((Box){ 56, 136, 912, 176 }, C_SURF, C_BORDER, 2);
+    for (int i = 0; i < 4; i++) {
+        int y = 156 + i * 37;
+        text_at(f_small, rlabels[i], 84, y + 2, C_MUTED);
+        text_at(f_body, rvals[i], 236, y - 1, C_TXT);
+    }
+    panel_box((Box){ 56, 322, 912, 106 }, (SDL_Color){ 34, 28, 16, 255 }, C_YELLOW, 2);
+    text_at(f_h2, wtitle, 84, 334, C_YELLOW);
+    text_at(f_body, wline, 84, 370, C_TXT);
+    text_at(f_small, wsmall, 84, 402, C_MUTED);
+
+    panel_box((Box){ 56, 438, 912, 220 }, C_SURF, C_BORDER, 2);
+    text_at(f_h2, "安全预检", 84, 450, C_TXT);
+    int y = 488;
+    int pwr_ok = m->power.present;
+    text_at(f_small, "外接电源", 84, y, C_MUTED);
+    text_at(f_body, pwr_ok ? power_source_name(&m->power) : "未连接 — 请接上外接电源", 236, y - 3,
+            pwr_ok ? C_GREEN : C_YELLOW);
+    char batt[128];
+    if (m->power.cap >= 0) snprintf(batt, sizeof batt, "电池 %d%%%s%s", m->power.cap,
+                                    m->power.status[0] ? " · " : "", m->power.status);
+    else snprintf(batt, sizeof batt, "电池状态不可用");
+    text_right(f_small, batt, 940, y + 2, pwr_ok ? C_MUTED : C_YELLOW);
+    for (int i = 0; i < 3; i++) {
+        y += 35;
+        text_at(f_small, clabels[i], 84, y, C_MUTED);
+        text_at(f_body, cvals[i], 236, y - 3, C_GREEN);
+    }
+    if (!pwr_ok) {
+        text_center(f_small, "请接上外接电源（工具会自动检测）；未接电源时不能开始。", 512, 670, C_YELLOW);
+        footer_buttons("A", a_label, 0, C_GREEN, "B", "返回主菜单", 1, C_ACC);
+    } else {
+        if (extra_hint && extra_hint[0]) text_center(f_small, extra_hint, 512, 670, C_YELLOW);
+        footer_buttons("A", a_label, 1, C_GREEN, "B", "返回主菜单", 1, C_ACC);
+    }
+}
+
+static void fmt_cap(uint64_t bytes, char *out, size_t n)
+{
+    if (bytes >= 1073741824ULL) snprintf(out, n, "%.2f GiB", (double)bytes / 1073741824.0);
+    else snprintf(out, n, "%.2f MiB", (double)bytes / 1048576.0);
+}
+
+static void render_backup_confirm(const UiModel *m)
+{
+    uint64_t bytes = m->pf.dst_sectors * 512ULL;
+    char cap[32], v0[128], v2[128], v3[220], vfree[240];
+    fmt_cap(bytes, cap, sizeof cap);
+    snprintf(v0, sizeof v0, "内置 eMMC %s · %s（整盘）", DST_DISK, cap);
+    snprintf(v2, sizeof v2, "%llu 字节（%s）", (unsigned long long)bytes, cap);
+    if (m->backup_exists) {
+        char ocap[32]; fmt_cap(m->backup_bytes, ocap, sizeof ocap);
+        snprintf(v3, sizeof v3, "%s · %s（新备份校验通过后才替换）",
+                 m->backup_created[0] ? m->backup_created : "已有备份", ocap);
+    } else {
+        snprintf(v3, sizeof v3, "尚无备份（新建）");
+    }
+    struct stat st;
+    uint64_t old_bytes = stat(BACKUP_IMG, &st) == 0 ? (uint64_t)st.st_size : 0;
+    uint64_t need = bytes + old_bytes + BACKUP_EXTRA_FREE;
+    snprintf(vfree, sizeof vfree, "可用 %.2f GiB ≥ 需要 %.2f GiB", (double)m->rom_free_bytes / 1073741824.0,
+             (double)need / 1073741824.0);
+    const char *rl[4] = { "源系统", "目标文件", "备份大小", "已有备份" };
+    const char *rv[4] = { v0, BACKUP_IMG, v2, v3 };
+    const char *cl[3] = { "启动来源", "eMMC 状态", "ROM 空间" };
+    const char *cv[3] = { "TF 启动（eMMC 离线）", "未挂载 · 未被占用 · 可读（任意系统）", vfree };
+    render_confirm_page(m, "备份 EMMC 系统到 ROM 卡", "把内置 eMMC 原系统整盘备份到 ROM 卡（任意系统/分区布局）",
+                        rl, rv, "将保存 EMMC 整盘备份到 ROM 卡",
+                        "备份原 EMMC 系统（任意系统/布局）；不改 eMMC/TF；旧备份在新备份通过校验前不变。",
+                        "备份文件大小 = eMMC 实际容量；请确保 ROM 卡空间足够，期间保持电源与 ROM 卡。",
+                        cl, cv, "开始备份", "");
+}
+
+static void render_restore_confirm(const UiModel *m)
+{
+    char v1[64], v2[200], v3[128], bcap[32], tcap[32];
+    snprintf(v1, sizeof v1, "%s", m->backup_created[0] ? m->backup_created : "未知");
+    fmt_cap(m->backup_bytes, bcap, sizeof bcap);
+    snprintf(v2, sizeof v2, "%llu 字节（%s）· 源 eMMC %llu 扇区",
+             (unsigned long long)m->backup_bytes, bcap, (unsigned long long)m->backup_sectors);
+    fmt_cap(m->pf.dst_sectors * 512ULL, tcap, sizeof tcap);
+    snprintf(v3, sizeof v3, "内置 eMMC /dev/mmcblk0 · %s", tcap);
+    const char *rl[4] = { "备份文件", "备份时间", "备份大小", "目标磁盘" };
+    const char *rv[4] = { BACKUP_IMG, v1, v2, v3 };
+    char vok[160];
+    snprintf(vok, sizeof vok, "与备份一致（%llu 扇区）· 未挂载占用非只读", (unsigned long long)m->pf.dst_sectors);
+    const char *cl[3] = { "启动来源", "备份文件", "目标容量" };
+    const char *cv[3] = { "TF 启动（eMMC 离线）", "存在 · 元数据完整（SHA-256 写入前校验）", vok };
+    render_confirm_page(m, "还原备份系统", "把 ROM 卡上的整盘备份原样写回内置 eMMC",
+                        rl, rv, "eMMC 将被备份覆盖",
+                        "eMMC 内现有系统与全部数据将被替换，无法恢复。",
+                        "TF 系统卡不会被修改；备份 SHA-256 将在写入前校验，不通过绝不写 eMMC。",
+                        cl, cv, "开始还原", "");
 }
 
 static void render_arming(const UiModel *m)
 {
-    draw_header("再次确认", "写入开始后不能取消，直到整盘回读校验完成");
+    const char *act = (m->task == TASK_BACKUP) ? "备份" : (m->task == TASK_RESTORE ? "还原" : "写入");
+    char sub[160], head[160], bottom[160];
+    if (m->task == TASK_BACKUP)
+        snprintf(sub, sizeof sub, "备份开始后不能取消，直到备份校验完成");
+    else
+        snprintf(sub, sizeof sub, "%s开始后不能取消，直到整盘回读校验完成", act);
+    snprintf(head, sizeof head, "请按住 A 键 1.5 秒开始%s", act);
+    if (m->task == TASK_BACKUP)
+        snprintf(bottom, sizeof bottom, "旧备份在新备份校验通过前保持不变；TF 卡保持不动");
+    else
+        snprintf(bottom, sizeof bottom, "eMMC 原内容将不可恢复；TF 卡保持不动");
+    draw_header("再次确认", sub);
     panel_box((Box){ 56, 148, 912, 350 }, C_SURF, C_YELLOW, 3);
-    text_center(f_title, "请按住 A 键 1.5 秒开始", 512, 180, C_TXT);
+    text_center(f_title, head, 512, 180, C_TXT);
     text_center(f_body, "不要关闭电源，不要拔插 TF 系统卡 / ROM 卡", 512, 246, C_YELLOW);
     fill_box((Box){ 160, 304, 704, 24 }, C_PANEL);
     int w = 704 * m->arm_percent / 100;
@@ -636,19 +995,22 @@ static void render_arming(const UiModel *m)
     char pct[32];
     snprintf(pct, sizeof pct, "%d%%", m->arm_percent);
     text_center(f_h2, pct, 512, 344, C_TXT);
-    text_center(f_small, "提前松开 A 将取消并返回预检", 512, 404, C_MUTED);
-    text_center(f_small, "eMMC 原内容将不可恢复；TF 卡保持不动", 512, 440, C_DIM);
-
+    text_center(f_small, "提前松开 A 将取消并返回上一页", 512, 404, C_MUTED);
+    text_center(f_small, bottom, 512, 440, C_DIM);
     footer_buttons("B", "取消并返回", 1, C_ACC, NULL, NULL, 0, C_ACC);
 }
 
 static void render_running(const UiModel *m)
 {
-    draw_header("正在写入 eMMC", "全程禁止断电或拔出 TF 系统卡 / ROM 卡");
-    int done_all = (m->phase >= 6);
-    int phase = m->phase < 0 ? 0 : (m->phase > 5 ? 5 : m->phase);
+    const char *title, *sub;
+    if (m->task == TASK_BACKUP) { title = "正在备份 EMMC 到 ROM 卡"; sub = "全程禁止断电或拔出 ROM 卡 / TF 系统卡"; }
+    else if (m->task == TASK_RESTORE) { title = "正在还原备份到 eMMC"; sub = "全程禁止断电或拔出 TF 系统卡 / ROM 卡"; }
+    else { title = "正在写入 eMMC"; sub = "全程禁止断电或拔出 TF 系统卡 / ROM 卡"; }
+    draw_header(title, sub);
+    int done_all = (m->phase >= m->nphases);
+    int phase = m->phase < 0 ? 0 : (m->phase > m->nphases - 1 ? m->nphases - 1 : m->phase);
     panel_box((Box){ 56, 134, 912, 278 }, C_SURF, C_BORDER, 2);
-    for (int i = 0; i < 6; i++) draw_phase_chip(i, done_all ? 6 : phase, done_all);
+    for (int i = 0; i < m->nphases; i++) draw_phase_chip(i, done_all ? m->nphases : phase, done_all, m->phase_names, m->nphases);
 
     text_at(f_h2, m->msg[0] ? m->msg : "准备中…", 88, 432, C_YELLOW);
     fill_box((Box){ 88, 474, 848, 24 }, C_PANEL);
@@ -664,7 +1026,7 @@ static void render_running(const UiModel *m)
 
     char status[256];
     if (m->stalled) {
-        snprintf(status, sizeof status, "设备仍在处理 I/O… 已 %d 秒未更新进度（这是正常的落盘等待，请勿断电）", m->stall_sec);
+        snprintf(status, sizeof status, "设备仍在处理 I/O… 已 %d 秒未更新进度（这是正常的落盘/读写等待，请勿断电）", m->stall_sec);
         text_at(f_body, status, 88, 574, C_YELLOW);
     } else {
         static const char *dots[3] = { "·", "··", "···" };
@@ -674,20 +1036,19 @@ static void render_running(const UiModel *m)
         text_at(f_body, status, 88, 574, C_GREEN);
     }
     if (!m->power.present) {
-        text_at(f_body, "⚠ 外接电源已断开！请立即重新接上（继续写入中）", 88, 610, C_RED);
+        text_at(f_body, "⚠ 外接电源已断开！请立即重新接上（继续执行中）", 88, 610, C_RED);
     } else {
-        char pwr[128];
-        snprintf(pwr, sizeof pwr, "外接电源：%s%s%s", power_source_name(&m->power),
-                 m->power.cap >= 0 ? " · 电池 " : "", m->power.cap >= 0 ? "" : "");
+        char pwr[160];
+        snprintf(pwr, sizeof pwr, "外接电源：%s", power_source_name(&m->power));
         if (m->power.cap >= 0) {
             char b[64];
-            snprintf(b, sizeof b, "%d%%", m->power.cap);
+            snprintf(b, sizeof b, " · 电池 %d%%", m->power.cap);
             strncat(pwr, b, sizeof pwr - strlen(pwr) - 1);
         }
         text_at(f_small, pwr, 88, 616, C_MUTED);
     }
-    text_at(f_small, "进度来自实际写入 / 回读字节数（不用缓存假进度，也不跳格）", 88, 654, C_DIM);
-    text_at(f_small, "正在运行… 本工具写入期间不响应取消；中止/失败时不会显示成功。", 88, 678, C_DIM);
+    text_at(f_small, "进度来自实际读取 / 写入 / 回读字节数（不用缓存假进度，也不跳格）", 88, 654, C_DIM);
+    text_at(f_small, "正在运行… 期间不响应取消；中止/失败时不会显示成功。", 88, 678, C_DIM);
     char lp[600];
     snprintf(lp, sizeof lp, "详细日志：%s", m->logpath[0] ? m->logpath : "(未设置)");
     text_at(f_small, lp, 88, 708, C_DIM);
@@ -695,31 +1056,81 @@ static void render_running(const UiModel *m)
 
 static void render_result(const UiModel *m, int success, int fatal)
 {
-    const char *title = success ? "写入完成" : (fatal ? "无法写入 eMMC" : "写入失败");
-    const char *sub = success ? "eMMC 兜底快照已写入，整盘回读与 GPT 校验通过"
-                    : (fatal ? "预检未通过，未对 eMMC 做任何写入" : "TF 系统卡未被修改，可继续从 TF 使用");
+    int task = m->task;
+    const char *title, *sub;
     SDL_Color accent = success ? C_GREEN : (fatal ? C_RED : C_YELLOW);
+    if (task == TASK_BACKUP) {
+        if (success) { title = "备份完成"; sub = "EMMC 整盘系统已备份到 ROM 卡并通过校验"; }
+        else if (fatal) { title = "无法备份 EMMC"; sub = "预检未通过，未对 eMMC / ROM 卡做任何写入"; }
+        else { title = "备份失败"; sub = "eMMC 与 TF 系统未被修改，旧备份保持不变"; }
+    } else if (task == TASK_RESTORE) {
+        if (success) { title = "还原完成"; sub = "eMMC 已整盘还原为备份系统并通过校验"; }
+        else if (fatal) { title = "无法还原备份"; sub = "预检未通过，未对 eMMC 做任何写入"; }
+        else { title = "还原失败"; sub = "TF 系统卡未被修改，可继续从 TF 使用"; }
+    } else {
+        if (success) { title = "写入完成"; sub = "eMMC 兜底快照已写入，整盘回读与 GPT 校验通过"; }
+        else if (fatal) { title = "无法写入 eMMC"; sub = "预检未通过，未对 eMMC 做任何写入"; }
+        else { title = "写入失败"; sub = "TF 系统卡未被修改，可继续从 TF 使用"; }
+    }
     draw_header(title, sub);
     panel_box((Box){ 56, 150, 912, 360 }, C_SURF, accent, 3);
     int y = 184;
     if (success) {
-        const char *lines[] = {
-            "eMMC 已写入并校验，可作为 TF 系统的兜底快照。",
-            "日常仍在 TF 系统卡上启动和修改；插着 TF 时会优先从 TF 启动。",
-            "需要兜底启动：关机后拔出 TF 系统卡，再开机从 eMMC 启动。",
-            "TF 上的后续修改不会自动同步到 eMMC；改完可再次运行本工具刷新兜底。",
-        };
-        for (int i = 0; i < 4; i++) { y += text_wrap(i == 0 ? f_h2 : f_body, lines[i], 90, y, 840, i == 0 ? 38 : 34, i == 0 ? C_TXT : C_MUTED, 2) * (i == 0 ? 38 : 34); if (i == 0) y += 8; }
+        const char *lines[4];
+        char l1[400], l2[400];
+        if (task == TASK_BACKUP) {
+            char cap[32];
+            fmt_cap(m->backup_bytes, cap, sizeof cap);
+            lines[0] = "EMMC 整盘系统已备份到 ROM 卡并通过 SHA-256 校验。";
+            snprintf(l1, sizeof l1, "备份文件：%s", BACKUP_IMG);
+            snprintf(l2, sizeof l2, "备份时间：%s · %llu 字节（%s）",
+                     m->backup_created[0] ? m->backup_created : "未知",
+                     (unsigned long long)m->backup_bytes, cap);
+            lines[1] = l1; lines[2] = l2;
+            lines[3] = "备份的是原 EMMC 系统（任意系统/分区布局）；「还原备份系统」可整盘原样写回。";
+        } else if (task == TASK_RESTORE) {
+            snprintf(l1, sizeof l1, "eMMC 已整盘还原为备份系统（原 EMMC 全部内容，逐字节一致）。");
+            snprintf(l2, sizeof l2, "备份时间：%s；当前仍从 TF 启动，TF 未被修改。",
+                     m->backup_created[0] ? m->backup_created : "未知");
+            lines[0] = l1; lines[1] = l2;
+            lines[2] = "可关机 → 拔出 TF 系统卡 → 开机从 eMMC 启动验证/兜底。";
+            lines[3] = "eMMC 容量与备份完全一致（整盘原样写回）；TF 后续修改不会自动同步 eMMC。";
+        } else {
+            lines[0] = "eMMC 已写入并校验，可作为 TF 系统的兜底快照。";
+            lines[1] = "日常仍在 TF 系统卡上启动和修改；插着 TF 时会优先从 TF 启动。";
+            lines[2] = "需要兜底启动：关机后拔出 TF 系统卡，再开机从 eMMC 启动。";
+            lines[3] = "TF 上的后续修改不会自动同步到 eMMC；改完可再次运行本工具刷新兜底。";
+        }
+        for (int i = 0; i < 4; i++) {
+            int f = (i == 0) ? 38 : 34;
+            y += text_wrap(i == 0 ? f_h2 : f_body, lines[i], 90, y, 840, f, i == 0 ? C_TXT : C_MUTED, 2) * f;
+            if (i == 0) y += 8;
+        }
         fill_box((Box){ 88, 408, 848, 1 }, C_BORDER);
-        text_at(f_body, "接下来：A 关机 → 拔 TF 系统卡 → 开机从 eMMC 启动（验完插回 TF 日常用）", 90, 422, C_GREEN);
-        text_at(f_small, "eMMC 原有系统与数据已被覆盖；TF 卡保留作主系统/救援盘。", 90, 460, C_DIM);
+        if (task == TASK_BACKUP) {
+            text_at(f_body, "接下来：A 返回主菜单 · B 返回前端；备份文件可拷到 PC 保存", 90, 422, C_GREEN);
+            text_at(f_small, "旧备份已在新备份校验通过后被替换；失败时旧备份保持不变。", 90, 460, C_DIM);
+        } else if (task == TASK_RESTORE) {
+            text_at(f_body, "接下来：A 关机 → 拔 TF 系统卡 → 开机从 eMMC 启动（验完插回 TF 日常用）", 90, 422, C_GREEN);
+            text_at(f_small, "eMMC 原有系统与数据已被备份覆盖；TF 卡未被修改，保留作主系统/救援盘。", 90, 460, C_DIM);
+        } else {
+            text_at(f_body, "接下来：A 关机 → 拔 TF 系统卡 → 开机从 eMMC 启动（验完插回 TF 日常用）", 90, 422, C_GREEN);
+            text_at(f_small, "eMMC 原有系统与数据已被覆盖；TF 卡保留作主系统/救援盘。", 90, 460, C_DIM);
+        }
     } else {
-        const char *detail = m->err[0] ? m->err : (fatal ? "预检未通过" : "写入或校验未完成");
+        const char *detail = m->err[0] ? m->err : (fatal ? "预检未通过" : "操作未完成");
         y += text_wrap(f_body, detail, 90, y, 840, 34, C_TXT, 4) * 34 + 14;
-        const char *hint1 = fatal ? "请确认从 TF 系统卡启动标准 Z4OS，eMMC 容量 ≥ 3776 MiB 且未被占用。"
-                                  : "eMMC 可能处于未完成状态：请勿从 eMMC 启动，保持 TF 卡插入。";
-        const char *hint2 = fatal ? "TF 系统卡未受影响，可继续正常使用。"
-                                  : "可重新运行本工具重试：会重新完整写入并校验。";
+        const char *hint1, *hint2;
+        if (fatal) {
+            hint1 = "请确认从 TF 系统卡启动 Z4OS、eMMC 未被占用；备份/还原还需检查 ROM 卡与备份文件（还原要求 eMMC 容量与备份完全一致）。";
+            hint2 = "TF 系统卡未受影响，可继续正常使用。";
+        } else if (task == TASK_BACKUP) {
+            hint1 = "旧备份（若存在）保持不变；临时文件已清理；eMMC 与 TF 未被修改。";
+            hint2 = "可重新运行备份重试；无需重新启动设备。";
+        } else {
+            hint1 = "eMMC 可能处于未完成状态：请勿从 eMMC 启动，保持 TF 卡插入。";
+            hint2 = "可重新运行本工具重试：会重新完整写入并校验。";
+        }
         y += text_wrap(f_body, hint1, 90, y, 840, 34, C_YELLOW, 2) * 34;
         y += text_wrap(f_small, hint2, 90, y, 840, 30, C_MUTED, 2) * 30;
         y += 12;
@@ -728,17 +1139,20 @@ static void render_result(const UiModel *m, int success, int fatal)
         text_at(f_small, lp, 90, y, C_DIM);
     }
     if (success) {
-        footer_buttons("A", "关机", 1, C_GREEN, "B", "返回前端", 1, C_ACC);
+        if (task == TASK_BACKUP) footer_buttons("A", "返回主菜单", 1, C_ACC, "B", "返回前端", 1, C_ACC);
+        else footer_buttons("A", "关机", 1, C_GREEN, "B", "返回主菜单", 1, C_ACC);
     } else {
-        footer_buttons("A", "重新检查", 1, C_ACC, "B", "返回前端", 1, C_ACC);
+        footer_buttons("A", "重新检查", 1, C_ACC, "B", "返回主菜单", 1, C_ACC);
     }
-    (void)title;
 }
 
 static void render_model(const UiModel *m)
 {
     switch (m->mode) {
+    case MODE_MENU: render_menu(m); break;
     case MODE_PREFLIGHT: render_preflight(m); break;
+    case MODE_BACKUP_CONFIRM: render_backup_confirm(m); break;
+    case MODE_RESTORE_CONFIRM: render_restore_confirm(m); break;
     case MODE_ARMING: render_arming(m); break;
     case MODE_RUNNING: render_running(m); break;
     case MODE_SUCCESS: render_result(m, 1, 0); break;
@@ -1091,11 +1505,394 @@ out:
 #undef FAIL
 }
 
+/* ------------------------------------------------------------------ backup / restore child jobs (generic whole-eMMC image) */
+
+static void child_common_setup(const char *who)
+{
+    prctl(PR_SET_PDEATHSIG, SIGTERM);
+    struct sigaction sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sa_handler = child_signal;
+    sigaction(SIGTERM, &sa, NULL);
+    sigaction(SIGINT, &sa, NULL);
+    sigaction(SIGHUP, &sa, NULL);
+    signal(SIGPIPE, SIG_IGN);
+    if (g_log && g_log != stderr) fclose(g_log);
+    g_log = fopen(g_log_path, "a");
+    if (!g_log) g_log = stderr;
+    g_child_abort = 0;
+    log_line("%s start pid=%d ppid=%d", who, (int)getpid(), (int)getppid());
+}
+
+/* Hash `bytes` from fd[0..bytes) with progress. Returns 0 ok, -1 I/O, -2 aborted. */
+static int sha256_fd_progress(int fd, uint64_t bytes, int wfd, int phase, const char *msg,
+                              const char *verb, char hex[65])
+{
+    uint8_t *buf = (uint8_t *)malloc((size_t)IO_CHUNK);
+    if (!buf) { errno = ENOMEM; return -1; }
+    Sha256 ctx;
+    sha256_init(&ctx);
+    uint64_t off = 0;
+    long long t0 = now_ms();
+    char detail[192];
+    int last = -1;
+    while (off < bytes) {
+        if (g_child_abort) { free(buf); errno = EINTR; return -2; }
+        size_t n = (size_t)((bytes - off < IO_CHUNK) ? (bytes - off) : IO_CHUNK);
+        if (pread_full(fd, buf, n, off) != 0) { int e = errno; free(buf); errno = e; return -1; }
+        sha256_update(&ctx, buf, n);
+        off += n;
+        int pct = (int)((off * 100ULL) / bytes);
+        if (pct != last) {
+            last = pct;
+            make_detail(detail, sizeof detail, verb, off, now_ms() - t0);
+            child_progress(wfd, phase, pct, msg, detail);
+        }
+    }
+    uint8_t d[32];
+    sha256_final(&ctx, d);
+    sha256_hex(d, hex);
+    free(buf);
+    return 0;
+}
+
+static int backup_write_meta(const char *tmpmeta, const char *sha, uint64_t emmc_sectors,
+                             char created[32], char *err, size_t errsz)
+{
+    time_t t = time(NULL);
+    struct tm tm;
+    localtime_r(&t, &tm);
+    strftime(created, 32, "%Y-%m-%d %H:%M:%S", &tm);
+    uint64_t bytes = emmc_sectors * 512ULL;
+    FILE *f = fopen(tmpmeta, "w");
+    if (!f) { if (err && errsz) snprintf(err, errsz, "无法创建备份元数据文件: %s", strerror(errno)); return -1; }
+    fprintf(f, "format=z4os-emmc-backup-v2\n");
+    fprintf(f, "bytes=%llu\n", (unsigned long long)bytes);
+    fprintf(f, "emmc_sectors=%llu\n", (unsigned long long)emmc_sectors);
+    fprintf(f, "sha256=%s\n", sha);
+    fprintf(f, "created=%s\n", created);
+    fprintf(f, "tool=z4os-emmc-install\n");
+    if (fflush(f) != 0 || fsync(fileno(f)) != 0) {
+        int e = errno;
+        fclose(f);
+        if (err && errsz) snprintf(err, errsz, "写入备份元数据失败: %s", strerror(e));
+        return -1;
+    }
+    fclose(f);
+    return 0;
+}
+
+/* Backup the whole eMMC (any system/partition layout) to ROM card.
+ * temp image -> SHA read-back -> metadata -> atomically replace old backup. */
+static int run_backup_child(int wfd)
+{
+    int efd = -1, tfd = -1;
+    uint8_t *buf = NULL;
+    char err[768] = "";
+    char sha_raw[65] = "", sha_read[65] = "";
+    char tmpimg[300], tmpmeta[300];
+    snprintf(tmpimg, sizeof tmpimg, "%s.tmp", BACKUP_IMG);
+    snprintf(tmpmeta, sizeof tmpmeta, "%s.tmp", BACKUP_META);
+    char created[32] = "";
+    int last_log_pct = -1;
+
+    child_common_setup("BACKUP_CHILD");
+    if (getppid() == 1) return 1;
+
+#define FAIL(...) do { snprintf(err, sizeof err, __VA_ARGS__); goto fail; } while (0)
+
+    child_progress(wfd, 0, 0, "验证系统与备份目标…", "复查 TF 启动 / eMMC 状态 / ROM 卡空间");
+    Preflight pf;
+    if (preflight_generic_base(&pf) != 0) FAIL("%s", pf.err);
+    {
+        PowerInfo pw;
+        power_read(&pw);
+        if (!pw.present) FAIL("外接电源未连接（请接上电源适配器后再试）");
+    }
+    if (g_child_abort) FAIL("已中止（收到终止信号）");
+    if (pf.dst_sectors == 0) FAIL("无法读取 eMMC 容量");
+    uint64_t emmc_bytes = pf.dst_sectors * 512ULL;
+    if (access("/media/roms", W_OK) != 0) FAIL("未检测到可写的 ROM 卡（/media/roms）");
+    if (mkdir(BACKUP_DIR, 0755) != 0 && errno != EEXIST) FAIL("无法创建备份目录 %s: %s", BACKUP_DIR, strerror(errno));
+    struct stat bst;
+    int had_old = stat(BACKUP_IMG, &bst) == 0;
+    uint64_t old_size = had_old ? (uint64_t)bst.st_size : 0;
+    uint64_t freeb = rom_free_bytes();
+    uint64_t need = emmc_bytes + old_size + BACKUP_EXTRA_FREE;
+    if (freeb < need)
+        FAIL("ROM 卡可用空间不足（可用 %.2f GiB，需要 ≥ %.2f GiB；已有备份时需同时容纳新旧备份）",
+             (double)freeb / 1073741824.0, (double)need / 1073741824.0);
+
+    efd = open(DST_DISK, O_RDONLY | O_CLOEXEC);
+    if (efd < 0) FAIL("无法只读打开 eMMC %s: %s", DST_DISK, strerror(errno));
+    {
+        uint64_t dsz = 0;
+        if (ioctl(efd, BLKGETSIZE64, &dsz) != 0 || dsz != emmc_bytes)
+            FAIL("eMMC 容量在启动后发生变化（读到 %llu 字节，期望 %llu）", (unsigned long long)dsz,
+                 (unsigned long long)emmc_bytes);
+    }
+    log_line("BACKUP_CHILD src=%s sectors=%llu bytes=%llu had_old=%d old_size=%llu free=%llu", DST_DISK,
+             (unsigned long long)pf.dst_sectors, (unsigned long long)emmc_bytes, had_old,
+             (unsigned long long)old_size, (unsigned long long)freeb);
+    child_progress(wfd, 0, 100, "系统与备份目标校验通过", "整盘读取 eMMC（任意系统/分区布局），不解析分区");
+
+    tfd = open(tmpimg, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (tfd < 0) FAIL("无法创建备份临时文件 %s: %s", tmpimg, strerror(errno));
+    buf = (uint8_t *)malloc((size_t)IO_CHUNK);
+    if (!buf) FAIL("内存不足，无法分配 IO 缓冲区");
+    (void)posix_fadvise(efd, 0, 0, POSIX_FADV_SEQUENTIAL);
+
+    /* phase 1: read full eMMC + write tmp image + SHA-256 of eMMC data */
+    {
+        Sha256 ctx;
+        sha256_init(&ctx);
+        uint64_t off = 0;
+        long long t0 = now_ms();
+        char detail[192];
+        child_progress(wfd, 1, 0, "读取 EMMC 并写入备份…", "0.00 GiB");
+        while (off < emmc_bytes) {
+            if (g_child_abort) FAIL("已中止（收到终止信号）；旧备份保持不变，临时文件将清理");
+            size_t n = (size_t)((emmc_bytes - off < IO_CHUNK) ? (emmc_bytes - off) : IO_CHUNK);
+            if (pread_full(efd, buf, n, off) != 0)
+                FAIL("读取 eMMC 失败（偏移 0x%llx）: %s", (unsigned long long)off, strerror(errno));
+            if (pwrite_full(tfd, buf, n, off) != 0)
+                FAIL("写入 ROM 卡备份失败（偏移 0x%llx）: %s", (unsigned long long)off, strerror(errno));
+            sha256_update(&ctx, buf, n);
+            off += n;
+            int pct = (int)((off * 100ULL) / emmc_bytes);
+            make_detail(detail, sizeof detail, "已读取", off, now_ms() - t0);
+            child_progress(wfd, 1, pct, "读取 EMMC 并写入备份…", detail);
+            if (pct / 10 != last_log_pct / 10) {
+                last_log_pct = pct;
+                log_line("BACKUP_COPY_PROGRESS %d%% (%llu / %llu)", pct, (unsigned long long)off,
+                         (unsigned long long)emmc_bytes);
+            }
+        }
+        uint8_t d[32];
+        sha256_final(&ctx, d);
+        sha256_hex(d, sha_raw);
+        log_line("BACKUP_COPY_DONE bytes=%llu elapsed_ms=%lld sha256=%s", (unsigned long long)off,
+                 now_ms() - t0, sha_raw);
+    }
+    if (fsync(tfd) != 0) FAIL("fsync 备份文件失败: %s", strerror(errno));
+
+    /* phase 2: read back tmp image and compare SHA-256 with what was read from eMMC */
+    {
+        int r = sha256_fd_progress(tfd, emmc_bytes, wfd, 2, "校验备份…", "已校验", sha_read);
+        if (r == -2) FAIL("已中止（收到终止信号）；旧备份保持不变，临时文件将清理");
+        if (r != 0) FAIL("回读备份文件失败: %s", strerror(errno));
+        if (strcmp(sha_raw, sha_read) != 0)
+            FAIL("备份回读校验失败：SHA-256 不一致（临时文件未替换旧备份）");
+        child_progress(wfd, 2, 100, "备份回读校验通过", "SHA-256 与 eMMC 读取数据一致");
+    }
+
+    /* phase 3: metadata + replace old backup only after full verification */
+    child_progress(wfd, 3, 0, "写入元数据…", "记录 eMMC 容量扇区 / SHA-256 / 时间；校验通过后才替换旧备份");
+    if (fsync(tfd) != 0) FAIL("fsync 备份镜像失败: %s", strerror(errno));
+    if (backup_write_meta(tmpmeta, sha_raw, pf.dst_sectors, created, err, sizeof err) != 0) goto fail;
+    if (rename(tmpimg, BACKUP_IMG) != 0) {
+        if (errno == EEXIST) { unlink(BACKUP_IMG); }
+        if (rename(tmpimg, BACKUP_IMG) != 0) FAIL("替换备份镜像失败: %s", strerror(errno));
+    }
+    if (rename(tmpmeta, BACKUP_META) != 0) {
+        if (errno == EEXIST) { unlink(BACKUP_META); }
+        if (rename(tmpmeta, BACKUP_META) != 0) FAIL("写入备份元数据失败: %s", strerror(errno));
+    }
+    log_line("BACKUP_SUCCESS file=%s bytes=%llu emmc_sectors=%llu sha256=%s created=%s", BACKUP_IMG,
+             (unsigned long long)emmc_bytes, (unsigned long long)pf.dst_sectors, sha_raw, created);
+    child_progress(wfd, 4, 100, "备份完成并通过校验", "整盘镜像 / SHA-256 / 元数据全部通过");
+
+    free(buf);
+    if (efd >= 0) close(efd);
+    if (tfd >= 0) close(tfd);
+    {
+        InstallMsg m;
+        memset(&m, 0, sizeof m);
+        m.phase = 5; m.percent = 100; m.done = 1; m.ok = 1;
+        snprintf(m.msg, sizeof m.msg, "备份完成");
+        snprintf(m.detail, sizeof m.detail, "SHA-256 %s", sha_raw);
+        snprintf(m.err, sizeof m.err, "%s", created);
+        msg_write(wfd, &m);
+    }
+    return 0;
+
+fail:
+    {
+        int saved = errno;
+        if (!err[0]) snprintf(err, sizeof err, "备份失败（errno=%d: %s）", saved, strerror(saved));
+        log_line("BACKUP_FAIL: %s", err);
+        if (tfd >= 0) close(tfd);
+        if (efd >= 0) close(efd);
+        unlink(tmpimg);
+        unlink(tmpmeta);
+        {
+            InstallMsg m;
+            memset(&m, 0, sizeof m);
+            m.phase = 3; m.done = 1; m.ok = 0;
+            snprintf(m.msg, sizeof m.msg, "备份失败");
+            snprintf(m.err, sizeof m.err, "%s", err);
+            msg_write(wfd, &m);
+        }
+    }
+    free(buf);
+    return 1;
+#undef FAIL
+}
+
+/* Restore a ROM-card whole-eMMC backup (any system) to eMMC.
+ * Requires target eMMC capacity == backup capacity (exact raw restore; no repartitioning). */
+static int run_restore_child(int wfd)
+{
+    int img = -1, dst = -1;
+    uint8_t *buf = NULL;
+    char err[768] = "";
+    char sha_got[65] = "";
+    int last_log_pct = -1;
+
+    child_common_setup("RESTORE_CHILD");
+    if (getppid() == 1) return 1;
+
+#define FAIL(...) do { snprintf(err, sizeof err, __VA_ARGS__); goto fail; } while (0)
+
+    child_progress(wfd, 0, 0, "验证系统与备份…", "复查 TF 启动 / eMMC 占用 / 备份元数据");
+    Preflight pf;
+    if (preflight_generic_base(&pf) != 0) FAIL("%s", pf.err);
+    {
+        PowerInfo pw;
+        power_read(&pw);
+        if (!pw.present) FAIL("外接电源未连接（请接上电源适配器后再试）");
+    }
+    if (g_child_abort) FAIL("已中止（收到终止信号）");
+    BackupMeta bm;
+    if (backup_meta_read(&bm, err, sizeof err) != 0) goto fail;
+    if (bm.emmc_sectors != pf.dst_sectors || bm.bytes != pf.dst_sectors * 512ULL)
+        FAIL("备份来自 %llu 扇区 eMMC（%llu 字节），当前 eMMC 为 %llu 扇区；整盘原样还原要求容量完全一致，未写入 eMMC。",
+             (unsigned long long)bm.emmc_sectors, (unsigned long long)bm.bytes, (unsigned long long)pf.dst_sectors);
+    img = open(BACKUP_IMG, O_RDONLY | O_CLOEXEC);
+    if (img < 0) FAIL("无法打开备份镜像 %s: %s", BACKUP_IMG, strerror(errno));
+    struct stat ist;
+    if (fstat(img, &ist) != 0 || (uint64_t)ist.st_size != bm.bytes)
+        FAIL("备份镜像大小异常（期望 %llu 字节）", (unsigned long long)bm.bytes);
+
+    dst = open(DST_DISK, O_RDWR | O_EXCL | O_CLOEXEC);
+    if (dst < 0) {
+        if (errno == EBUSY) FAIL("eMMC 正被占用（挂载或其它进程使用中），拒绝写入");
+        FAIL("无法独占打开 eMMC %s（%s），拒绝写入", DST_DISK, strerror(errno));
+    }
+    {
+        uint64_t dsz = 0;
+        if (ioctl(dst, BLKGETSIZE64, &dsz) != 0 || dsz != bm.bytes)
+            FAIL("eMMC 容量校验失败（读到 %llu 字节，备份为 %llu 字节）", (unsigned long long)dsz,
+                 (unsigned long long)bm.bytes);
+        int ro = 0;
+        if (ioctl(dst, BLKROGET, &ro) == 0 && ro != 0) FAIL("eMMC 处于只读状态，无法写入");
+        log_line("RESTORE_CHILD target=%s sectors=%llu backup_created=%s", DST_DISK,
+                 (unsigned long long)pf.dst_sectors, bm.created);
+    }
+    child_progress(wfd, 0, 100, "系统与备份预检通过", "开始校验备份完整性（不通过绝不写 eMMC）");
+
+    /* phase 1: SHA-256 of backup file vs metadata */
+    {
+        int r = sha256_fd_progress(img, bm.bytes, wfd, 1, "校验备份 SHA-256…", "已校验", sha_got);
+        if (r == -2) FAIL("已中止（收到终止信号，未写入 eMMC）");
+        if (r != 0) FAIL("读取备份镜像失败: %s", strerror(errno));
+        if (strcmp(sha_got, bm.sha256) != 0)
+            FAIL("备份文件 SHA-256 与元数据不一致（备份可能损坏；未写入 eMMC）");
+        child_progress(wfd, 1, 100, "备份校验通过", "SHA-256 一致；备份为整盘镜像（任意系统/分区布局）");
+        log_line("RESTORE_BACKUP_OK sha256=%s", bm.sha256);
+    }
+
+    /* phase 2: write backup image to eMMC (whole disk) */
+    buf = (uint8_t *)malloc((size_t)IO_CHUNK);
+    if (!buf) FAIL("内存不足，无法分配 IO 缓冲区");
+    {
+        uint64_t off = 0;
+        long long t0 = now_ms();
+        char detail[192];
+        child_progress(wfd, 2, 0, "写入 eMMC…", "0.00 GiB");
+        while (off < bm.bytes) {
+            if (g_child_abort) FAIL("已中止（收到终止信号），eMMC 可能未写完；请保持 TF 卡并重新运行本工具");
+            size_t n = (size_t)((bm.bytes - off < IO_CHUNK) ? (bm.bytes - off) : IO_CHUNK);
+            if (pread_full(img, buf, n, off) != 0)
+                FAIL("读取备份镜像失败（偏移 0x%llx）: %s", (unsigned long long)off, strerror(errno));
+            if (pwrite_full(dst, buf, n, off) != 0)
+                FAIL("写入 eMMC 失败（偏移 0x%llx）: %s", (unsigned long long)off, strerror(errno));
+            off += n;
+            int pct = (int)((off * 100ULL) / bm.bytes);
+            make_detail(detail, sizeof detail, "已写", off, now_ms() - t0);
+            child_progress(wfd, 2, pct, "写入 eMMC…", detail);
+            if (pct / 10 != last_log_pct / 10) {
+                last_log_pct = pct;
+                log_line("RESTORE_WRITE_PROGRESS %d%% (%llu / %llu)", pct, (unsigned long long)off,
+                         (unsigned long long)bm.bytes);
+            }
+        }
+        log_line("RESTORE_COPY_DONE bytes=%llu elapsed_ms=%lld", (unsigned long long)off, now_ms() - t0);
+    }
+
+    /* phase 3: flush cache */
+    child_progress(wfd, 3, 0, "刷新 eMMC 缓存…", "fsync + 丢弃块设备缓存，确保回读来自 eMMC 介质");
+    if (fsync(dst) != 0) FAIL("fsync eMMC 失败: %s", strerror(errno));
+    sync();
+    if (ioctl(dst, BLKFLSBUF, 0) != 0) FAIL("目标块设备缓存失效失败（BLKFLSBUF）: %s", strerror(errno));
+    child_progress(wfd, 3, 100, "缓存已刷新", "开始整盘回读校验");
+
+    /* phase 4: read-back SHA of eMMC equals backup SHA */
+    {
+        int r = sha256_fd_progress(dst, bm.bytes, wfd, 4, "整盘回读校验…", "已核对", sha_got);
+        if (r == -2) FAIL("已中止（整盘校验阶段停止）；eMMC 可能未通过校验，请保持 TF 卡并重新运行本工具");
+        if (r != 0) FAIL("校验时读取 eMMC 失败: %s", strerror(errno));
+        if (strcmp(sha_got, bm.sha256) != 0)
+            FAIL("整盘回读校验失败：eMMC 回读 SHA-256 与备份不一致（eMMC 未通过校验，请勿从 eMMC 启动）");
+        child_progress(wfd, 4, 100, "整盘回读校验通过", "SHA-256 与备份一致（整盘逐字节校验）");
+    }
+
+    /* phase 5: final check (raw restore keeps backup's own partition table/bootloader untouched) */
+    child_progress(wfd, 5, 100, "完成检查", "整盘原样还原：未修改备份中的分区表 / 引导区");
+    if (g_child_abort) FAIL("已中止（完成前收到终止信号）；请保持 TF 卡并重新运行本工具");
+    log_line("RESTORE_SUCCESS bytes=%llu emmc_sectors=%llu sha256=%s", (unsigned long long)bm.bytes,
+             (unsigned long long)bm.emmc_sectors, bm.sha256);
+    {
+        InstallMsg m;
+        memset(&m, 0, sizeof m);
+        m.phase = 6; m.percent = 100; m.done = 1; m.ok = 1;
+        snprintf(m.msg, sizeof m.msg, "还原完成");
+        snprintf(m.detail, sizeof m.detail, "SHA-256 %s", bm.sha256);
+        snprintf(m.err, sizeof m.err, "%s", bm.created);
+        msg_write(wfd, &m);
+    }
+    free(buf);
+    if (img >= 0) close(img);
+    if (dst >= 0) close(dst);
+    return 0;
+
+fail:
+    {
+        int saved = errno;
+        if (!err[0]) snprintf(err, sizeof err, "还原失败（errno=%d: %s）", saved, strerror(saved));
+        log_line("RESTORE_FAIL: %s", err);
+        free(buf);
+        if (img >= 0) close(img);
+        if (dst >= 0) close(dst);
+        {
+            InstallMsg m;
+            memset(&m, 0, sizeof m);
+            m.phase = 2; m.done = 1; m.ok = 0;
+            snprintf(m.msg, sizeof m.msg, "还原失败");
+            snprintf(m.err, sizeof m.err, "%s", err);
+            msg_write(wfd, &m);
+        }
+    }
+    return 1;
+#undef FAIL
+}
+
+
 /* ------------------------------------------------------------------ input (gamepad evdev) */
 
 typedef struct {
     int fd;
-    int a, b;
+    int a, b, up, down;
 } Input;
 
 static void input_open(Input *in)
@@ -1112,9 +1909,9 @@ static void input_close(Input *in)
     in->fd = -1;
 }
 
-static void input_pump(Input *in, int *a_press, int *b_press)
+static void input_pump(Input *in, int *a_press, int *b_press, int *up_press, int *down_press)
 {
-    *a_press = 0; *b_press = 0;
+    *a_press = 0; *b_press = 0; *up_press = 0; *down_press = 0;
     if (in->fd < 0) return;
     struct input_event ev[32];
     ssize_t n;
@@ -1129,6 +1926,12 @@ static void input_pump(Input *in, int *a_press, int *b_press)
             } else if (ev[i].code == KEY_B_CODE) {
                 if (ev[i].value == 1 && !in->b) *b_press = 1;
                 in->b = down;
+            } else if (ev[i].code == 103 || ev[i].code == 544) {
+                if (ev[i].value == 1 && !in->up) *up_press = 1;
+                in->up = down;
+            } else if (ev[i].code == 108 || ev[i].code == 545) {
+                if (ev[i].value == 1 && !in->down) *down_press = 1;
+                in->down = down;
             }
         }
     }
@@ -1244,8 +2047,6 @@ static int preview_render(SDL_Surface *su, const char *dir, const char *name, co
 
 static int run_preview(const char *dir)
 {
-    /* No video subsystem needed: render to an in-memory surface with the SDL
-     * software renderer (Buildroot SDL2 has no dummy video driver). */
     setenv("SDL_VIDEODRIVER", "dummy", 1);
     if (SDL_Init(0) != 0) { fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()); return 1; }
     if (TTF_Init() != 0) { fprintf(stderr, "TTF_Init: %s\n", TTF_GetError()); return 1; }
@@ -1263,51 +2064,107 @@ static int run_preview(const char *dir)
     m.pf.src_sectors = 60698624;
     m.pf.dst_sectors = Z4OS_LAYOUT_SECTORS;
     snprintf(m.pf.root_dev, sizeof m.pf.root_dev, "%s", SRC_ROOT);
+    m.task = TASK_INSTALL;
+    m.phase_names = kPhasesInstall;
+    m.nphases = 6;
     m.power = (PowerInfo){ .ac = 1, .usb = 0, .cap = 82, .present = 1, .status = "Charging" };
+    m.backup_exists = 1;
+    m.backup_bytes = Z4OS_COPY_BYTES;
+    m.backup_sectors = Z4OS_LAYOUT_SECTORS;
+    snprintf(m.backup_created, sizeof m.backup_created, "2026-12-19 23:40:00");
+    snprintf(m.backup_sha, sizeof m.backup_sha, "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
+    m.rom_free_bytes = 22ULL * 1024ULL * 1024ULL * 1024ULL;
+
+    /* --- main menu --- */
+    m.mode = MODE_MENU; m.menu_sel = 0;
+    preview_render(su, dir, "00-menu.bmp", &m);
+    m.menu_sel = 1; m.backup_exists = 0;
+    preview_render(su, dir, "00b-menu-no-backup.bmp", &m);
+    m.backup_exists = 1; m.menu_sel = 0;
+
+    /* --- install flow (existing) --- */
     m.mode = MODE_PREFLIGHT;
     preview_render(su, dir, "01-preflight-ok.bmp", &m);
-
-    /* Generality: a larger eMMC (e.g. 64 GB class, 124,735,488 sectors) */
     m.pf.dst_sectors = 124735488ULL;
     preview_render(su, dir, "01b-preflight-ok-large-emmc.bmp", &m);
     m.pf.dst_sectors = Z4OS_LAYOUT_SECTORS;
-
     m.power = (PowerInfo){ .ac = 0, .usb = 0, .cap = 25, .present = 0, .status = "Discharging" };
     preview_render(su, dir, "02-preflight-nopower.bmp", &m);
-
     m.power = (PowerInfo){ .ac = 1, .usb = 0, .cap = 82, .present = 1, .status = "Charging" };
     m.mode = MODE_ARMING; m.arm_percent = 62;
     preview_render(su, dir, "03-arming.bmp", &m);
-
     m.mode = MODE_RUNNING; m.phase = 2; m.percent = 46; m.elapsed_ms = 88000; m.stalled = 0;
     snprintf(m.msg, sizeof m.msg, "正在写入 eMMC…");
     snprintf(m.detail, sizeof m.detail, "已写 1.70 / 3.69 GiB · 19.8 MB/s");
     preview_render(su, dir, "04-writing.bmp", &m);
-
     m.elapsed_ms = 94000; m.stalled = 1; m.stall_sec = 6; m.phase = 2; m.percent = 46;
     snprintf(m.msg, sizeof m.msg, "正在写入 eMMC…");
     preview_render(su, dir, "05-writing-stall.bmp", &m);
-
     m.phase = 3; m.percent = 100; m.elapsed_ms = 95000; m.stalled = 1; m.stall_sec = 5;
     snprintf(m.msg, sizeof m.msg, "刷新 eMMC 缓存…");
     snprintf(m.detail, sizeof m.detail, "fsync + 丢弃块设备缓存，确保回读来自 eMMC 介质");
     preview_render(su, dir, "06-flushing-stall.bmp", &m);
-
     m.phase = 4; m.percent = 63; m.elapsed_ms = 28000; m.stalled = 0;
     snprintf(m.msg, sizeof m.msg, "整盘回读校验…");
     snprintf(m.detail, sizeof m.detail, "已核对 2.32 / 3.69 GiB · 84.0 MB/s");
     preview_render(su, dir, "07-verifying.bmp", &m);
-
     m.mode = MODE_FAILURE;
     snprintf(m.err, sizeof m.err, "整盘回读校验失败：偏移 0x5a3c1000（扇区 3690368）处不一致（eMMC 与 TF 不同）");
     preview_render(su, dir, "08-failure.bmp", &m);
-
     m.mode = MODE_FATAL;
-    snprintf(m.err, sizeof m.err, "当前系统是从内置 eMMC 启动的（root=/dev/mmcblk0p2），不能再写 eMMC。请插入 TF 系统卡并从 TF 启动后运行本工具。");
+    snprintf(m.err, sizeof m.err, "当前系统是从内置 eMMC 启动的（root=/dev/mmcblk0p2），不能写入 eMMC。请插入 TF 系统卡并从 TF 启动后运行本工具。");
     preview_render(su, dir, "09-fatal.bmp", &m);
-
     m.mode = MODE_SUCCESS; m.err[0] = 0;
     preview_render(su, dir, "10-success.bmp", &m);
+
+    /* --- backup confirm / restore confirm --- */
+    m.task = TASK_BACKUP; m.mode = MODE_BACKUP_CONFIRM;
+    m.pf.dst_sectors = Z4OS_LAYOUT_SECTORS;
+    m.backup_exists = 1; m.backup_bytes = Z4OS_COPY_BYTES; m.backup_sectors = Z4OS_LAYOUT_SECTORS;
+    m.rom_free_bytes = 22ULL * 1024ULL * 1024ULL * 1024ULL;
+    preview_render(su, dir, "11-backup-confirm.bmp", &m);
+
+    /* generality: e.g. an 8 GB-class original eMMC (15,000,000 sectors = 7.15 GiB), no backup yet */
+    m.pf.dst_sectors = 15000000ULL;
+    m.backup_exists = 0;
+    m.rom_free_bytes = 25ULL * 1024ULL * 1024ULL * 1024ULL;
+    preview_render(su, dir, "11b-backup-confirm-8g-emmc.bmp", &m);
+
+    m.task = TASK_RESTORE; m.mode = MODE_RESTORE_CONFIRM;
+    m.pf.dst_sectors = Z4OS_LAYOUT_SECTORS;
+    m.backup_exists = 1; m.backup_bytes = Z4OS_COPY_BYTES; m.backup_sectors = Z4OS_LAYOUT_SECTORS;
+    m.rom_free_bytes = 22ULL * 1024ULL * 1024ULL * 1024ULL;
+    preview_render(su, dir, "12-restore-confirm.bmp", &m);
+
+    /* --- backup running / success --- */
+    m.task = TASK_BACKUP; m.phase_names = kPhasesBackup; m.nphases = 5;
+    m.mode = MODE_RUNNING; m.phase = 1; m.percent = 42; m.elapsed_ms = 115000; m.stalled = 0;
+    snprintf(m.msg, sizeof m.msg, "读取 EMMC 并写入备份…");
+    snprintf(m.detail, sizeof m.detail, "已读取 1.55 / 3.69 GiB · 18.4 MB/s");
+    preview_render(su, dir, "13-backup-running.bmp", &m);
+    m.mode = MODE_SUCCESS;
+    snprintf(m.backup_created, sizeof m.backup_created, "2026-12-19 23:40:00");
+    preview_render(su, dir, "14-backup-success.bmp", &m);
+
+    /* --- restore running / success --- */
+    m.task = TASK_RESTORE; m.phase_names = kPhasesRestore; m.nphases = 6;
+    m.mode = MODE_RUNNING; m.phase = 2; m.percent = 55; m.elapsed_ms = 132000; m.stalled = 0;
+    snprintf(m.msg, sizeof m.msg, "写入 eMMC…");
+    snprintf(m.detail, sizeof m.detail, "已写 2.03 / 3.69 GiB · 19.2 MB/s");
+    preview_render(su, dir, "15-restore-running.bmp", &m);
+    m.mode = MODE_SUCCESS;
+    preview_render(su, dir, "16-restore-success.bmp", &m);
+
+    /* --- failures / fatal --- */
+    m.task = TASK_BACKUP; m.mode = MODE_FAILURE;
+    snprintf(m.err, sizeof m.err, "写入 ROM 卡备份失败（偏移 0x40000000）: No space left on device（旧备份保持不变，临时文件已清理）");
+    preview_render(su, dir, "17-backup-failure.bmp", &m);
+    m.task = TASK_RESTORE; m.mode = MODE_FAILURE;
+    snprintf(m.err, sizeof m.err, "整盘回读校验失败：eMMC 回读 SHA-256 与备份不一致（eMMC 未通过校验，请勿从 eMMC 启动）");
+    preview_render(su, dir, "18-restore-failure.bmp", &m);
+    m.task = TASK_RESTORE; m.mode = MODE_FATAL;
+    snprintf(m.err, sizeof m.err, "没有找到 EMMC 备份（/media/roms/EMMC-BACKUP/emmc-system.img）；请先在主菜单执行「备份 EMMC 系统到 ROM 卡」。");
+    preview_render(su, dir, "19-restore-fatal-no-backup.bmp", &m);
 
     SDL_DestroyRenderer(g_ren); g_ren = NULL;
     SDL_FreeSurface(su);
@@ -1317,6 +2174,7 @@ static int run_preview(const char *dir)
     printf("PREVIEW_DONE %s\n", dir);
     return 0;
 }
+
 
 /* ------------------------------------------------------------------ --check */
 
@@ -1351,7 +2209,7 @@ static int run_check(void)
 static volatile sig_atomic_t g_sig;
 static void parent_signal(int sig) { (void)sig; g_sig = 1; }
 
-static int start_child(int *rfd_out, pid_t *pid_out)
+static int start_child(int task, int *rfd_out, pid_t *pid_out)
 {
     int pfd[2];
     if (pipe(pfd) != 0) { log_line("pipe failed: %s", strerror(errno)); return -1; }
@@ -1360,7 +2218,10 @@ static int start_child(int *rfd_out, pid_t *pid_out)
     if (pid < 0) { log_line("fork failed: %s", strerror(errno)); close(pfd[0]); close(pfd[1]); return -1; }
     if (pid == 0) {
         close(pfd[0]);
-        int rc = run_install_child(pfd[1]);
+        int rc;
+        if (task == TASK_BACKUP) rc = run_backup_child(pfd[1]);
+        else if (task == TASK_RESTORE) rc = run_restore_child(pfd[1]);
+        else rc = run_install_child(pfd[1]);
         close(pfd[1]);
         _exit(rc);
     }
@@ -1369,7 +2230,7 @@ static int start_child(int *rfd_out, pid_t *pid_out)
     if (fl >= 0) (void)fcntl(pfd[0], F_SETFL, fl | O_NONBLOCK);
     *rfd_out = pfd[0];
     *pid_out = pid;
-    log_line("UI: child spawned pid=%d", (int)pid);
+    log_line("UI: child spawned pid=%d task=%d", (int)pid, task);
     return 0;
 }
 
@@ -1386,49 +2247,60 @@ static int do_poweroff(void)
     return 0;
 }
 
+static UiMode mode_for_task(int task)
+{
+    if (task == TASK_BACKUP) return MODE_BACKUP_CONFIRM;
+    if (task == TASK_RESTORE) return MODE_RESTORE_CONFIRM;
+    return MODE_PREFLIGHT;
+}
+
+static void set_task_phases(UiModel *m)
+{
+    if (m->task == TASK_BACKUP) { m->phase_names = kPhasesBackup; m->nphases = 5; }
+    else if (m->task == TASK_RESTORE) { m->phase_names = kPhasesRestore; m->nphases = 6; }
+    else { m->phase_names = kPhasesInstall; m->nphases = 6; }
+}
+
 static int run_ui(void)
 {
     if (g_log_path[0]) g_log = fopen(g_log_path, "a");
     if (!g_log) g_log = stderr;
-    log_line("=== Z4OS eMMC install UI start pid=%d ===", (int)getpid());
+    log_line("=== Z4OS eMMC tool UI start pid=%d ===", (int)getpid());
 
     UiModel m;
     memset(&m, 0, sizeof m);
     preview_logpath(&m);
     snprintf(m.logpath, sizeof m.logpath, "%s", g_log_path[0] ? g_log_path : "/tmp/z4os-emmc-install.log");
+    m.menu_sel = 0;
+    m.task = TASK_INSTALL;
+    m.phase_names = kPhasesInstall;
+    m.nphases = 6;
+    backup_info_refresh(&m);
 
     char lerr[256] = "";
     int lock_ok = lock_acquire(lerr, sizeof lerr) == 0;
     int have_lock = lock_ok;
     const char *shot_path = getenv("Z4OS_EMMC_SHOT");
     int shot_done = 0;
-    preflight_static(&m.pf);
     power_read(&m.power);
-    if (!m.pf.static_ok) {
-        m.mode = MODE_FATAL;
-        snprintf(m.err, sizeof m.err, "%s", m.pf.err);
+    if (lock_ok) {
+        m.mode = MODE_MENU;
     } else {
-        m.mode = MODE_PREFLIGHT;
-    }
-    if (!lock_ok) {
         m.mode = MODE_FATAL;
         snprintf(m.err, sizeof m.err, "%s", lerr);
     }
 
     if (SDL_Init(SDL_INIT_VIDEO) != 0) { log_line("SDL_Init: %s", SDL_GetError()); if (g_log != stderr) fclose(g_log); return 1; }
     if (TTF_Init() != 0) { log_line("TTF_Init: %s", TTF_GetError()); SDL_Quit(); if (g_log != stderr) fclose(g_log); return 1; }
-    if (load_fonts() != 0) {
-        log_line("FATAL: no font; cannot show UI");
-        TTF_Quit(); SDL_Quit(); if (g_log != stderr) fclose(g_log); return 1;
-    }
-    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
+    if (load_fonts() != 0) { log_line("load_fonts failed"); SDL_Quit(); if (g_log != stderr) fclose(g_log); return 1; }
     SDL_Window *win = SDL_CreateWindow("z4os-emmc-install", 0, 0, 1024, 768,
-                                       SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_SHOWN);
+                                       SDL_WINDOW_FULLSCREEN | SDL_WINDOW_BORDERLESS);
     if (!win) { log_line("SDL_CreateWindow: %s", SDL_GetError()); free_fonts(); TTF_Quit(); SDL_Quit(); if (g_log != stderr) fclose(g_log); return 1; }
     g_ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-    if (!g_ren) g_ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
+    if (!g_ren) g_ren = SDL_CreateRenderer(win, -1, 0);
     if (!g_ren) { log_line("SDL_CreateRenderer: %s", SDL_GetError()); SDL_DestroyWindow(win); free_fonts(); TTF_Quit(); SDL_Quit(); if (g_log != stderr) fclose(g_log); return 1; }
     SDL_ShowCursor(SDL_DISABLE);
+    log_line("MENU ready: task=0(install)/1(backup)/2(restore); backup_exists=%d", m.backup_exists);
 
     Input in;
     input_open(&in);
@@ -1448,13 +2320,36 @@ static int run_ui(void)
     long long arm_start = 0;
     int arm_need_release = 0;
     int quit = 0, exit_code = 0;
-    int got_a = 0, got_b = 0;
+    int got_a = 0, got_b = 0, got_up = 0, got_down = 0;
+#ifdef EMC_AUTO_TEST
+    int auto_task = -1;
+    const char *at = getenv("Z4OS_EMMC_AUTO_TASK");
+    if (at && !strcmp(at, "backup")) auto_task = TASK_BACKUP;
+    else if (at && !strcmp(at, "restore")) auto_task = TASK_RESTORE;
+    else if (at && !strcmp(at, "install")) auto_task = TASK_INSTALL;
+    if (auto_task >= 0) log_line("AUTO_TEST enabled: task=%d (TEST BUILD ONLY)", auto_task);
+#endif
 
     while (!g_sig && !quit) {
         long long now = now_ms();
         SDL_Event e;
         while (SDL_PollEvent(&e)) { /* ignore window/keyboard events; gamepad is evdev */ }
-        input_pump(&in, &got_a, &got_b);
+        input_pump(&in, &got_a, &got_b, &got_up, &got_down);
+#ifdef EMC_AUTO_TEST
+        if (auto_task >= 0) {
+            if (m.mode == MODE_MENU) { m.menu_sel = auto_task; got_a = 1; }
+            else if (m.mode == MODE_PREFLIGHT || m.mode == MODE_BACKUP_CONFIRM || m.mode == MODE_RESTORE_CONFIRM) {
+                if (m.power.present) got_a = 1;
+            } else if (m.mode == MODE_ARMING) {
+                in.a = 1; arm_need_release = 0;
+                if (!arm_start) arm_start = now - HOLD_MS - 10;
+            } else if (m.mode == MODE_SUCCESS) {
+                log_line("AUTO_TEST: success -> quit"); exit_code = 0; quit = 1;
+            } else if (m.mode == MODE_FAILURE || m.mode == MODE_FATAL) {
+                log_line("AUTO_TEST: failed -> quit"); exit_code = 1; quit = 1;
+            }
+        }
+#endif
         if (now - last_power >= 300) {
             power_read(&m.power);
             last_power = now;
@@ -1478,44 +2373,76 @@ static int run_ui(void)
             }
             m.elapsed_ms = now - run_start;
             long long age = now - last_msg_ms;
-            m.stalled = (age > 3000 && m.phase >= 2 && m.phase <= 5);
+            m.stalled = (age > 3000 && m.phase >= 1 && m.phase < m.nphases);
             m.stall_sec = (int)(age / 1000);
 
             if (child_done || (child > 0 && waitpid(child, NULL, WNOHANG) == child)) {
                 int st = 0;
                 if (child_done) { waitpid(child, &st, 0); }
                 else {
-                    /* Child died without sending a final message. */
                     waitpid(child, &st, 0);
                     latest.done = 1; latest.ok = 0;
-                    snprintf(latest.err, sizeof latest.err, "安装进程异常退出（状态 %d）；eMMC 可能未写完，请保持 TF 卡并重新运行本工具。", st);
+                    if (m.task == TASK_BACKUP)
+                        snprintf(latest.err, sizeof latest.err, "备份进程异常退出（状态 %d）；旧备份保持不变，eMMC / TF 未被修改。可重新运行本工具重试。", st);
+                    else
+                        snprintf(latest.err, sizeof latest.err, "任务进程异常退出（状态 %d）；eMMC 可能未写完，请保持 TF 卡并重新运行本工具。", st);
                 }
                 if (rfd >= 0) { close(rfd); rfd = -1; }
                 child = -1;
                 emergency_thaw();
                 m.err[0] = 0;
                 if (latest.ok) {
+                    if (m.task == TASK_BACKUP) backup_info_refresh(&m);
                     m.mode = MODE_SUCCESS;
-                    log_line("UI: install SUCCESS");
+                    log_line("UI: task=%d SUCCESS", m.task);
                 } else {
                     m.mode = MODE_FAILURE;
-                    snprintf(m.err, sizeof m.err, "%s", latest.err[0] ? latest.err : "写入或校验未完成");
-                    log_line("UI: install FAILURE: %s", m.err);
+                    snprintf(m.err, sizeof m.err, "%s", latest.err[0] ? latest.err : "操作未完成");
+                    log_line("UI: task=%d FAILURE: %s", m.task, m.err);
                 }
                 child_done = 0;
             }
-        } else if (m.mode == MODE_PREFLIGHT) {
-            if (got_b) { quit = 1; }
-            else if (got_a && m.pf.static_ok && m.power.present) {
+        } else if (m.mode == MODE_MENU) {
+            if (got_up) m.menu_sel = (m.menu_sel + 2) % 3;
+            if (got_down) m.menu_sel = (m.menu_sel + 1) % 3;
+            if (got_b) {
+                quit = 1;
+            } else if (got_a) {
+                m.task = m.menu_sel;
+                m.err[0] = 0;
+                power_read(&m.power);
+                if (!have_lock) {
+                    if (lock_acquire(lerr, sizeof lerr) == 0) have_lock = 1;
+                    else { m.mode = MODE_FATAL; snprintf(m.err, sizeof m.err, "%s", lerr); }
+                }
+                if (have_lock) {
+                    if (task_preflight(&m) == 0) {
+                        set_task_phases(&m);
+                        m.mode = mode_for_task(m.task);
+                        log_line("UI: menu select task=%d -> mode=%d", m.task, (int)m.mode);
+                    } else {
+                        m.mode = MODE_FATAL;
+                        log_line("UI: menu select task=%d preflight FAIL: %s", m.task, m.err);
+                    }
+                }
+            }
+        } else if (m.mode == MODE_PREFLIGHT || m.mode == MODE_BACKUP_CONFIRM || m.mode == MODE_RESTORE_CONFIRM) {
+            if (got_b) {
+                m.mode = MODE_MENU;
+                m.err[0] = 0;
+                backup_info_refresh(&m);
+            } else if (got_a && m.pf.static_ok && m.power.present) {
+                m.return_mode = (int)m.mode;
                 m.mode = MODE_ARMING;
                 arm_start = 0; m.arm_percent = 0;
                 arm_need_release = in.a;
             }
         } else if (m.mode == MODE_ARMING) {
-            if (got_b) { m.mode = MODE_PREFLIGHT; arm_start = 0; m.arm_percent = 0; }
-            else if (!in.a) {
+            if (got_b) {
+                m.mode = (UiMode)m.return_mode; arm_start = 0; m.arm_percent = 0;
+            } else if (!in.a) {
                 arm_need_release = 0;
-                if (arm_start) { arm_start = 0; m.arm_percent = 0; m.mode = MODE_PREFLIGHT; }
+                if (arm_start) { arm_start = 0; m.arm_percent = 0; m.mode = (UiMode)m.return_mode; }
             } else if (!arm_need_release) {
                 if (!arm_start) arm_start = now;
                 long long held = now - arm_start;
@@ -1523,56 +2450,77 @@ static int run_ui(void)
                 if (pct > 100) pct = 100;
                 m.arm_percent = pct;
                 if (pct >= 100) {
-                    /* Final rechecks right before spawning the writer. */
                     power_read(&m.power);
                     if (!m.power.present) {
+                        m.mode = MODE_FAILURE;
                         snprintf(m.err, sizeof m.err, "外接电源已断开，已取消开始；请接上电源后重试。");
-                        m.mode = MODE_PREFLIGHT;
+                        log_line("UI: arming aborted: power lost");
                         arm_start = 0; m.arm_percent = 0;
                     } else {
                         memset(&latest, 0, sizeof latest);
                         m.phase = 0; m.percent = 0; m.msg[0] = 0; m.detail[0] = 0;
                         m.err[0] = 0; m.elapsed_ms = 0; m.stalled = 0; m.stall_sec = 0;
-                        if (start_child(&rfd, &child) != 0) {
+                        set_task_phases(&m);
+                        if (start_child(m.task, &rfd, &child) != 0) {
                             m.mode = MODE_FAILURE;
-                            snprintf(m.err, sizeof m.err, "无法启动安装子进程：%s", strerror(errno));
+                            snprintf(m.err, sizeof m.err, "无法启动任务子进程：%s", strerror(errno));
                         } else {
                             m.mode = MODE_RUNNING;
                             run_start = now;
                             last_msg_ms = now;
+                            log_line("UI: task=%d RUNNING start", m.task);
                         }
                         arm_start = 0; m.arm_percent = 0;
                     }
                 }
             }
         } else if (m.mode == MODE_SUCCESS) {
-            if (got_a) {
-                if (do_poweroff() != 0) {
-                    m.mode = MODE_FAILURE;
-                    snprintf(m.err, sizeof m.err, "关机命令执行失败；请手动长按电源键关机，然后拔出 TF 系统卡并从 eMMC 启动。");
-                } else {
-                    sleep(2);
+            if (m.task == TASK_BACKUP) {
+                if (got_a) {
+                    m.mode = MODE_MENU;
+                    backup_info_refresh(&m);
+                } else if (got_b) {
                     quit = 1;
                 }
-            } else if (got_b) { quit = 1; }
+            } else {
+                if (got_a) {
+                    if (do_poweroff() != 0) {
+                        m.mode = MODE_FAILURE;
+                        snprintf(m.err, sizeof m.err, "关机命令执行失败；请手动长按电源键关机，然后拔出 TF 系统卡并从 eMMC 启动。");
+                    } else {
+                        sleep(2);
+                        quit = 1;
+                    }
+                } else if (got_b) {
+                    m.mode = MODE_MENU;
+                    backup_info_refresh(&m);
+                }
+            }
         } else if (m.mode == MODE_FAILURE || m.mode == MODE_FATAL) {
-            if (got_b) quit = 1;
-            else if (got_a) {
+            if (got_b) {
+                m.mode = MODE_MENU;
+                m.err[0] = 0;
+                backup_info_refresh(&m);
+            } else if (got_a) {
                 if (!have_lock) {
                     if (lock_acquire(lerr, sizeof lerr) == 0) have_lock = 1;
+                    else { m.mode = MODE_FATAL; snprintf(m.err, sizeof m.err, "%s", lerr); }
                 }
                 if (have_lock) {
-                    preflight_static(&m.pf);
                     power_read(&m.power);
-                    if (m.pf.static_ok) { m.mode = MODE_PREFLIGHT; m.err[0] = 0; }
-                    else { m.mode = MODE_FATAL; snprintf(m.err, sizeof m.err, "%s", m.pf.err); }
+                    m.err[0] = 0;
+                    if (task_preflight(&m) == 0) {
+                        set_task_phases(&m);
+                        m.mode = mode_for_task(m.task);
+                    } else {
+                        m.mode = MODE_FATAL;
+                    }
                 }
             }
         }
 
         render_model(&m);
         if (shot_path && shot_path[0] && !shot_done) {
-            /* Test hook: save one real KMS-rendered frame and exit (no device writes). */
             shot_done = 1;
             uint32_t *pix = (uint32_t *)malloc(1024u * 768u * 4u);
             if (pix && SDL_RenderReadPixels(g_ren, NULL, SDL_PIXELFORMAT_ARGB8888, pix, 1024 * 4) == 0) {
@@ -1624,15 +2572,17 @@ static int run_ui(void)
     return exit_code;
 }
 
+
 /* ------------------------------------------------------------------ main */
 
 static void usage(void)
 {
-    printf("Z4OS eMMC installer\n"
-           "  (no args)            interactive UI (KMSDRM): clone current TF Z4OS system to eMMC\n"
-           "  --check              read-only preflight check; exit 0 ready, 2 need external power, 1 fail\n"
+    printf("Z4OS eMMC 工具\n"
+           "  (no args)            interactive UI (KMSDRM): 主菜单 → 写入系统到 eMMC / 备份 EMMC 系统到 ROM 卡 / 还原备份系统\n"
+           "  --check              read-only install preflight check; exit 0 ready, 2 need external power, 1 fail\n"
            "  --preview <dir>      render UI states to BMP files (no device writes)\n"
-           "  --help               this help\n");
+           "  --help               this help\n"
+           "备份路径：%s（整盘镜像）+ %s（元数据）\n", BACKUP_IMG, BACKUP_META);
 }
 
 int main(int argc, char **argv)
