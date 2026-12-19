@@ -91,6 +91,20 @@ int main(void)
     z4ring_pull(buf, 8, &r, &w, out, 2, 33, &hold, &under);
     CHECK(out[0] == 330 && out[1] == -6600);
 
+    /* 多帧丢弃计数：cap=8 空环推 10 帧 → 只能收 3 帧（6 样本），7 帧未入队全部计入 drop */
+    reset(); hold = 0;
+    int16_t ten[20] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 };
+    ret = z4ring_push(buf, 8, &r, &w, &drop, ten, 10);
+    CHECK(ret == 10 && wv() == 6 && dv() == 7);
+    memset(out, 0, sizeof out);
+    z4ring_pull(buf, 8, &r, &w, out, 6, 100, &hold, &under);
+    CHECK(out[0] == 1 && out[5] == 6);
+    /* 部分满：cap=16 先放 3 帧（w=6），再推 10 帧 → 只能再放 4 帧，剩 6 帧计入 drop */
+    reset();
+    z4ring_push(buf, 16, &r, &w, &drop, four, 3);
+    ret = z4ring_push(buf, 16, &r, &w, &drop, ten, 10);
+    CHECK(ret == 10 && wv() == 14 && dv() == 6);
+
     /* 非法参数保护 */
     reset();
     CHECK(z4ring_push(NULL, 8, &r, &w, &drop, lvl1, 1) == 1);

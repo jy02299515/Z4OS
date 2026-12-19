@@ -37,6 +37,10 @@ static void ssh_key_draw(int x, int y, int w)
 
 void page_settings(void)
 {
+    NavState *z4s_nav = nav_state();
+    SettingsState *z4s_set = settings_state();
+    LibraryState *z4s_lib = library_state();
+    WifiState *z4s_wifi = wifi_ctx();
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 170);
     SDL_Rect full = { 0, 0, P.w, P.h };
@@ -51,42 +55,42 @@ void page_settings(void)
     const char *cats[] = { "显示", "声音", "网络", "系统" };
     for (int i = 0; i < 4; i++) {
         R c = { p.x + px(20), p.y + px(64) + i * px(56), px(190), px(44) };
-        if (i == set_cat) card(c, px(20), C_CARD2);
-        text_cy(cats[i], c.x + px(16), c.y + c.h / 2, 15, i == set_cat ? C_TXT : C_DIM);
+        if (i == z4s_set->set_cat) card(c, px(20), C_CARD2);
+        text_cy(cats[i], c.x + px(16), c.y + c.h / 2, 15, i == z4s_set->set_cat ? C_TXT : C_DIM);
         reg(c, 10, i);
     }
     int cr = nav_cat_req_take();
     if (cr >= 0) {
         int t = focus_find(10, cr);
-        if (t >= 0) focus_idx = t;
+        if (t >= 0) z4s_nav->focus_idx = t;
     }
-    int content_base = nfocus;          /* 分类注册完后，第一个注册的右侧选项 */
+    int content_base = z4s_nav->nfocus;          /* 分类注册完后，第一个注册的右侧选项 */
     rectv((R){ p.x + px(226), p.y + px(64), 1, p.h - px(100) }, C_LINE);
 
     int cx = p.x + px(250);
     int cwid = p.w - px(300);
-    if (set_cat == 0) {
-        setting_slider((R){ cx, p.y + px(66), cwid, px(46) }, "亮度", set_brightness, 0, 12, 0);
-        setting_slider((R){ cx, p.y + px(124), cwid, px(46) }, "伽马 R", set_gamma_r, 0, 12, 2);
-        setting_slider((R){ cx, p.y + px(182), cwid, px(46) }, "伽马 G", set_gamma_g, 0, 12, 3);
-        setting_slider((R){ cx, p.y + px(240), cwid, px(46) }, "伽马 B", set_gamma_b, 0, 12, 4);
+    if (z4s_set->set_cat == 0) {
+        setting_slider((R){ cx, p.y + px(66), cwid, px(46) }, "亮度", z4s_set->set_brightness, 0, 12, 0);
+        setting_slider((R){ cx, p.y + px(124), cwid, px(46) }, "伽马 R", z4s_set->set_gamma_r, 0, 12, 2);
+        setting_slider((R){ cx, p.y + px(182), cwid, px(46) }, "伽马 G", z4s_set->set_gamma_g, 0, 12, 3);
+        setting_slider((R){ cx, p.y + px(240), cwid, px(46) }, "伽马 B", z4s_set->set_gamma_b, 0, 12, 4);
         text_cy("待机时间", cx, p.y + px(308), 14, C_TXT);
         char sv[32];
-        if (STANDBY_MIN[set_standby] == 0) snprintf(sv, sizeof(sv), "永不");
-        else snprintf(sv, sizeof(sv), "%d 分钟", STANDBY_MIN[set_standby]);
+        if (STANDBY_MIN[z4s_set->set_standby] == 0) snprintf(sv, sizeof(sv), "永不");
+        else snprintf(sv, sizeof(sv), "%d 分钟", STANDBY_MIN[z4s_set->set_standby]);
         text_cy(sv, cx + cwid - text_w(sv, 14), p.y + px(308), 14, C_ACC);
         reg((R){ cx - px(10), p.y + px(282), cwid + px(20), px(52) }, 13, 0);   /* 中心=308 与文字对齐 */
-    } else if (set_cat == 1) {
-        setting_slider((R){ cx, p.y + px(66), cwid, px(46) }, "音量", set_volume, 0, 12, 1);
+    } else if (z4s_set->set_cat == 1) {
+        setting_slider((R){ cx, p.y + px(66), cwid, px(46) }, "音量", z4s_set->set_volume, 0, 12, 1);
         setting_row((R){ cx, p.y + px(136), cwid, px(42) }, "音频输出",
-                    set_audio_out ? "单声道" : "立体声", focus_is(29, 0), 29, 0);
-    } else if (set_cat == 2) {
-        if (SDL_GetTicks() - wifi_status_t > 3000) wifi_status_load();
+                    z4s_set->set_audio_out ? "单声道" : "立体声", focus_is(29, 0), 29, 0);
+    } else if (z4s_set->set_cat == 2) {
+        if (SDL_GetTicks() - z4s_wifi->wifi_status_t > 3000) wifi_status_load();
         text("网络", cx, p.y + px(58), 16, C_TXT);
         char line[200];
-        snprintf(line, sizeof(line), "当前网络：%s", wifi_ssid[0] ? wifi_ssid : "未连接");
-        text(line, cx, p.y + px(88), 13, wifi_ssid[0] ? 0x7fd18b : C_DIM);
-        snprintf(line, sizeof(line), "IP 地址：%s", wifi_ip[0] ? wifi_ip : "—");
+        snprintf(line, sizeof(line), "当前网络：%s", z4s_wifi->wifi_ssid[0] ? z4s_wifi->wifi_ssid : "未连接");
+        text(line, cx, p.y + px(88), 13, z4s_wifi->wifi_ssid[0] ? 0x7fd18b : C_DIM);
+        snprintf(line, sizeof(line), "IP 地址：%s", z4s_wifi->wifi_ip[0] ? z4s_wifi->wifi_ip : "—");
         text(line, cx, p.y + px(112), 13, C_DIM);
 
         R btn = { cx, p.y + px(146), cwid, px(44) };
@@ -95,26 +99,26 @@ void page_settings(void)
         text_cy("扫描并连接 Wi-Fi …", btn.x + px(16), btn.y + btn.h / 2, 14, C_TXT);
         reg(btn, 25, 0);
 
-        if (SDL_GetTicks() - net_state_t > 2000) net_state_load();
-        if (getenv("Z4OS_SSH_FORCE")) { net_ssh_on = 1; net_wifi_on = 1; }   /* 调试：截图强制 SSH 开 */
+        if (SDL_GetTicks() - z4s_wifi->net_state_t > 2000) net_state_load();
+        if (getenv("Z4OS_SSH_FORCE")) { z4s_wifi->net_ssh_on = 1; z4s_wifi->net_wifi_on = 1; }   /* 调试：截图强制 SSH 开 */
         setting_row((R){ cx, p.y + px(204), cwid, px(42) }, "Wi-Fi",
-                    net_wifi_on ? "开" : "关", focus_is(26, 0), 26, 0);
+                    z4s_wifi->net_wifi_on ? "开" : "关", focus_is(26, 0), 26, 0);
         setting_row((R){ cx, p.y + px(258), cwid, px(42) }, "SSH",
-                    net_ssh_on ? "开" : "关", focus_is(27, 0), 27, 0);
+                    z4s_wifi->net_ssh_on ? "开" : "关", focus_is(27, 0), 27, 0);
 
-        if (net_ssh_on) ssh_key_draw(cx, p.y + px(322), cwid);
+        if (z4s_wifi->net_ssh_on) ssh_key_draw(cx, p.y + px(322), cwid);
     } else {
         text("系统", cx, p.y + px(58), 16, C_TXT);
         text("Z4OS 0.3.1 · 前端 z4os-shell", cx, p.y + px(90), 13, C_DIM);
         char gs[64];
-        snprintf(gs, sizeof(gs), "游戏库 %d 个 · 收藏 %d 个", ngames, fav_count());
+        snprintf(gs, sizeof(gs), "游戏库 %d 个 · 收藏 %d 个", z4s_lib->ngames, fav_count());
         text(gs, cx, p.y + px(112), 13, C_DIM);
         setting_row((R){ cx, p.y + px(150), cwid, px(42) }, "CPU 模式",
-                    CPU_MODE_NAME[set_cpu_mode], focus_is(14, 0), 14, 0);
+                    CPU_MODE_NAME[z4s_set->set_cpu_mode], focus_is(14, 0), 14, 0);
         setting_row((R){ cx, p.y + px(204), cwid, px(42) }, "RGB 灯效",
-                    RGB_FX_NAME[set_rgb_mode >= 0 && set_rgb_mode < 4 ? set_rgb_mode : 0],
+                    RGB_FX_NAME[z4s_set->set_rgb_mode >= 0 && z4s_set->set_rgb_mode < 4 ? z4s_set->set_rgb_mode : 0],
                     focus_is(28, 0), 28, 0);
-        setting_slider((R){ cx, p.y + px(292), cwid, px(46) }, "RGB 亮度", set_rgb_bright, 0, 30, 0);
+        setting_slider((R){ cx, p.y + px(292), cwid, px(46) }, "RGB 亮度", z4s_set->set_rgb_bright, 0, 30, 0);
     }
-    nav_set_first_focus_set((content_base < nfocus) ? content_base : -1);
+    nav_set_first_focus_set((content_base < z4s_nav->nfocus) ? content_base : -1);
 }

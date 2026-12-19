@@ -148,12 +148,13 @@ unsigned viewer_ui_fp(void)
 
 void viewer_close(void)
 {
+    UiPagesState *z4s_ui = ui_pages_state();
     if (vw_img) { SDL_DestroyTexture(vw_img); vw_img = NULL; }
     free(vw_text); vw_text = NULL;
     free(vw_off); vw_off = NULL;
     free(vw_len); vw_len = NULL;
     vw_mode = 0;
-    viewer_open = 0;
+    z4s_ui->viewer_open = 0;
     page_dirty = 1;
     dirty = 1;
 }
@@ -161,6 +162,7 @@ void viewer_close(void)
 
 int viewer_open_path(const char *path)
 {
+    UiPagesState *z4s_ui = ui_pages_state();
     if (!path || !path[0]) return 0;
     static const char *const text_ext[] = { ".txt", ".md", ".log", ".nfo", NULL };
     static const char *const img_ext[] = { ".png", ".jpg", ".jpeg", ".bmp", NULL };
@@ -183,7 +185,7 @@ int viewer_open_path(const char *path)
         if (vw_load_image(path) != 0) { toast_set("无法解码图片"); vw_mode = 0; return 1; }
         vw_mode = 2;
     }
-    viewer_open = 1;
+    z4s_ui->viewer_open = 1;
     vw_top = 0;
     page_dirty = 1;
     dirty = 1;
@@ -226,7 +228,8 @@ int viewer_is_text(void)
 
 void page_viewer(void)
 {
-    if (!viewer_open || !vw_mode) return;
+    UiPagesState *z4s_ui = ui_pages_state();
+    if (!z4s_ui->viewer_open || !vw_mode) return;
 
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 190);

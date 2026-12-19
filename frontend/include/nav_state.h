@@ -3,8 +3,8 @@
  * 归属：nav_state.c 持有唯一实例（static），跨模块经 nav_state() 访问。
  *   - tab / sel_*：当前页与各页选中项（第一批）
  *   - focus[] / nfocus / focus_idx：每帧渲染注册的焦点表与当前焦点（第二批，2026-12-17）
- * 迁移期兼容：z4os.h 末尾用宏把旧名 tab / sel_* / focus / nfocus / focus_idx 映射到
- * nav_state()->字段，旧调用点无需一次性改写；新代码请直接写 nav_state()->...。
+ * 2026-12-19：迁移期兼容宏已全部删除；调用点用函数内局部指针，
+ * 如 NavState *z4s_nav = nav_state(); z4s_nav->tab。
  */
 #ifndef NAV_STATE_H
 #define NAV_STATE_H

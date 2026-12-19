@@ -30,6 +30,9 @@ void fs_usage(const char *path, char *out, size_t n)
 
 void page_sysinfo(void)
 {
+    SettingsState *z4s_set = settings_state();
+    CpuState *z4s_cpu = cpu_state();
+    LibraryState *z4s_lib = library_state();
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 170);
     SDL_Rect full = { 0, 0, P.w, P.h };
@@ -123,10 +126,10 @@ void page_sysinfo(void)
     {
         int cur = read_int_file("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq");
         /* 与 CPU_MODE_NAME 保持一致（该数组定义在本函数之后，此处用局部副本） */
-        int mode = set_cpu_mode;
+        int mode = z4s_set->set_cpu_mode;
         if (mode < 0 || mode >= NCPU_MODE) mode = 0;
         snprintf(rows[n][0], 96, "CPU");
-        int mhz = cpu_nominal_khz > 0 ? cpu_nominal_khz / 1000 : (cur > 0 ? cur / 1000 : 0);
+        int mhz = z4s_cpu->cpu_nominal_khz > 0 ? z4s_cpu->cpu_nominal_khz / 1000 : (cur > 0 ? cur / 1000 : 0);
         snprintf(rows[n][1], 96, "4×A53 %.2f GHz · %s", mhz / 1000.0, CPU_MODE_NAME[mode]);
         n++;
     }
@@ -148,7 +151,7 @@ void page_sysinfo(void)
 
     /* 游戏库 */
     snprintf(rows[n][0], 96, "游戏库");
-    snprintf(rows[n][1], 96, "%d 个游戏 · 收藏 %d", ngames, fav_count());
+    snprintf(rows[n][1], 96, "%d 个游戏 · 收藏 %d", z4s_lib->ngames, fav_count());
     n++;
 
     int top = p.y + px(78), bottom = p.y + p.h - px(54);

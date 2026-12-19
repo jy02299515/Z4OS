@@ -1,6 +1,6 @@
 /* wifi_state.h —— WiFi/网络 UI 与连接状态（2026-12-17 从 app.c 全局收敛，最后一批）
  *
- * 归属：wifi_state.c 持有唯一 static 实例；wifi.c 的 WiFi 函数与 app.c/UI 经宏访问。
+ * 归属：wifi_state.c 持有唯一 static 实例；wifi.c 的 WiFi 函数与 app.c/UI 用局部指针 wifi_ctx() 访问（兼容宏已删）。
  * 连接状态机（wifi_conn_tick / net_pending_tick）在 wifi.c，行为与原 app.c 主循环逐行等价。
  */
 #ifndef WIFI_STATE_H

@@ -1,7 +1,7 @@
 /* ui_pages_state.h —— 页面/模态 UI 状态（2026-12-17 从 app.c 全局收敛）
  * 含：about / dirs 内容与滚动、sysinfo、按键测试、文件管理、查看器、模拟器/软件首行、网格行数、
  * 电源菜单、搜索词与首字索引表。
- * z4os.h 末尾宏映射旧名；新代码写 ui_pages_state()->...。 */
+ * 2026-12-19：迁移期兼容宏已删除；调用点用 UiPagesState *z4s_ui = ui_pages_state(); z4s_ui->...。 */
 #ifndef UI_PAGES_STATE_H
 #define UI_PAGES_STATE_H
 

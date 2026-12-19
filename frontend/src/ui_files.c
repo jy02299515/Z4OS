@@ -197,11 +197,12 @@ static void fm_pick_entry(int i, char *out, size_t n, int *kind)
 
 void files_open_at(const char *dir)
 {
+    UiPagesState *z4s_ui = ui_pages_state();
     fm_mode = 0;
     fm_menu = 0;
     fm_confirm = 0;
     snprintf(fm_cwd, sizeof(fm_cwd), "%s", (dir && zu_in_root(dir, FM_ROOT)) ? dir : FM_ROOT);
-    files_open = 1;
+    z4s_ui->files_open = 1;
     fm_load();
     page_dirty = 1;
     dirty = 1;
@@ -223,12 +224,13 @@ unsigned files_ui_fp(void)
 
 void files_open_root(void)
 {
+    UiPagesState *z4s_ui = ui_pages_state();
     fm_mode = 0;
     fm_menu = 0;
     fm_confirm = 0;
     fm_root_sel = 0;
     snprintf(fm_cwd, sizeof(fm_cwd), "%s", FM_ROOT);
-    files_open = 1;
+    z4s_ui->files_open = 1;
     fm_load();
     page_dirty = 1;
     dirty = 1;
@@ -237,7 +239,8 @@ void files_open_root(void)
 
 void files_close(void)
 {
-    files_open = 0;
+    UiPagesState *z4s_ui = ui_pages_state();
+    z4s_ui->files_open = 0;
     fm_menu = 0;
     fm_confirm = 0;
     fm_mode = 0;
@@ -390,18 +393,19 @@ static void fm_copy_here(void)
 
 static void fm_start_rename(void)
 {
+    OskState *z4s_osk = osk_state();
     if (fm_n == 0) return;
     char p[FM_PATH];
     int kind;
     fm_pick_entry(fm_sel, p, sizeof(p), &kind);
     if (kind < 0 || kind == 2) return;
     snprintf(fm_pending, sizeof(fm_pending), "%s", p);
-    snprintf(osk_text, sizeof(osk_text), "%s", fm_ent[fm_sel].name);
-    osk_len = (int)strlen(osk_text);
-    osk_open = 1;
-    osk_layer = 0;
-    osk_focus = 100;
-    osk_purpose = 12;
+    snprintf(z4s_osk->text, sizeof(z4s_osk->text), "%s", fm_ent[fm_sel].name);
+    z4s_osk->len = (int)strlen(z4s_osk->text);
+    z4s_osk->open = 1;
+    z4s_osk->layer = 0;
+    z4s_osk->focus_key = 100;
+    z4s_osk->purpose = 12;
     fm_menu = 0;
     page_dirty = 1;
     dirty = 1;
@@ -410,13 +414,14 @@ static void fm_start_rename(void)
 
 static void fm_start_mkdir(void)
 {
+    OskState *z4s_osk = osk_state();
     if (fm_mode) return;
-    osk_text[0] = 0;
-    osk_len = 0;
-    osk_open = 1;
-    osk_layer = 0;
-    osk_focus = 100;
-    osk_purpose = 13;
+    z4s_osk->text[0] = 0;
+    z4s_osk->len = 0;
+    z4s_osk->open = 1;
+    z4s_osk->layer = 0;
+    z4s_osk->focus_key = 100;
+    z4s_osk->purpose = 13;
     fm_menu = 0;
     page_dirty = 1;
     dirty = 1;
@@ -439,7 +444,8 @@ void files_progtest(void)
 
 void files_new_folder(void)
 {
-    if (!files_open) return;
+    UiPagesState *z4s_ui = ui_pages_state();
+    if (!z4s_ui->files_open) return;
     if (fm_thread_running) return;
     fm_start_mkdir();
 }
@@ -447,20 +453,22 @@ void files_new_folder(void)
 
 void files_osk_done(void)
 {
-    if (!files_open) return;
-    if (osk_purpose == 12) {
+    OskState *z4s_osk = osk_state();
+    UiPagesState *z4s_ui = ui_pages_state();
+    if (!z4s_ui->files_open) return;
+    if (z4s_osk->purpose == 12) {
         char dst[FM_PATH];
-        zu_join(dst, sizeof(dst), fm_cwd, osk_text);
-        if (!fm_name_ok(osk_text)) toast_set("名字不合法");
+        zu_join(dst, sizeof(dst), fm_cwd, z4s_osk->text);
+        if (!fm_name_ok(z4s_osk->text)) toast_set("名字不合法");
         else if (!strcmp(dst, fm_pending)) toast_set("名字没有变化");
         else toast_set(fops_rename(fm_pending, dst) == 0 ? "已重命名" : "重命名失败");
-    } else if (osk_purpose == 13) {
+    } else if (z4s_osk->purpose == 13) {
         char dst[FM_PATH];
-        zu_join(dst, sizeof(dst), fm_cwd, osk_text);
-        if (!fm_name_ok(osk_text)) toast_set("名字不合法");
+        zu_join(dst, sizeof(dst), fm_cwd, z4s_osk->text);
+        if (!fm_name_ok(z4s_osk->text)) toast_set("名字不合法");
         else toast_set(fops_mkdir(dst) == 0 ? "已新建文件夹" : "新建失败（可能已存在）");
     }
-    osk_purpose = 0;
+    z4s_osk->purpose = 0;
     fm_load();
     page_dirty = 1;
     dirty = 1;
@@ -507,7 +515,8 @@ static void fm_menu_run(int i)
 
 void files_menu_key(void)
 {
-    if (!files_open) return;
+    UiPagesState *z4s_ui = ui_pages_state();
+    if (!z4s_ui->files_open) return;
     if (fm_thread_running) return;
     if (fm_confirm) return;
     if (fm_menu) {
@@ -668,7 +677,8 @@ static void fm_draw_row(R row, const FmEnt *e, int focused)
 
 void page_files(void)
 {
-    if (!files_open) return;
+    UiPagesState *z4s_ui = ui_pages_state();
+    if (!z4s_ui->files_open) return;
 
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 170);

@@ -9,9 +9,9 @@ size_t z4ring_push(int16_t *buf, int cap, atomic_int *r, atomic_int *w,
     for (size_t i = 0; i < frames; i++) {
         int rv = atomic_load_explicit(r, memory_order_acquire); /* 读样本前看到消费者释放的槽位 */
         int next = (wv + 1) % cap;
-        if (next == rv) { atomic_fetch_add_explicit(drop, 1, memory_order_relaxed); break; } /* 满了：整帧丢 */
+        if (next == rv) { atomic_fetch_add_explicit(drop, frames - i, memory_order_relaxed); break; } /* 满了：未入队的帧（含本帧）全部计入 drop */
         next = (wv + 2) % cap;
-        if (next == rv) { atomic_fetch_add_explicit(drop, 1, memory_order_relaxed); break; } /* 只够半个帧：整帧丢 */
+        if (next == rv) { atomic_fetch_add_explicit(drop, frames - i, memory_order_relaxed); break; } /* 只够半个帧：整帧丢，未入队帧全部计入 drop */
         buf[wv] = data[i * 2]; wv = (wv + 1) % cap;
         buf[wv] = data[i * 2 + 1]; wv = (wv + 1) % cap;
         atomic_store_explicit(w, wv, memory_order_release);     /* 发布：先写样本再更新 w */

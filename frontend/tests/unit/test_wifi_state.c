@@ -1,5 +1,4 @@
 /* test_wifi_state.c —— WifiState 初值/独立性检查（wifi_state.c；WifiConn 状态归属） */
-#define Z4OS_NO_COMPAT_MACROS   /* 直接访问结构体字段，不被旧名宏干扰；经 z4os.h 拿全类型 */
 #include "z4os.h"
 #include <stdio.h>
 #include <string.h>

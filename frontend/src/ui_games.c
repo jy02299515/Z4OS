@@ -4,14 +4,18 @@
 /* 打开搜索键盘（Y / 键盘 Y）：预填当前关键词 */
 void search_open_osk(void)
 {
-    if (osk_open || files_open || core_open || about_open || sysinfo_open || input_test_open || dirs_open) return;
-    tab = 1;
-    osk_text[0] = 0;             /* 每次重新搜索都从空开始 */
-    osk_len = 0;
-    osk_open = 1;
-    osk_layer = 0;
-    osk_focus = 100;
-    osk_purpose = 14;
+    NavState *z4s_nav = nav_state();
+    OskState *z4s_osk = osk_state();
+    UiPagesState *z4s_ui = ui_pages_state();
+    CoreState *z4s_core = core_state();
+    if (z4s_osk->open || z4s_ui->files_open || z4s_core->core_open || z4s_ui->about_open || z4s_ui->sysinfo_open || z4s_ui->input_test_open || z4s_ui->dirs_open) return;
+    z4s_nav->tab = 1;
+    z4s_osk->text[0] = 0;             /* 每次重新搜索都从空开始 */
+    z4s_osk->len = 0;
+    z4s_osk->open = 1;
+    z4s_osk->layer = 0;
+    z4s_osk->focus_key = 100;
+    z4s_osk->purpose = 14;
     page_dirty = 1;
     dirty = 1;
 }
@@ -20,22 +24,25 @@ void search_open_osk(void)
 /* 应用搜索词：空串 = 清除；跨全部机种，焦点落到第一个结果 */
 void search_apply(const char *text)
 {
-    snprintf(search_str, sizeof(search_str), "%s", text ? text : "");
-    search_open = 0;
-    if (search_str[0]) {
-        sel_chip = 0;                 /* 全部机种 */
-        tab = 1;
+    NavState *z4s_nav = nav_state();
+    UiPagesState *z4s_ui = ui_pages_state();
+    LibraryState *z4s_lib = library_state();
+    snprintf(z4s_ui->search_str, sizeof(z4s_ui->search_str), "%s", text ? text : "");
+    z4s_ui->search_open = 0;
+    if (z4s_ui->search_str[0]) {
+        z4s_nav->sel_chip = 0;                 /* 全部机种 */
+        z4s_nav->tab = 1;
     }
     refilter();
-    sel_game = 0;
+    z4s_nav->sel_game = 0;
     nav_grid_first_set(0);
     nav_want_set(NAV_WANT_CHIP, -1);
-    nav_want_set(NAV_WANT_GAME, nfilt > 0 ? 0 : -1);
+    nav_want_set(NAV_WANT_GAME, z4s_lib->nfilt > 0 ? 0 : -1);
     page_dirty = 1;
     dirty = 1;
-    if (search_str[0]) {
+    if (z4s_ui->search_str[0]) {
         char msg[96];
-        snprintf(msg, sizeof(msg), "搜索「%s」：%d 个", search_str, nfilt);
+        snprintf(msg, sizeof(msg), "搜索「%s」：%d 个", z4s_ui->search_str, z4s_lib->nfilt);
         toast_set(msg);
     } else {
         toast_set("已清除搜索");
@@ -44,6 +51,9 @@ void search_apply(const char *text)
 
 void page_games(void)
 {
+    NavState *z4s_nav = nav_state();
+    UiPagesState *z4s_ui = ui_pages_state();
+    LibraryState *z4s_lib = library_state();
     int top = px(78);
     int bottom = P.h - px(74);
     int gx0 = px(14) + px(104) + px(16);
@@ -64,16 +74,16 @@ void page_games(void)
         int gwid = cols * tw + (cols - 1) * gap;
         if (gw > gwid) x0 = gx0 + (gw - gwid) / 2;
     }
-    g_rows_vis = rows_vis;
+    z4s_ui->rows_vis = rows_vis;
 
     char cnt[96];
     refilter();
-    if (search_str[0]) {
+    if (z4s_ui->search_str[0]) {
         char kw[40];
-        snprintf(kw, sizeof(kw), "%s", search_str);
-        snprintf(cnt, sizeof(cnt), "搜索：%s · 共 %d 个", kw, nfilt);
+        snprintf(kw, sizeof(kw), "%s", z4s_ui->search_str);
+        snprintf(cnt, sizeof(cnt), "搜索：%s · 共 %d 个", kw, z4s_lib->nfilt);
     } else {
-        snprintf(cnt, sizeof(cnt), "共 %d 个", nfilt);
+        snprintf(cnt, sizeof(cnt), "共 %d 个", z4s_lib->nfilt);
     }
     text_cy(cnt, P.w - px(34) - text_w(cnt, 13), top + px(6), 13, C_DIM);
 
@@ -91,7 +101,7 @@ void page_games(void)
     int vis[NSYS], nvis = 0;
     for (int i = 0; i < NSYS; i++) if (chip_ok(i)) vis[nvis++] = i;
     int selpos = 0;
-    for (int i = 0; i < nvis; i++) if (vis[i] == sel_chip) { selpos = i; break; }
+    for (int i = 0; i < nvis; i++) if (vis[i] == z4s_nav->sel_chip) { selpos = i; break; }
     if (slots > nvis) slots = nvis;
     if (slots < 1) slots = 1;
     int first = selpos - slots / 2;
@@ -102,24 +112,24 @@ void page_games(void)
     for (int vi = first; vi < first + slots && vi < nvis; vi++) {
         int i = vis[vi];
         R it = { side.x + px(8), y0s + (vi - first) * pitch, side.w - px(16), pitch - px(4) };
-        if (i == sel_chip) {
+        if (i == z4s_nav->sel_chip) {
             card(it, px(14), C_CARD2);
             rectv((R){ it.x + px(3), it.y + px(10), px(3), it.h - px(20) }, C_ACC);
         }
         /* 色点左移一点、与文字拉开距离；左侧强调条占 it.x+3..+6，别撞上 */
         aa_circle(it.x + px(15), it.y + it.h / 2, px(4), SYSC[i]);
-        text_cy(SYS[i], it.x + px(25), it.y + it.h / 2, 15, i == sel_chip ? C_TXT : C_DIM);
+        text_cy(SYS[i], it.x + px(25), it.y + it.h / 2, 15, i == z4s_nav->sel_chip ? C_TXT : C_DIM);
         reg(it, 2, i);
     }
 
-    if (!ngames) {
+    if (!z4s_lib->ngames) {
         int cy = (top + bottom) / 2;
         text_cy("未检测到游戏库", gx0 + gw / 2 - text_w("未检测到游戏库", 20) / 2, cy - px(20), 20, C_TXT);
         text_cy("请插入 TF2 或检查 /media/roms", gx0 + gw / 2 - text_w("请插入 TF2 或检查 /media/roms", 14) / 2, cy + px(16), 14, C_DIM);
         return;
     }
 
-    int rows = (nfilt + cols - 1) / cols;
+    int rows = (z4s_lib->nfilt + cols - 1) / cols;
     int fr = grid_fr();
     nav_grid_first_set(fr);
     for (int r = 0; r < rows_vis; r++) {
@@ -127,8 +137,8 @@ void page_games(void)
         if (row >= rows) break;
         for (int c = 0; c < cols; c++) {
             int idx = row * cols + c;
-            if (idx >= nfilt) break;
-            Game *g = &games[filt[idx]];
+            if (idx >= z4s_lib->nfilt) break;
+            Game *g = &z4s_lib->games[z4s_lib->filt[idx]];
             R box = { x0 + c * (tw + gap), gy + r * (th + gap), tw, th };
             int cr = (int)(tw * 26.0f / 240.0f + 0.5f);   /* 封面缩略图烘的圆角 26/240 → 显示后的等效半径 */
             shadow(box, cr, px(8), 110);
@@ -165,13 +175,13 @@ void page_games(void)
     if (wc >= 0) {
         nav_page_lock_set(1);
         int tc = focus_find(2, wc);
-        if (tc >= 0) focus_idx = tc;
+        if (tc >= 0) z4s_nav->focus_idx = tc;
     }
     int wg = nav_want_take(NAV_WANT_GAME);
     if (wg >= 0) {
         nav_page_lock_set(1);
         int t = focus_find(7, wg);
-        if (t >= 0) focus_idx = t;
+        if (t >= 0) z4s_nav->focus_idx = t;
     }
 }
 

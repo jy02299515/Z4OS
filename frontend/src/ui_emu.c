@@ -31,20 +31,22 @@ const char *sys_label(const char *sys)
 
 int focus_is(int act, int idx)
 {
-    if (focus_idx < 0 || focus_idx >= nfocus) return 0;
-    return focus[focus_idx].act == act && focus[focus_idx].idx == idx;
+    NavState *z4s_nav = nav_state();
+    if (z4s_nav->focus_idx < 0 || z4s_nav->focus_idx >= z4s_nav->nfocus) return 0;
+    return z4s_nav->focus[z4s_nav->focus_idx].act == act && z4s_nav->focus[z4s_nav->focus_idx].idx == idx;
 }
 
 
 void coreopts_index_scan(void)
 {
+    CoreState *z4s_core = core_state();
     common_load();
-    n_copt_sys = 0;
+    z4s_core->n_copt_sys = 0;
     FILE *f = fopen("/apps/emulators/conf/coreopts.txt", "r");
     if (!f) return;
     char line[1024];
     int cur = -1;
-    while (fgets(line, sizeof(line), f) && n_copt_sys < 32) {
+    while (fgets(line, sizeof(line), f) && z4s_core->n_copt_sys < 32) {
         if (line[0] == '[') {
             char *e = strchr(line, ']');
             cur = -1;
@@ -52,11 +54,11 @@ void coreopts_index_scan(void)
                 *e = 0;
                 /* rpgmk 的 314 项基本是游戏文件列表，不给用户改 */
                 if (!strcasecmp(line + 1, "rpgmk")) continue;
-                ccpy(copts_index[n_copt_sys], sizeof(copts_index[0]), line + 1);
-                copt_tot[n_copt_sys] = 0;
-                copt_com[n_copt_sys] = 0;
-                cur = n_copt_sys;
-                n_copt_sys++;
+                ccpy(z4s_core->copts_index[z4s_core->n_copt_sys], sizeof(z4s_core->copts_index[0]), line + 1);
+                z4s_core->copt_tot[z4s_core->n_copt_sys] = 0;
+                z4s_core->copt_com[z4s_core->n_copt_sys] = 0;
+                cur = z4s_core->n_copt_sys;
+                z4s_core->n_copt_sys++;
             }
             continue;
         }
@@ -65,8 +67,8 @@ void coreopts_index_scan(void)
             size_t k = 0;
             while (line[k] && line[k] != '|' && k < sizeof(key) - 1) { key[k] = line[k]; k++; }
             key[k] = 0;
-            copt_tot[cur]++;
-            if (copt_is_common(key)) copt_com[cur]++;
+            z4s_core->copt_tot[cur]++;
+            if (copt_is_common(key)) z4s_core->copt_com[cur]++;
         }
     }
     fclose(f);
@@ -76,19 +78,20 @@ void coreopts_index_scan(void)
 
 void coreopts_load(const char *sys)
 {
-    ncopts = 0;
+    CoreState *z4s_core = core_state();
+    z4s_core->ncopts = 0;
     /* 调用方可能直接传 core_sys（如 reset）→ 源与目标同一块内存，snprintf 是 UB：
      * 先拷到临时缓冲再写回。 */
     {
         char tmp[16];
         snprintf(tmp, sizeof(tmp), "%s", sys);
-        snprintf(core_sys, sizeof(core_sys), "%s", tmp);
+        snprintf(z4s_core->core_sys, sizeof(z4s_core->core_sys), "%s", tmp);
     }
     FILE *f = fopen("/apps/emulators/conf/coreopts.txt", "r");
     if (!f) return;
     char line[1024];
     int in = 0;
-    while (fgets(line, sizeof(line), f) && ncopts < MAX_COPT) {
+    while (fgets(line, sizeof(line), f) && z4s_core->ncopts < MAX_COPT) {
         size_t l = strlen(line);
         while (l && (line[l-1] == '\n' || line[l-1] == '\r')) line[--l] = 0;
         if (line[0] == '[') {
@@ -107,19 +110,19 @@ void coreopts_load(const char *sys)
         if (b2) *b2 = 0;                 /* 先截断，默认值里不能带上可选值列表 */
         {   /* 去重：dump 里同一 key 可能出现多次 */
             int dup = 0;
-            for (int i = 0; i < ncopts; i++)
-                if (!strcmp(copts[i].key, line)) { dup = 1; break; }
+            for (int i = 0; i < z4s_core->ncopts; i++)
+                if (!strcmp(z4s_core->copts[i].key, line)) { dup = 1; break; }
             if (dup) continue;
         }
-        Copt *c = &copts[ncopts];
+        Copt *c = &z4s_core->copts[z4s_core->ncopts];
         snprintf(c->key, sizeof(c->key), "%s", line);
         snprintf(c->def, sizeof(c->def), "%s", b1 + 1);
         snprintf(c->vals, sizeof(c->vals), "%s", b2 ? b2 + 1 : "");
         ccpy(c->cur, sizeof(c->cur), c->def);
-        ncopts++;
+        z4s_core->ncopts++;
     }
     fclose(f);
-    for (int i = 0; i < ncopts; i++) copts[i].common = copt_is_common(copts[i].key);
+    for (int i = 0; i < z4s_core->ncopts; i++) z4s_core->copts[i].common = copt_is_common(z4s_core->copts[i].key);
     /* 读用户覆盖 */
     char p2[128];
     snprintf(p2, sizeof(p2), "/data/config/coreopts/%s.conf", sys);
@@ -131,9 +134,9 @@ void coreopts_load(const char *sys)
             char *eq = strchr(line, '=');
             if (!eq || line[0] == '#') continue;
             *eq = 0;
-            for (int i = 0; i < ncopts; i++)
-                if (!strcasecmp(copts[i].key, line))
-                    snprintf(copts[i].cur, sizeof(copts[i].cur), "%s", eq + 1);
+            for (int i = 0; i < z4s_core->ncopts; i++)
+                if (!strcasecmp(z4s_core->copts[i].key, line))
+                    snprintf(z4s_core->copts[i].cur, sizeof(z4s_core->copts[i].cur), "%s", eq + 1);
         }
         fclose(f);
     }
@@ -152,39 +155,39 @@ void coreopts_load(const char *sys)
             { "@stick",  "1",     "0,1" },
         };
         const int nd = (int)(sizeof(disp_rows) / sizeof(disp_rows[0]));
-        if (ncopts + nd <= MAX_COPT) {
-            for (int i = ncopts - 1; i >= 0; i--) copts[i + nd] = copts[i];
-            memset(&copts[0], 0, sizeof(Copt) * (size_t)nd);
+        if (z4s_core->ncopts + nd <= MAX_COPT) {
+            for (int i = z4s_core->ncopts - 1; i >= 0; i--) z4s_core->copts[i + nd] = z4s_core->copts[i];
+            memset(&z4s_core->copts[0], 0, sizeof(Copt) * (size_t)nd);
             for (int i = 0; i < nd; i++) {
-                snprintf(copts[i].key, sizeof(copts[i].key), "%s", disp_rows[i].key);
-                snprintf(copts[i].def, sizeof(copts[i].def), "%s", disp_rows[i].def);
-                snprintf(copts[i].vals, sizeof(copts[i].vals), "%s", disp_rows[i].vals);
-                snprintf(copts[i].cur, sizeof(copts[i].cur), "%s", disp_rows[i].def);
-                copts[i].common = 1;
+                snprintf(z4s_core->copts[i].key, sizeof(z4s_core->copts[i].key), "%s", disp_rows[i].key);
+                snprintf(z4s_core->copts[i].def, sizeof(z4s_core->copts[i].def), "%s", disp_rows[i].def);
+                snprintf(z4s_core->copts[i].vals, sizeof(z4s_core->copts[i].vals), "%s", disp_rows[i].vals);
+                snprintf(z4s_core->copts[i].cur, sizeof(z4s_core->copts[i].cur), "%s", disp_rows[i].def);
+                z4s_core->copts[i].common = 1;
             }
-            ncopts += nd;
+            z4s_core->ncopts += nd;
             /* 调试：Z4OS_COPT_PAD=N 追加 N 个假项，用于验证长列表滚动 */
             {
                 const char *pad = getenv("Z4OS_COPT_PAD");
                 int np = (pad && pad[0]) ? atoi(pad) : 0;
-                for (int i = 0; i < np && ncopts < MAX_COPT - 1; i++) {
-                    Copt *d = &copts[ncopts];
+                for (int i = 0; i < np && z4s_core->ncopts < MAX_COPT - 1; i++) {
+                    Copt *d = &z4s_core->copts[z4s_core->ncopts];
                     memset(d, 0, sizeof(*d));
                     snprintf(d->key, sizeof(d->key), "@pad%d", i + 1);
                     snprintf(d->def, sizeof(d->def), "1");
                     snprintf(d->vals, sizeof(d->vals), "1,2,3");
                     snprintf(d->cur, sizeof(d->cur), "1");
                     d->common = 1;
-                    ncopts++;
+                    z4s_core->ncopts++;
                 }
             }
-            disp_load(core_sys);
+            disp_load(z4s_core->core_sys);
             /* N64 需要模拟摇杆，不提供「左摇杆→十字键」 */
-            if (!strcasecmp(core_sys, "n64")) {
-                for (int i = 0; i < ncopts; i++) {
-                    if (!strcmp(copts[i].key, "@stick")) {
-                        for (int j = i; j < ncopts - 1; j++) copts[j] = copts[j + 1];
-                        ncopts--;
+            if (!strcasecmp(z4s_core->core_sys, "n64")) {
+                for (int i = 0; i < z4s_core->ncopts; i++) {
+                    if (!strcmp(z4s_core->copts[i].key, "@stick")) {
+                        for (int j = i; j < z4s_core->ncopts - 1; j++) z4s_core->copts[j] = z4s_core->copts[j + 1];
+                        z4s_core->ncopts--;
                         break;
                     }
                 }
@@ -198,18 +201,19 @@ void coreopts_load(const char *sys)
 
 void coreopts_reset(void)
 {
+    CoreState *z4s_core = core_state();
     char p2[160];
-    snprintf(p2, sizeof(p2), "/data/config/coreopts/%s.conf", core_sys);
+    snprintf(p2, sizeof(p2), "/data/config/coreopts/%s.conf", z4s_core->core_sys);
     unlink(p2);
     {
         char p3[200];
-        snprintf(p3, sizeof(p3), "/data/config/emulators/%s.json", core_sys);
+        snprintf(p3, sizeof(p3), "/data/config/emulators/%s.json", z4s_core->core_sys);
         unlink(p3);
     }
     char sysname[16];
-    snprintf(sysname, sizeof(sysname), "%s", core_sys);
+    snprintf(sysname, sizeof(sysname), "%s", z4s_core->core_sys);
     coreopts_load(sysname);
-    core_sel = 0; core_top = 0;
+    z4s_core->core_sel = 0; z4s_core->core_top = 0;
     toast_set("已恢复本机种默认");
     dirty = 1; page_dirty = 1;
 }
@@ -217,27 +221,29 @@ void coreopts_reset(void)
 
 void coreopts_save(void)
 {
+    CoreState *z4s_core = core_state();
     char dir[96], p2[160];
     snprintf(dir, sizeof(dir), "/data/config/coreopts");
     mkdir(dir, 0755);
-    snprintf(p2, sizeof(p2), "%s/%s.conf", dir, core_sys);
+    snprintf(p2, sizeof(p2), "%s/%s.conf", dir, z4s_core->core_sys);
     FILE *f = fopen(p2, "w");
     if (f) {
-        for (int i = 0; i < ncopts; i++) {
-            if (copts[i].key[0] == '@') continue;     /* 显示项不写进核心选项文件 */
-            fprintf(f, "%s=%s\n", copts[i].key, copts[i].cur);
+        for (int i = 0; i < z4s_core->ncopts; i++) {
+            if (z4s_core->copts[i].key[0] == '@') continue;     /* 显示项不写进核心选项文件 */
+            fprintf(f, "%s=%s\n", z4s_core->copts[i].key, z4s_core->copts[i].cur);
         }
         fclose(f);
     }
-    disp_save(core_sys);
+    disp_save(z4s_core->core_sys);
 }
 
 /* 在可选值里前后切换 */
 
 void coreopts_step(int dir)
 {
-    if (core_sel < 0 || core_sel >= n_copt_vis) return;
-    Copt *c = &copts[copt_vis[core_sel]];
+    CoreState *z4s_core = core_state();
+    if (z4s_core->core_sel < 0 || z4s_core->core_sel >= z4s_core->n_copt_vis) return;
+    Copt *c = &z4s_core->copts[z4s_core->copt_vis[z4s_core->core_sel]];
     if (!c->vals[0]) return;
     char tmp[600];
     snprintf(tmp, sizeof(tmp), "%s", c->vals);
@@ -264,6 +270,7 @@ void coreopts_step(int dir)
 
 void page_coreopts(void)
 {
+    CoreState *z4s_core = core_state();
     /* 盖一层暗背景 + 居中窗口（与设置页同风格） */
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 170);
@@ -277,16 +284,16 @@ void page_coreopts(void)
     card_border(p, px(18), C_LINE, 2);
 
     char title[64];
-    snprintf(title, sizeof(title), "%s 设置", sys_label(core_sys));
+    snprintf(title, sizeof(title), "%s 设置", sys_label(z4s_core->core_sys));
     text_b(title, p.x + px(28), p.y + px(22), 20, C_TXT);
     char cnt[64];
-    snprintf(cnt, sizeof(cnt), "%d 项 · %s", n_copt_vis,
-             core_view == 0 ? "通用设置" : "核心设置");
+    snprintf(cnt, sizeof(cnt), "%d 项 · %s", z4s_core->n_copt_vis,
+             z4s_core->core_view == 0 ? "通用设置" : "核心设置");
     text_cy(cnt, p.x + p.w - px(28) - text_w(cnt, 13), p.y + px(34), 13, C_DIM);
     rectv((R){ p.x + px(20), p.y + px(62), p.w - px(40), 1 }, C_LINE);
 
     const char *hint = "A 确认   B 返回   X 通用/核心   Y 恢复默认";
-    if (n_copt_vis == 0) {
+    if (z4s_core->n_copt_vis == 0) {
         text("该机种没有常用项 —— 按 X 显示全部选项", p.x + px(28), p.y + px(110), 15, C_DIM);
         text(hint, p.x + px(28), p.y + p.h - px(34), 13, C_DIM);
         return;
@@ -298,22 +305,22 @@ void page_coreopts(void)
     if (row_h > px(36)) row_h = px(36);
 
     /* 滚动位置钳制：项数不足一屏时强制回到顶部，避免残留 core_top 造成空页 */
-    if (n_copt_vis <= COPT_ROWS) core_top = 0;
+    if (z4s_core->n_copt_vis <= COPT_ROWS) z4s_core->core_top = 0;
     else {
-        int max_top = n_copt_vis - COPT_ROWS;
-        if (core_top > max_top) core_top = max_top;
-        if (core_top < 0) core_top = 0;
+        int max_top = z4s_core->n_copt_vis - COPT_ROWS;
+        if (z4s_core->core_top > max_top) z4s_core->core_top = max_top;
+        if (z4s_core->core_top < 0) z4s_core->core_top = 0;
     }
-    if (core_sel < core_top) core_top = core_sel;
-    if (core_sel >= core_top + COPT_ROWS) core_top = core_sel - COPT_ROWS + 1;
+    if (z4s_core->core_sel < z4s_core->core_top) z4s_core->core_top = z4s_core->core_sel;
+    if (z4s_core->core_sel >= z4s_core->core_top + COPT_ROWS) z4s_core->core_top = z4s_core->core_sel - COPT_ROWS + 1;
 
     for (int i = 0; i < COPT_ROWS; i++) {
-        int vi = core_top + i;
-        if (vi >= n_copt_vis) break;
-        int idx = copt_vis[vi];
+        int vi = z4s_core->core_top + i;
+        if (vi >= z4s_core->n_copt_vis) break;
+        int idx = z4s_core->copt_vis[vi];
         R r = { p.x + px(24), top + i * row_h, p.w - px(48), row_h - px(4) };
-        int foc = (vi == core_sel);
-        int lck = (foc && core_lock);
+        int foc = (vi == z4s_core->core_sel);
+        int lck = (foc && z4s_core->core_lock);
         if (lck) {
             card(r, px(10), C_CARD2);
             rectv((R){ r.x + px(3), r.y + px(6), px(3), r.h - px(12) }, C_ACC);
@@ -321,12 +328,12 @@ void page_coreopts(void)
             card_alpha(r, px(10), 0xffffff, 20);   /* 只是焦点：淡提示 */
         }
         zh_load();
-        const char *zk = (copts[idx].key[0] == '@') ? disp_label_of(copts[idx].key)
-                                                     : zh_key(copts[idx].key);
+        const char *zk = (z4s_core->copts[idx].key[0] == '@') ? disp_label_of(z4s_core->copts[idx].key)
+                                                     : zh_key(z4s_core->copts[idx].key);
         static char fallback[80];
         const char *lbl = zk;
         if (!lbl) {
-            const char *k = copts[idx].key;
+            const char *k = z4s_core->copts[idx].key;
             const char *us = strchr(k, '_');
             if (us && us[1]) k = us + 1;
             snprintf(fallback, sizeof(fallback), "%s", k);
@@ -335,30 +342,30 @@ void page_coreopts(void)
         }
         text_cy(lbl, r.x + px(14), r.y + r.h / 2, 14, foc ? C_TXT : C_DIM);
 
-        const char *zv = (copts[idx].key[0] == '@')
-                             ? disp_val_of(copts[idx].key, copts[idx].cur)
-                             : zh_val(copts[idx].cur);
-        const char *v = zv ? zv : copts[idx].cur;
+        const char *zv = (z4s_core->copts[idx].key[0] == '@')
+                             ? disp_val_of(z4s_core->copts[idx].key, z4s_core->copts[idx].cur)
+                             : zh_val(z4s_core->copts[idx].cur);
+        const char *v = zv ? zv : z4s_core->copts[idx].cur;
         int vw = text_w(v, 14);
-        int changed = strcmp(copts[idx].cur, copts[idx].def) != 0;
+        int changed = strcmp(z4s_core->copts[idx].cur, z4s_core->copts[idx].def) != 0;
         unsigned vc = changed ? 0xffc46b : 0x8e99ae;
         if (lck) vc = C_ACC;
         text_cy(v, r.x + r.w - px(14) - vw, r.y + r.h / 2, 14, vc);
     }
 
     /* 右侧细滚动条：仅当项数超过一屏时出现 */
-    if (n_copt_vis > COPT_ROWS) {
+    if (z4s_core->n_copt_vis > COPT_ROWS) {
         int sbx = p.x + p.w - px(10);
         int sby = top, sbh = bottom - top;
         rectv_a((R){ sbx, sby, px(3), sbh }, 0xffffff, 16);
-        int thumb = sbh * COPT_ROWS / n_copt_vis;
+        int thumb = sbh * COPT_ROWS / z4s_core->n_copt_vis;
         if (thumb < px(24)) thumb = px(24);
-        int tpos = sby + (sbh - thumb) * core_top / (n_copt_vis - COPT_ROWS);
+        int tpos = sby + (sbh - thumb) * z4s_core->core_top / (z4s_core->n_copt_vis - COPT_ROWS);
         rectv((R){ sbx, tpos, px(3), thumb }, 0x3f4a63);
     }
 
     char fr[48];
-    snprintf(fr, sizeof(fr), "%d/%d", core_sel + 1, n_copt_vis);
+    snprintf(fr, sizeof(fr), "%d/%d", z4s_core->core_sel + 1, z4s_core->n_copt_vis);
     text_cy(fr, p.x + p.w - px(28) - text_w(fr, 12), p.y + p.h - px(34), 12, C_DIM);
     text(hint, p.x + px(28), p.y + p.h - px(34), 13, C_DIM);
 }
@@ -379,8 +386,11 @@ void tile_scrollbar(int gy, int h, int rows, int top)
 
 void page_emu(void)
 {
-    if (n_copt_sys < 0) coreopts_index_scan();
-    const int total = NEMUS + n_copt_sys;
+    NavState *z4s_nav = nav_state();
+    UiPagesState *z4s_ui = ui_pages_state();
+    CoreState *z4s_core = core_state();
+    if (z4s_core->n_copt_sys < 0) coreopts_index_scan();
+    const int total = NEMUS + z4s_core->n_copt_sys;
 
     int x0 = px(32), gap = px(16), rowgap = px(22);
     int cols = tile_cols();
@@ -401,19 +411,19 @@ void page_emu(void)
 
     int rows = (total + cols - 1) / cols;
     if (rows < 1) rows = 1;
-    if (emu_top > rows - TILE_ROWS) emu_top = rows - TILE_ROWS;
-    if (emu_top < 0) emu_top = 0;
-    int sel_row = sel_emu / cols;
-    if (sel_row < emu_top) emu_top = sel_row;
-    if (sel_row > emu_top + TILE_ROWS - 1) emu_top = sel_row - TILE_ROWS + 1;
-    if (emu_top > rows - TILE_ROWS) emu_top = rows - TILE_ROWS;
-    if (emu_top < 0) emu_top = 0;
+    if (z4s_ui->emu_top > rows - TILE_ROWS) z4s_ui->emu_top = rows - TILE_ROWS;
+    if (z4s_ui->emu_top < 0) z4s_ui->emu_top = 0;
+    int sel_row = z4s_nav->sel_emu / cols;
+    if (sel_row < z4s_ui->emu_top) z4s_ui->emu_top = sel_row;
+    if (sel_row > z4s_ui->emu_top + TILE_ROWS - 1) z4s_ui->emu_top = sel_row - TILE_ROWS + 1;
+    if (z4s_ui->emu_top > rows - TILE_ROWS) z4s_ui->emu_top = rows - TILE_ROWS;
+    if (z4s_ui->emu_top < 0) z4s_ui->emu_top = 0;
 
-    for (int r = emu_top; r < emu_top + TILE_ROWS && r < rows; r++) {
+    for (int r = z4s_ui->emu_top; r < z4s_ui->emu_top + TILE_ROWS && r < rows; r++) {
         for (int c = 0; c < cols; c++) {
             int i = r * cols + c;
             if (i >= total) break;
-            R g = { x0 + c * (tw + gap), y0 + (r - emu_top) * (th + rowgap), tw, th };
+            R g = { x0 + c * (tw + gap), y0 + (r - z4s_ui->emu_top) * (th + rowgap), tw, th };
             int sel = focus_is(18, i);
 
             shadow(g, px(20), px(8), 110);
@@ -421,10 +431,10 @@ void page_emu(void)
 
             const char *line1, *line2;
             if (i < NEMUS) { line1 = EMUS[i].sub; line2 = EMUS[i].label; }
-            else { line1 = sys_label(copts_index[i - NEMUS]); line2 = core_label(copts_index[i - NEMUS]); }
+            else { line1 = sys_label(z4s_core->copts_index[i - NEMUS]); line2 = core_label(z4s_core->copts_index[i - NEMUS]); }
 
             char ip[160];
-            const char *key = (i < NEMUS) ? EMUS[i].label : copts_index[i - NEMUS];
+            const char *key = (i < NEMUS) ? EMUS[i].label : z4s_core->copts_index[i - NEMUS];
             if (i < NEMUS) {
                 /* 模拟器：先试机种名小写（psp.png / ps2.png / nds.png），再试名称 */
                 char low[32];
@@ -456,27 +466,30 @@ void page_emu(void)
             reg(g, 18, i);
         }
     }
-    tile_scrollbar(y0, TILE_ROWS * th + (TILE_ROWS - 1) * rowgap, rows, emu_top);
+    tile_scrollbar(y0, TILE_ROWS * th + (TILE_ROWS - 1) * rowgap, rows, z4s_ui->emu_top);
     int we = nav_want_take(NAV_WANT_EMU);
     if (we >= 0) {
         nav_page_lock_set(1);
         int t = focus_find(18, we);
-        if (t >= 0) focus_idx = t;
+        if (t >= 0) z4s_nav->focus_idx = t;
     }
 }
 
 
 int grid_nav(int dx, int dy)
 {
-    if (nfocus <= 0) return 0;
-    int act = focus[focus_idx].act;
+    NavState *z4s_nav = nav_state();
+    CoreState *z4s_core = core_state();
+    LibraryState *z4s_lib = library_state();
+    if (z4s_nav->nfocus <= 0) return 0;
+    int act = z4s_nav->focus[z4s_nav->focus_idx].act;
     int is_emu;
-    if (tab == 3 && act == 18) is_emu = 1;
-    else if (tab == 2 && act == 9) is_emu = 0;
+    if (z4s_nav->tab == 3 && act == 18) is_emu = 1;
+    else if (z4s_nav->tab == 2 && act == 9) is_emu = 0;
     else return 0;
 
-    int total = is_emu ? (NEMUS + n_copt_sys) : nsofts;
-    int cur = is_emu ? sel_emu : sel_tile;
+    int total = is_emu ? (NEMUS + z4s_core->n_copt_sys) : z4s_lib->nsofts;
+    int cur = is_emu ? z4s_nav->sel_emu : z4s_nav->sel_tile;
     int cols = tile_cols();
     int ni = cur;
     if (dx) {
@@ -486,8 +499,8 @@ int grid_nav(int dx, int dy)
         ni = cur + dy * cols;
     }
     if (ni < 0 || ni >= total || ni == cur) return 1;
-    if (is_emu) { sel_emu = ni; nav_want_set(NAV_WANT_EMU, ni); }
-    else { sel_tile = ni; nav_want_set(NAV_WANT_SOFT, ni); }
+    if (is_emu) { z4s_nav->sel_emu = ni; nav_want_set(NAV_WANT_EMU, ni); }
+    else { z4s_nav->sel_tile = ni; nav_want_set(NAV_WANT_SOFT, ni); }
     dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
     return 1;
 }

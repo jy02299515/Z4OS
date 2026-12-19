@@ -17,6 +17,7 @@ void cpu_set_gov(const char *gov)
 
 void cpu_status_load(void)
 {
+    CpuState *z4s_cpu = cpu_state();
     char b[8192];
     FILE *f = fopen("/run/z4os/platform.json", "r");
     if (!f) f = fopen("/etc/z4os/platform.json", "r");
@@ -26,9 +27,9 @@ void cpu_status_load(void)
     char *c = strstr(b, "\"cpu\"");
     if (!c) return;
     int nk = json_int(c, "nominal_khz", 0);
-    if (nk > 0) cpu_nominal_khz = nk;
+    if (nk > 0) z4s_cpu->cpu_nominal_khz = nk;
     int tc = json_int(c, "temp_c", -1);
-    if (tc >= 0) cpu_temp_c = tc;
+    if (tc >= 0) z4s_cpu->cpu_temp_c = tc;
     char *m = strstr(c, "\"mode\"");
     if (m) {
         char *a = strchr(m, ':');
@@ -39,7 +40,7 @@ void cpu_status_load(void)
                 char mode[16]; size_t l = (size_t)(b2 - a - 1);
                 if (l >= sizeof(mode)) l = sizeof(mode) - 1;
                 memcpy(mode, a + 1, l); mode[l] = 0;
-                cpu_sys_tier = !strcmp(mode, "saver") ? 0 :
+                z4s_cpu->cpu_sys_tier = !strcmp(mode, "saver") ? 0 :
                                !strcmp(mode, "stock") ? 1 :
                                !strcmp(mode, "oc")    ? 2 : -1;
             }
@@ -71,7 +72,9 @@ void cpu_boost_for_game(void) { cpu_set_gov("performance"); }
 
 void cpu_mode_apply(void)
 {
-    int mode = set_cpu_mode;
+    SettingsState *z4s_set = settings_state();
+    CpuState *z4s_cpu = cpu_state();
+    int mode = z4s_set->set_cpu_mode;
     if (mode < 0 || mode >= NCPU_MODE) mode = 0;
     static const char *margs[NCPU_MODE] = { "saver", "stock" };
     static const char *fargs[NCPU_MODE] = { "safe",  "off" };
@@ -82,7 +85,7 @@ void cpu_mode_apply(void)
              "(z4os-cpu-oc mode %s >/dev/null 2>&1 || z4os-cpu-oc %s >/dev/null 2>&1) &",
              margs[mode], fargs[mode]);
     if (system(cmd) != 0) { }
-    cpu_refresh_at = SDL_GetTicks() + 2500;    /* 2.5s 后读回真实状态 */
+    z4s_cpu->cpu_refresh_at = SDL_GetTicks() + 2500;    /* 2.5s 后读回真实状态 */
 }
 
 

@@ -3,6 +3,8 @@
 
 void page_power(void)
 {
+    NavState *z4s_nav = nav_state();
+    UiPagesState *z4s_ui = ui_pages_state();
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 170);
     SDL_Rect full = { 0, 0, P.w, P.h };
@@ -17,16 +19,16 @@ void page_power(void)
         R r = { p.x + px(20), p.y + px(64) + i * px(56), p.w - px(40), px(46) };
         if (i == 3) card(r, px(14), C_CARD);
         text_cy(POWERS[i], r.x + px(16), r.y + r.h / 2, 16, i == 3 ? C_DIM : C_TXT);
-        if (power_arm == 20 + i) {
+        if (z4s_ui->power_arm == 20 + i) {
             const char *cf = "再按 A 确认";
             text_cy(cf, r.x + r.w - px(16) - text_w(cf, 12), r.y + r.h / 2, 12, C_AMBER);
         }
         reg(r, 20 + i, i);
     }
-    if (want_power_cancel) {
+    if (z4s_ui->want_power_cancel) {
         int t = focus_find(23, 3);
-        if (t >= 0) focus_idx = t;
-        want_power_cancel = 0;
+        if (t >= 0) z4s_nav->focus_idx = t;
+        z4s_ui->want_power_cancel = 0;
     }
 }
 

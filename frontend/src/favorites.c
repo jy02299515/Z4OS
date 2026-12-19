@@ -43,9 +43,10 @@ int fav_cap(void)
 
 int fav_visible_count(void)
 {
+    LibraryState *z4s_lib = library_state();
     int n = 0;
-    for (int i = 0; i < ngames; i++)
-        if (fav_find(games[i].rom) >= 0) n++;
+    for (int i = 0; i < z4s_lib->ngames; i++)
+        if (fav_find(z4s_lib->games[i].rom) >= 0) n++;
     int cap = fav_cap();
     if (n > cap) n = cap;
     return n;
@@ -53,18 +54,21 @@ int fav_visible_count(void)
 
 void fav_toggle_focused(void)
 {
-    if (osk_open) { osk_layer = !osk_layer; dirty = 1; return; }
-    if (nfocus == 0) return;
-    Focus *f = &focus[focus_idx];
-    if ((f->act != 7 && f->act != 17) || f->idx < 0 || f->idx >= ngames) { toast_set("选中一个游戏再收藏"); return; }
+    NavState *z4s_nav = nav_state();
+    OskState *z4s_osk = osk_state();
+    LibraryState *z4s_lib = library_state();
+    if (z4s_osk->open) { z4s_osk->layer = !z4s_osk->layer; dirty = 1; return; }
+    if (z4s_nav->nfocus == 0) return;
+    Focus *f = &z4s_nav->focus[z4s_nav->focus_idx];
+    if ((f->act != 7 && f->act != 17) || f->idx < 0 || f->idx >= z4s_lib->ngames) { toast_set("选中一个游戏再收藏"); return; }
     int gi = f->idx;
-    int k = fav_find(games[gi].rom);
+    int k = fav_find(z4s_lib->games[gi].rom);
     if (k >= 0) {
         for (int i = k; i < nfav - 1; i++) snprintf(favs[i], 300, "%s", favs[i + 1]);
         nfav--;
         toast_set("已取消收藏");
     } else if (nfav < fav_cap()) {
-        snprintf(favs[nfav++], 300, "%s", games[gi].rom);
+        snprintf(favs[nfav++], 300, "%s", z4s_lib->games[gi].rom);
         toast_set("已收藏");
     } else {
         char msg[64];
@@ -97,11 +101,12 @@ int ci_contains(const char *hay, const char *needle)
 
 int sys_count(int i)
 {
-    if (i <= 0) return ngames;
+    LibraryState *z4s_lib = library_state();
+    if (i <= 0) return z4s_lib->ngames;
     const char *want = ROMSYS[i];
     int n = 0;
-    for (int k = 0; k < ngames; k++)
-        if (!strcasecmp(games[k].sys, want)) n++;
+    for (int k = 0; k < z4s_lib->ngames; k++)
+        if (!strcasecmp(z4s_lib->games[k].sys, want)) n++;
     return n;
 }
 
@@ -115,16 +120,19 @@ int chip_ok(int i)
 
 void refilter(void)
 {
-    if (!chip_ok(sel_chip)) sel_chip = 0;      /* 当前分类空了就回"全部" */
-    nfilt = 0;
-    const char *want = (sel_chip == 0) ? "" : ROMSYS[sel_chip];
-    for (int i = 0; i < ngames; i++) {
-        if (want[0] && strcasecmp(games[i].sys, want) != 0) continue;
-        if (search_str[0] && !search_match(games[i].name, search_str)) continue;
-        filt[nfilt++] = i;
+    NavState *z4s_nav = nav_state();
+    UiPagesState *z4s_ui = ui_pages_state();
+    LibraryState *z4s_lib = library_state();
+    if (!chip_ok(z4s_nav->sel_chip)) z4s_nav->sel_chip = 0;      /* 当前分类空了就回"全部" */
+    z4s_lib->nfilt = 0;
+    const char *want = (z4s_nav->sel_chip == 0) ? "" : ROMSYS[z4s_nav->sel_chip];
+    for (int i = 0; i < z4s_lib->ngames; i++) {
+        if (want[0] && strcasecmp(z4s_lib->games[i].sys, want) != 0) continue;
+        if (z4s_ui->search_str[0] && !search_match(z4s_lib->games[i].name, z4s_ui->search_str)) continue;
+        z4s_lib->filt[z4s_lib->nfilt++] = i;
     }
-    if (sel_game >= nfilt) sel_game = nfilt ? nfilt - 1 : 0;
-    if (sel_game < 0) sel_game = 0;
+    if (z4s_nav->sel_game >= z4s_lib->nfilt) z4s_nav->sel_game = z4s_lib->nfilt ? z4s_lib->nfilt - 1 : 0;
+    if (z4s_nav->sel_game < 0) z4s_nav->sel_game = 0;
 }
 
 
@@ -135,11 +143,14 @@ int cmp_str(const void *a, const void *b)
 
 void build_index(void)
 {
-    nidx = 0;
-    const char *want = (sel_chip == 0) ? "" : ROMSYS[sel_chip];
-    for (int i = 0; i < ngames && nidx < 23; i++) {
-        if (want[0] && strcasecmp(games[i].sys, want) != 0) continue;
-        const char *nm = games[i].name;
+    NavState *z4s_nav = nav_state();
+    UiPagesState *z4s_ui = ui_pages_state();
+    LibraryState *z4s_lib = library_state();
+    z4s_ui->nidx = 0;
+    const char *want = (z4s_nav->sel_chip == 0) ? "" : ROMSYS[z4s_nav->sel_chip];
+    for (int i = 0; i < z4s_lib->ngames && z4s_ui->nidx < 23; i++) {
+        if (want[0] && strcasecmp(z4s_lib->games[i].sys, want) != 0) continue;
+        const char *nm = z4s_lib->games[i].name;
         if (!nm[0]) continue;
         int l = utf8_len((unsigned char)nm[0]);
         if (l > 6) l = 6;
@@ -147,11 +158,11 @@ void build_index(void)
         memcpy(ch, nm, l);
         ch[l] = 0;
         int dup = 0;
-        for (int j = 0; j < nidx; j++)
-            if (!strcmp(idx_labels[j], ch)) { dup = 1; break; }
-        if (!dup) snprintf(idx_labels[nidx++], 8, "%s", ch);
+        for (int j = 0; j < z4s_ui->nidx; j++)
+            if (!strcmp(z4s_ui->idx_labels[j], ch)) { dup = 1; break; }
+        if (!dup) snprintf(z4s_ui->idx_labels[z4s_ui->nidx++], 8, "%s", ch);
     }
-    qsort(idx_labels, nidx, 8, cmp_str);
+    qsort(z4s_ui->idx_labels, z4s_ui->nidx, 8, cmp_str);
 }
 
 

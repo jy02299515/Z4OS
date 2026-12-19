@@ -58,8 +58,9 @@ void recent_push(const char *rom)
 
 void session_save(void)
 {
+    NavState *z4s_nav = nav_state();
     char tmp[64], buf[96];
-    int n = snprintf(buf, sizeof(buf), "{\"tab\":%d,\"focus\":%d,\"game\":%d}\n", tab, focus_idx, sel_game);
+    int n = snprintf(buf, sizeof(buf), "{\"tab\":%d,\"focus\":%d,\"game\":%d}\n", z4s_nav->tab, z4s_nav->focus_idx, z4s_nav->sel_game);
     snprintf(tmp, sizeof(tmp), "/data/config/session.json.tmp.%d", (int)getpid());
     int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd < 0) return;
@@ -70,13 +71,14 @@ void session_save(void)
 
 void session_load(void)
 {
+    NavState *z4s_nav = nav_state();
     FILE *f = fopen("/data/config/session.json", "rb");
     if (!f) return;
     char b[256]; size_t n = fread(b, 1, sizeof(b) - 1, f); fclose(f); b[n] = 0;
-    tab = json_int(b, "tab", 0);
-    focus_idx = json_int(b, "focus", 0);
-    sel_game = json_int(b, "game", 0);
-    if (tab < 0 || tab > NTABS - 1) tab = 0;
+    z4s_nav->tab = json_int(b, "tab", 0);
+    z4s_nav->focus_idx = json_int(b, "focus", 0);
+    z4s_nav->sel_game = json_int(b, "game", 0);
+    if (z4s_nav->tab < 0 || z4s_nav->tab > NTABS - 1) z4s_nav->tab = 0;
 }
 
 /* ---- 归属 API ---- */

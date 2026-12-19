@@ -30,13 +30,20 @@ void maybe_shot(void)
 
 void render(void)
 {
+    NavState *z4s_nav = nav_state();
+    OskState *z4s_osk = osk_state();
+    SettingsState *z4s_set = settings_state();
+    UiPagesState *z4s_ui = ui_pages_state();
+    CoreState *z4s_core = core_state();
+    LibraryState *z4s_lib = library_state();
+    WifiState *z4s_wifi = wifi_ctx();
     Uint32 _t0 = SDL_GetTicks();
     tick++;
     if (!bgtex) bg_build();
     if (bgtex) { SDL_Rect full = { 0, 0, P.w, P.h }; SDL_RenderCopy(ren, bgtex, NULL, &full); }
     else { setc(C_BG); SDL_RenderClear(ren); }
 
-    if (!P.rom_mounted && tab == 1 && ngames == 0) {
+    if (!P.rom_mounted && z4s_nav->tab == 1 && z4s_lib->ngames == 0) {
         hud_top(); hud_bottom();
         int cy = P.h / 2;
         card((R){ px(200), cy - px(90), P.w - px(400), px(180) }, px(16), C_CARD);
@@ -51,54 +58,54 @@ void render(void)
     {
         static int ltab = -99, lchip = -99, lgame = -99, lsearch = -99, lover = -99, lng = -99, lfav = -99;
         static int lpower = -99;
-        if (power_open != lpower) { page_dirty = 1; lpower = power_open; }
-        if (tab != ltab || sel_chip != lchip || grid_fr() != lgame || search_open != lsearch ||
-            overlay != lover || ngames != lng || fav_count() != lfav) {
+        if (z4s_ui->power_open != lpower) { page_dirty = 1; lpower = z4s_ui->power_open; }
+        if (z4s_nav->tab != ltab || z4s_nav->sel_chip != lchip || grid_fr() != lgame || z4s_ui->search_open != lsearch ||
+            z4s_set->overlay != lover || z4s_lib->ngames != lng || fav_count() != lfav) {
             page_dirty = 1;
-            ltab = tab; lchip = sel_chip; lgame = grid_fr();             lover = overlay; lng = ngames; lfav = fav_count();
+            ltab = z4s_nav->tab; lchip = z4s_nav->sel_chip; lgame = grid_fr();             lover = z4s_set->overlay; lng = z4s_lib->ngames; lfav = fav_count();
         }
         if (!page_tex)
             page_tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, P.w, P.h);
         if (page_dirty && page_tex) {
             int _ra = -1, _ri = -1;
             nav_page_lock_set(0);
-            if (nfocus > 0 && focus_idx < nfocus) { _ra = focus[focus_idx].act; _ri = focus[focus_idx].idx; }
+            if (z4s_nav->nfocus > 0 && z4s_nav->focus_idx < z4s_nav->nfocus) { _ra = z4s_nav->focus[z4s_nav->focus_idx].act; _ri = z4s_nav->focus[z4s_nav->focus_idx].idx; }
             focus_reset();
             SDL_SetRenderTarget(ren, page_tex);
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
             SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
             SDL_RenderClear(ren);
             {
-                if (tab == 0) page_home();
-                else if (tab == 1) page_games();
-                else if (tab == 2) page_apps();
-                else if (tab == 3) { page_emu(); if (core_open) page_coreopts(); }
-                else { page_other(); if (about_open) page_about(); if (sysinfo_open) page_sysinfo(); if (dirs_open) page_dirs(); if (input_test_open) page_input_test(); if (files_open) page_files(); if (viewer_open) page_viewer(); }
-                if (overlay) { focus_reset(); page_settings(); }
-                if (wifi_open) page_wifi();
+                if (z4s_nav->tab == 0) page_home();
+                else if (z4s_nav->tab == 1) page_games();
+                else if (z4s_nav->tab == 2) page_apps();
+                else if (z4s_nav->tab == 3) { page_emu(); if (z4s_core->core_open) page_coreopts(); }
+                else { page_other(); if (z4s_ui->about_open) page_about(); if (z4s_ui->sysinfo_open) page_sysinfo(); if (z4s_ui->dirs_open) page_dirs(); if (z4s_ui->input_test_open) page_input_test(); if (z4s_ui->files_open) page_files(); if (z4s_ui->viewer_open) page_viewer(); }
+                if (z4s_set->overlay) { focus_reset(); page_settings(); }
+                if (z4s_wifi->wifi_open) page_wifi();
             }
             if (_ra >= 0 && !nav_page_lock_get()) {
                 int _t = focus_find(_ra, _ri);
-                if (_t >= 0) focus_idx = _t;
+                if (_t >= 0) z4s_nav->focus_idx = _t;
             }
             SDL_SetRenderTarget(ren, NULL);
             SDL_SetTextureBlendMode(page_tex, SDL_BLENDMODE_BLEND);
             page_dirty = 0;
         }
         if (page_tex) { Uint32 _p1 = SDL_GetTicks(); SDL_Rect full = { 0, 0, P.w, P.h }; SDL_RenderCopy(ren, page_tex, NULL, &full); g_pagecopy_ms += SDL_GetTicks() - _p1; }
-        if (power_open) { focus_reset(); page_power(); }
+        if (z4s_ui->power_open) { focus_reset(); page_power(); }
     }
     { Uint32 _h0 = SDL_GetTicks(); hud_top(); hud_bottom(); g_hud_ms += SDL_GetTicks() - _h0; }
 
-    if (osk_open) osk_draw();
-    if (tab == 1 && nfocus > 0 && focus_idx < nfocus && focus[focus_idx].act == 7) {
-        int t = focus_find(7, sel_game);
-        if (t >= 0 && t != focus_idx) focus_idx = t;
+    if (z4s_osk->open) osk_draw();
+    if (z4s_nav->tab == 1 && z4s_nav->nfocus > 0 && z4s_nav->focus_idx < z4s_nav->nfocus && z4s_nav->focus[z4s_nav->focus_idx].act == 7) {
+        int t = focus_find(7, z4s_nav->sel_game);
+        if (t >= 0 && t != z4s_nav->focus_idx) z4s_nav->focus_idx = t;
     }
-    if (nfocus > 0 && focus_idx >= nfocus) focus_idx = 0;
-    if (nfocus > 0 && !core_open && !about_open && !sysinfo_open && !input_test_open && !wifi_open && !dirs_open && !files_open && !viewer_open) {   /* 模态窗口（核心设置/关于）自己画高亮，否则焦点框会压上去 */
-        R r = focus[focus_idx].r;
-        int _fact = focus[focus_idx].act;
+    if (z4s_nav->nfocus > 0 && z4s_nav->focus_idx >= z4s_nav->nfocus) z4s_nav->focus_idx = 0;
+    if (z4s_nav->nfocus > 0 && !z4s_core->core_open && !z4s_ui->about_open && !z4s_ui->sysinfo_open && !z4s_ui->input_test_open && !z4s_wifi->wifi_open && !z4s_ui->dirs_open && !z4s_ui->files_open && !z4s_ui->viewer_open) {   /* 模态窗口（核心设置/关于）自己画高亮，否则焦点框会压上去 */
+        R r = z4s_nav->focus[z4s_nav->focus_idx].r;
+        int _fact = z4s_nav->focus[z4s_nav->focus_idx].act;
         if (_fact >= 20 && _fact <= 23) {
             /* 电源菜单：白色提亮（保持原样） */
             card_alpha(r, px(14), 0xffffff, 26);
@@ -114,15 +121,15 @@ void render(void)
             r.x -= _exp; r.y -= _exp; r.w += _exp * 2; r.h += _exp * 2;
             card_border(r, _rad, C_ACC, 3);
         }
-        if (overlay && setting_lock) {
+        if (z4s_set->overlay && z4s_set->setting_lock) {
             /* A 锁定的行：按 (act,idx) 反查当前帧的焦点矩形，提亮不随焦点移动消失 */
-            int la = 12, li = setting_lock_idx;
-            if (setting_lock_idx == 5) { la = 13; li = 0; }
-            else if (setting_lock_idx == 6) { la = 14; li = 0; }
-            else if (setting_lock_idx == 7) { la = 30; li = 0; }
+            int la = 12, li = z4s_set->setting_lock_idx;
+            if (z4s_set->setting_lock_idx == 5) { la = 13; li = 0; }
+            else if (z4s_set->setting_lock_idx == 6) { la = 14; li = 0; }
+            else if (z4s_set->setting_lock_idx == 7) { la = 30; li = 0; }
             int lt = focus_find(la, li);
             if (lt >= 0) {
-                R lr = focus[lt].r;
+                R lr = z4s_nav->focus[lt].r;
                 card_alpha(lr, px(20), 0xffffff, 46);
                 card_border(lr, px(20), C_LINE, 1);
             }
@@ -152,7 +159,7 @@ void render(void)
 
     {
         Uint32 _dt = SDL_GetTicks() - _t0;
-        if (_dt > 40) fprintf(stderr, "z4os-shell: slow render %ums tab=%d nfocus=%d ncards=%d\n", _dt, tab, nfocus, gfx_card_count());
+        if (_dt > 40) fprintf(stderr, "z4os-shell: slow render %ums tab=%d nfocus=%d ncards=%d\n", _dt, z4s_nav->tab, z4s_nav->nfocus, gfx_card_count());
     }
     if (!g_prewarm) { Uint32 _p0 = SDL_GetTicks(); SDL_RenderPresent(ren); g_present_ms += SDL_GetTicks() - _p0; }
     {
@@ -204,19 +211,20 @@ void bg_build(void)
 
 void prewarm_step(void)
 {
-    if (prewarm_done >= NTABS) return;
-    int old_tab = tab, old_focus = focus_idx;
-    tab = prewarm_done++;
+    NavState *z4s_nav = nav_state();
+    if ((*render_prewarm_done_ptr()) >= NTABS) return;
+    int old_tab = z4s_nav->tab, old_focus = z4s_nav->focus_idx;
+    z4s_nav->tab = (*render_prewarm_done_ptr())++;
     focus_reset();
     page_dirty = 1;
     g_prewarm = 1;
     render();
     g_prewarm = 0;
-    tab = old_tab;
-    focus_idx = old_focus;
+    z4s_nav->tab = old_tab;
+    z4s_nav->focus_idx = old_focus;
     page_dirty = 1;
     dirty = 1;
-    if (prewarm_done >= NTABS)
+    if ((*render_prewarm_done_ptr()) >= NTABS)
         fprintf(stderr, "z4os-shell: 五页预热完成（text 缓存 %d 条）\n", text_cache_count());
 }
 

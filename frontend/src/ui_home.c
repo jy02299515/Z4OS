@@ -3,11 +3,14 @@
 
 int grid_fr(void)
 {
+    NavState *z4s_nav = nav_state();
+    UiPagesState *z4s_ui = ui_pages_state();
+    LibraryState *z4s_lib = library_state();
     int cols = grid_cols();   /* 用于游戏页翻页：必须与 page_games 的网格列数一致（不是首页列数） */
-    if (nfilt <= 0) return 0;
-    int rows = (nfilt + cols - 1) / cols;
-    int rv = g_rows_vis > 0 ? g_rows_vis : 1;
-    int sel_row = sel_game / cols;
+    if (z4s_lib->nfilt <= 0) return 0;
+    int rows = (z4s_lib->nfilt + cols - 1) / cols;
+    int rv = z4s_ui->rows_vis > 0 ? z4s_ui->rows_vis : 1;
+    int sel_row = z4s_nav->sel_game / cols;
     int fr = nav_grid_first_get();
     if (fr > rows - rv) fr = rows - rv;
     if (fr < 0) fr = 0;
@@ -20,6 +23,7 @@ int grid_fr(void)
 
 int home_row(const char *label, int y, int fav_mode, int act)
 {
+    LibraryState *z4s_lib = library_state();
     int x0 = px(28), gap = px(16), cols = home_cols();
     int tw = (P.w - px(56) - (cols - 1) * gap) / cols;
     int th = (int)(tw * 4 / 3.0f);
@@ -48,15 +52,15 @@ int home_row(const char *label, int y, int fav_mode, int act)
     int ridx[8], nr = 0;
     for (int r = 0; r < recent_count() && nr < cols; r++) {
         const char *rr = recent_at(r);
-        for (int i = 0; i < ngames; i++) {
-            if (strcmp(games[i].rom, rr) == 0) { ridx[nr++] = i; break; }
+        for (int i = 0; i < z4s_lib->ngames; i++) {
+            if (strcmp(z4s_lib->games[i].rom, rr) == 0) { ridx[nr++] = i; break; }
         }
     }
     if (fav_mode) {
         /* 收藏分页：按 games 顺序收集全部收藏，取当前页 cols 个；上限 fav_cap()=cols*4 */
         int all[128], na = 0;
-        for (int i = 0; i < ngames && na < 128; i++)
-            if (fav_find(games[i].rom) >= 0) all[na++] = i;
+        for (int i = 0; i < z4s_lib->ngames && na < 128; i++)
+            if (fav_find(z4s_lib->games[i].rom) >= 0) all[na++] = i;
         int cap = fav_cap();
         if (na > cap) na = cap;
         int pages = fav_pages(na, cols, FAV_PAGES);       /* 纯逻辑：nav_logic.c */
@@ -76,7 +80,7 @@ int home_row(const char *label, int y, int fav_mode, int act)
         return y + px(96);
     }
     for (int i = 0; i < n; i++) {
-        Game *g = &games[idxs[i]];
+        Game *g = &z4s_lib->games[idxs[i]];
         R box = { x0 + i * (tw + gap), y + px(40), tw, th };
         int cr = (int)(tw * 26.0f / 240.0f + 0.5f);   /* 与封面烘的圆角一致 */
         shadow(box, cr, px(10), 120);
@@ -94,21 +98,23 @@ int home_row(const char *label, int y, int fav_mode, int act)
 
 void page_home(void)
 {
+    NavState *z4s_nav = nav_state();
     int y = px(82);
     y = home_row("最近游玩", y, 0, 7);
     home_row("收藏", y + px(6), 1, 17);
     int wf = nav_fav_focus_take();
     if (wf >= 0) {
         int first = -1, last = -1;
-        for (int i = 0; i < nfocus; i++)
-            if (focus[i].act == 17) { if (first < 0) first = i; last = i; }
-        if (first >= 0) { focus_idx = wf ? last : first; nav_page_lock_set(1); }
+        for (int i = 0; i < z4s_nav->nfocus; i++)
+            if (z4s_nav->focus[i].act == 17) { if (first < 0) first = i; last = i; }
+        if (first >= 0) { z4s_nav->focus_idx = wf ? last : first; nav_page_lock_set(1); }
     }
 }
 
 
 void page_search(void)
 {
+    UiPagesState *z4s_ui = ui_pages_state();
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 185);
     SDL_Rect full = { 0, 0, P.w, P.h };
@@ -127,15 +133,15 @@ void page_search(void)
     card(all, px(10), C_CARD2);
     text_ccy("全部", all.x + all.w / 2, all.y + all.h / 2, 17, C_TXT);
     reg(all, 11, 0);
-    for (int i = 0; i < nidx; i++) {
+    for (int i = 0; i < z4s_ui->nidx; i++) {
         int r = i / cols, c = i % cols;
         R t2 = { p.x + px(28) + c * (cw + gap), p.y + px(76) + (r + 1) * (chh + gap), cw, chh };
         if (t2.y + t2.h > p.y + p.h - px(20)) break;
         card(t2, px(10), C_CARD2);
-        text_ccy(idx_labels[i], t2.x + t2.w / 2, t2.y + t2.h / 2, 18, C_TXT);
+        text_ccy(z4s_ui->idx_labels[i], t2.x + t2.w / 2, t2.y + t2.h / 2, 18, C_TXT);
         reg(t2, 11, i + 1);
     }
-    if (!nidx)
+    if (!z4s_ui->nidx)
         text_cy("没有可索引的游戏", P.w / 2 - text_w("没有可索引的游戏", 14) / 2, p.y + px(120), 14, C_DIM);
 }
 

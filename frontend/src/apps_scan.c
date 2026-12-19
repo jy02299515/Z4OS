@@ -4,9 +4,10 @@
 void soft_add(const char *label, const char *sub, const char *script,
                      const char *needs)
 {
-    if (nsofts >= MAX_SOFTS) return;
+    LibraryState *z4s_lib = library_state();
+    if (z4s_lib->nsofts >= MAX_SOFTS) return;
     if (script && script[0] && access(script, X_OK) != 0) return;
-    Soft *s = &softs[nsofts++];
+    Soft *s = &z4s_lib->softs[z4s_lib->nsofts++];
     {
         char disp[64];
         utf8_display(label, disp, sizeof(disp));
@@ -21,6 +22,7 @@ void soft_add(const char *label, const char *sub, const char *script,
 
 void scan_apps_dir(const char *base)
 {
+    LibraryState *z4s_lib = library_state();
     DIR *d = opendir(base);
     if (!d) return;
     struct dirent *e;
@@ -43,9 +45,9 @@ void scan_apps_dir(const char *base)
         char script[400];
         port_find_script(dir, launch, script, sizeof(script));
         if (!script[0]) continue;
-        int _nb = nsofts;
+        int _nb = z4s_lib->nsofts;
         soft_add(label[0] ? label : e->d_name, "APPS", script, needs);
-        if (nsofts == _nb) continue;      /* 没加成功（脚本不可执行），别给上一个设图标 */
+        if (z4s_lib->nsofts == _nb) continue;      /* 没加成功（脚本不可执行），别给上一个设图标 */
         /* 图标：config.json 的 icon（相对应用目录）→ 否则 <dir>/icon.png */
         char ip[768] = "";
         if (icon[0]) {          /* config.json 显式指定优先 */
@@ -77,8 +79,8 @@ void scan_apps_dir(const char *base)
                 }
             }
         }
-        if (access(ip, R_OK) == 0 && nsofts > _nb)
-            snprintf(softs[nsofts-1].icon, sizeof(softs[nsofts-1].icon), "%s", ip);
+        if (access(ip, R_OK) == 0 && z4s_lib->nsofts > _nb)
+            snprintf(z4s_lib->softs[z4s_lib->nsofts-1].icon, sizeof(z4s_lib->softs[z4s_lib->nsofts-1].icon), "%s", ip);
     }
     closedir(d);
 }
@@ -87,20 +89,21 @@ void scan_apps_dir(const char *base)
 
 void scan_softs(void)
 {
-    nsofts = 0;
-    int _before = nsofts;
+    LibraryState *z4s_lib = library_state();
+    z4s_lib->nsofts = 0;
+    int _before = z4s_lib->nsofts;
     soft_add("PortMaster", "移植游戏管理", "/apps/emulators/portmaster/run.sh", "wayland");
-    if (nsofts > _before && access("/apps/assets/icons/portmaster.png", R_OK) == 0)
-        snprintf(softs[nsofts-1].icon, sizeof(softs[nsofts-1].icon), "%s", "/apps/assets/icons/portmaster.png");
-    _before = nsofts;
+    if (z4s_lib->nsofts > _before && access("/apps/assets/icons/portmaster.png", R_OK) == 0)
+        snprintf(z4s_lib->softs[z4s_lib->nsofts-1].icon, sizeof(z4s_lib->softs[z4s_lib->nsofts-1].icon), "%s", "/apps/assets/icons/portmaster.png");
+    _before = z4s_lib->nsofts;
     soft_add("OldBits Hub", "静态重编译", "/media/roms/ports/OldBitsHub/run-ui.sh", "wayland");
-    if (nsofts > _before && access("/apps/assets/icons/oldbits.png", R_OK) == 0)
-        snprintf(softs[nsofts-1].icon, sizeof(softs[nsofts-1].icon), "%s", "/apps/assets/icons/oldbits.png");
+    if (z4s_lib->nsofts > _before && access("/apps/assets/icons/oldbits.png", R_OK) == 0)
+        snprintf(z4s_lib->softs[z4s_lib->nsofts-1].icon, sizeof(z4s_lib->softs[z4s_lib->nsofts-1].icon), "%s", "/apps/assets/icons/oldbits.png");
     scan_apps_dir("/media/roms/APPS");
-    for (int i = 0; i < nsofts; i++)
+    for (int i = 0; i < z4s_lib->nsofts; i++)
         fprintf(stderr, "z4os-shell: soft[%d] label=[%s] exec=%d script=%s\n",
-                i, softs[i].label, access(softs[i].script, X_OK) == 0, softs[i].script);
-    fprintf(stderr, "z4os-shell: %d 个软件入口\n", nsofts);
+                i, z4s_lib->softs[i].label, access(z4s_lib->softs[i].script, X_OK) == 0, z4s_lib->softs[i].script);
+    fprintf(stderr, "z4os-shell: %d 个软件入口\n", z4s_lib->nsofts);
 }
 
 /* 启动一个脚本型应用（port / APPS 共用）：写 launch.json + launch.sh 后让出 */
@@ -212,9 +215,10 @@ const char *canon_sys(const char *name)
 
 void scan_library(void)
 {
+    LibraryState *z4s_lib = library_state();
     Uint32 _t0 = SDL_GetTicks();
     Uint32 _gl_ms = 0, _scan_ms = 0;
-    ngames = 0;
+    z4s_lib->ngames = 0;
     DIR *d = opendir(P.rom_root);
     if (!d) return;
     struct dirent *e;
@@ -227,7 +231,7 @@ void scan_library(void)
         struct stat st;
         if (stat(sysdir, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
 
-        ngl = 0;
+        z4s_lib->ngl = 0;
         char gl[768];
         snprintf(gl, sizeof(gl), "%s/gamelist.xml", sysdir);
         Uint32 _g0 = SDL_GetTicks();
@@ -238,25 +242,25 @@ void scan_library(void)
         _scan_ms += SDL_GetTicks() - _s0;
     }
     closedir(d);
-    qsort(games, ngames, sizeof(Game), cmp_games);
+    qsort(z4s_lib->games, z4s_lib->ngames, sizeof(Game), cmp_games);
         /* Ports：/media/roms/ports 下的移植游戏（排除 PM 自身与 OldBits 启动器） */
     {
         static const char *skip[] = { "PortMaster", "OldBitsHub", "autoinstall", NULL };
-        int before = ngames;
+        int before = z4s_lib->ngames;
         scan_port_dirs("/media/roms/ports", "port", skip);
-        if (ngames > before)
-            fprintf(stderr, "z4os-shell: %d 个 ports\n", ngames - before);
+        if (z4s_lib->ngames > before)
+            fprintf(stderr, "z4os-shell: %d 个 ports\n", z4s_lib->ngames - before);
     }
     if (getenv("Z4OS_SYSDBG")) {
         for (int i = 1; i < NSYS; i++) {
             int n = 0;
-            for (int k = 0; k < ngames; k++) if (!strcasecmp(games[k].sys, ROMSYS[i])) n++;
+            for (int k = 0; k < z4s_lib->ngames; k++) if (!strcasecmp(z4s_lib->games[k].sys, ROMSYS[i])) n++;
             if (n) fprintf(stderr, "z4os-shell: [sys] %-8s %d\n", SYS[i], n);
         }
     }
-    fprintf(stderr, "z4os-shell: library %d games from %s（扫描 %ums：gamelist %ums / 目录 %ums）%s\n", ngames, P.rom_root,
+    fprintf(stderr, "z4os-shell: library %d games from %s（扫描 %ums：gamelist %ums / 目录 %ums）%s\n", z4s_lib->ngames, P.rom_root,
             (unsigned)(SDL_GetTicks() - _t0), (unsigned)_gl_ms, (unsigned)_scan_ms,
-            ngames >= MAX_GAMES ? "（已达 MAX_GAMES 上限，列表被截断）" : "");
+            z4s_lib->ngames >= MAX_GAMES ? "（已达 MAX_GAMES 上限，列表被截断）" : "");
 }
 
 

@@ -3,6 +3,7 @@
 
 void load_platform(void)
 {
+    WifiState *z4s_wifi = wifi_ctx();
     memset(&P, 0, sizeof(P));
     P.w = 1024; P.h = 768; P.hz = 60;
     snprintf(P.video_mode, sizeof(P.video_mode), "%s",
@@ -43,8 +44,8 @@ void load_platform(void)
         if (json_field(buf, "volume", tmp, sizeof(tmp)) && tmp[0])
             snprintf(P.volume, sizeof(P.volume), "%s", tmp);
     }
-    if (strstr(buf, "\"up\":true")) wifi = 1;
-    else if (strstr(buf, "\"up\":false")) wifi = 0;
+    if (strstr(buf, "\"up\":true")) z4s_wifi->wifi = 1;
+    else if (strstr(buf, "\"up\":false")) z4s_wifi->wifi = 0;
     P.brightness_ctl = json_bool(buf, "controllable", 0);
     P.gamma_size = json_int(buf, "gamma_lut_size", 0);
     {

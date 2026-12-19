@@ -356,9 +356,10 @@ static void gfx_cache_reset(void)
 
 void color_apply(void)
 {
-    sw_bright = P.brightness_ctl ? 100 : set_brightness;
+    SettingsState *z4s_set = settings_state();
+    sw_bright = P.brightness_ctl ? 100 : z4s_set->set_brightness;
     if (P.gamma_size > 0) { gam_r = gam_g = gam_b = 100; }
-    else { gam_r = set_gamma_r; gam_g = set_gamma_g; gam_b = set_gamma_b; }
+    else { gam_r = z4s_set->set_gamma_r; gam_g = z4s_set->set_gamma_g; gam_b = z4s_set->set_gamma_b; }
     clut_build();
     /* 颜色/亮度变了：让各模块清掉自己拥有的、依赖颜色的缓存 */
     text_cache_reset();

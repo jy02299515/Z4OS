@@ -3,52 +3,54 @@
 
 void settings_load(void)
 {
+    SettingsState *z4s_set = settings_state();
     FILE *f = fopen("/data/config/settings.json", "rb");
     if (f) {
         char b[512];
         size_t n = fread(b, 1, sizeof(b) - 1, f);
         fclose(f);
         b[n] = 0;
-        set_brightness = json_int(b, "brightness", 100);
-        set_volume = json_int(b, "volume", 78);
-        set_standby = json_int(b, "standby", 1);
-        set_gamma_r = json_int(b, "gamma_r", 100);
-        set_gamma_g = json_int(b, "gamma_g", 100);
-        set_gamma_b = json_int(b, "gamma_b", 100);
-        set_cpu_mode = json_int(b, "cpu_mode", 0);
-        set_sfx_style = json_int(b, "sfx_style", 0);   /* 0=省电(默认) 1=高频 2=超频 */
-        set_audio_out = json_int(b, "audio_out", 1);   /* 0=立体声 1=单声道（本机单扬声器默认 mono） */
-        set_rgb_mode = json_int(b, "rgb_fx", json_int(b, "rgb_mode", 0));   /* 0关 1彩虹 2呼吸 3静态 */
-        set_rgb_bright = json_int(b, "rgb_bright", 100);
+        z4s_set->set_brightness = json_int(b, "brightness", 100);
+        z4s_set->set_volume = json_int(b, "volume", 78);
+        z4s_set->set_standby = json_int(b, "standby", 1);
+        z4s_set->set_gamma_r = json_int(b, "gamma_r", 100);
+        z4s_set->set_gamma_g = json_int(b, "gamma_g", 100);
+        z4s_set->set_gamma_b = json_int(b, "gamma_b", 100);
+        z4s_set->set_cpu_mode = json_int(b, "cpu_mode", 0);
+        z4s_set->set_sfx_style = json_int(b, "sfx_style", 0);   /* 0=省电(默认) 1=高频 2=超频 */
+        z4s_set->set_audio_out = json_int(b, "audio_out", 1);   /* 0=立体声 1=单声道（本机单扬声器默认 mono） */
+        z4s_set->set_rgb_mode = json_int(b, "rgb_fx", json_int(b, "rgb_mode", 0));   /* 0关 1彩虹 2呼吸 3静态 */
+        z4s_set->set_rgb_bright = json_int(b, "rgb_bright", 100);
     }
-    if (set_cpu_mode < 0 || set_cpu_mode >= NCPU_MODE) set_cpu_mode = 0;   /* 旧值 2=超频 → 归 0 */
-    if (set_audio_out < 0 || set_audio_out > 1) set_audio_out = 1;
-    if (set_rgb_mode < 0 || set_rgb_mode > 3) set_rgb_mode = 0;
-    if (set_rgb_bright < 0) set_rgb_bright = 0;
-    if (set_rgb_bright > 100) set_rgb_bright = 100;
-    if (set_brightness < 0) set_brightness = 0;
-    if (set_brightness > 100) set_brightness = 100;
-    if (set_volume < 0) set_volume = 0;
-    if (set_volume > 100) set_volume = 100;
-    if (set_standby < 0 || set_standby >= NSTANDBY) set_standby = 1;
-    if (set_gamma_r < 50) set_gamma_r = 50;
-    if (set_gamma_r > 150) set_gamma_r = 150;
-    if (set_gamma_g < 50) set_gamma_g = 50;
-    if (set_gamma_g > 150) set_gamma_g = 150;
-    if (set_gamma_b < 50) set_gamma_b = 50;
-    if (set_gamma_b > 150) set_gamma_b = 150;
+    if (z4s_set->set_cpu_mode < 0 || z4s_set->set_cpu_mode >= NCPU_MODE) z4s_set->set_cpu_mode = 0;   /* 旧值 2=超频 → 归 0 */
+    if (z4s_set->set_audio_out < 0 || z4s_set->set_audio_out > 1) z4s_set->set_audio_out = 1;
+    if (z4s_set->set_rgb_mode < 0 || z4s_set->set_rgb_mode > 3) z4s_set->set_rgb_mode = 0;
+    if (z4s_set->set_rgb_bright < 0) z4s_set->set_rgb_bright = 0;
+    if (z4s_set->set_rgb_bright > 100) z4s_set->set_rgb_bright = 100;
+    if (z4s_set->set_brightness < 0) z4s_set->set_brightness = 0;
+    if (z4s_set->set_brightness > 100) z4s_set->set_brightness = 100;
+    if (z4s_set->set_volume < 0) z4s_set->set_volume = 0;
+    if (z4s_set->set_volume > 100) z4s_set->set_volume = 100;
+    if (z4s_set->set_standby < 0 || z4s_set->set_standby >= NSTANDBY) z4s_set->set_standby = 1;
+    if (z4s_set->set_gamma_r < 50) z4s_set->set_gamma_r = 50;
+    if (z4s_set->set_gamma_r > 150) z4s_set->set_gamma_r = 150;
+    if (z4s_set->set_gamma_g < 50) z4s_set->set_gamma_g = 50;
+    if (z4s_set->set_gamma_g > 150) z4s_set->set_gamma_g = 150;
+    if (z4s_set->set_gamma_b < 50) z4s_set->set_gamma_b = 50;
+    if (z4s_set->set_gamma_b > 150) z4s_set->set_gamma_b = 150;
 }
 
 
 void settings_save(void)
 {
+    SettingsState *z4s_set = settings_state();
     char tmp[64];
     snprintf(tmp, sizeof(tmp), "/data/config/settings.tmp.%d", (int)getpid());
     FILE *f = fopen(tmp, "w");
     if (!f) return;
     fprintf(f, "{\"brightness\":%d,\"volume\":%d,\"standby\":%d,\"gamma_r\":%d,\"gamma_g\":%d,\"gamma_b\":%d,\"cpu_mode\":%d,\"sfx_style\":%d,\"audio_out\":%d,\"rgb_fx\":%d,\"rgb_bright\":%d}\n",
-            set_brightness, set_volume, set_standby, set_gamma_r, set_gamma_g, set_gamma_b, set_cpu_mode, set_sfx_style,
-            set_audio_out, set_rgb_mode, set_rgb_bright);
+            z4s_set->set_brightness, z4s_set->set_volume, z4s_set->set_standby, z4s_set->set_gamma_r, z4s_set->set_gamma_g, z4s_set->set_gamma_b, z4s_set->set_cpu_mode, z4s_set->set_sfx_style,
+            z4s_set->set_audio_out, z4s_set->set_rgb_mode, z4s_set->set_rgb_bright);
     fclose(f);
     rename(tmp, "/data/config/settings.json");
 }
@@ -56,7 +58,8 @@ void settings_save(void)
 
 void idle_apply(void)
 {
-    int minutes = STANDBY_MIN[set_standby];
+    SettingsState *z4s_set = settings_state();
+    int minutes = STANDBY_MIN[z4s_set->set_standby];
     char tmp[64];
     int fd;
     snprintf(tmp, sizeof(tmp), "/data/config/idle_screen.tmp.%d", (int)getpid());
@@ -83,16 +86,18 @@ void idle_apply(void)
 
 void volume_apply(void)
 {
+    SettingsState *z4s_set = settings_state();
     char cmd[96];
-    snprintf(cmd, sizeof(cmd), "z4os-volume set %d >/dev/null 2>&1 &", set_volume);
+    snprintf(cmd, sizeof(cmd), "z4os-volume set %d >/dev/null 2>&1 &", z4s_set->set_volume);
     if (system(cmd) != 0) { /* 忽略：命令缺失时只存偏好 */ }
 }
 
 
 void brightness_apply(void)
 {
+    SettingsState *z4s_set = settings_state();
     char cmd[96];
-    snprintf(cmd, sizeof(cmd), "z4os-brightness set %d >/dev/null 2>&1 &", set_brightness);
+    snprintf(cmd, sizeof(cmd), "z4os-brightness set %d >/dev/null 2>&1 &", z4s_set->set_brightness);
     if (system(cmd) != 0) { }
 }
 
@@ -109,7 +114,8 @@ void brightness_apply(void)
  * 旧系统没有 z4os-audio 时回退写文件。启动不要调用本函数（用 audio_out_load 读状态）。 */
 void audio_out_apply(void)
 {
-    const char *mode = set_audio_out ? "mono" : "stereo";
+    SettingsState *z4s_set = settings_state();
+    const char *mode = z4s_set->set_audio_out ? "mono" : "stereo";
     char cmd[128];
     snprintf(cmd, sizeof(cmd), "z4os-audio set %s >/dev/null 2>&1", mode);
     if (system(cmd) == 0) return;
@@ -129,13 +135,14 @@ void audio_out_apply(void)
 /* 启动读取：以系统状态为准（z4os-audio get，再退 /data/config/audio_out），不主动 set */
 void audio_out_load(void)
 {
+    SettingsState *z4s_set = settings_state();
     int got = 0;
     FILE *p = popen("z4os-audio get 2>/dev/null", "r");
     if (p) {
         char b[32] = "";
         if (fgets(b, sizeof(b), p)) {
-            if (strstr(b, "mono")) { set_audio_out = 1; got = 1; }
-            else if (strstr(b, "stereo")) { set_audio_out = 0; got = 1; }
+            if (strstr(b, "mono")) { z4s_set->set_audio_out = 1; got = 1; }
+            else if (strstr(b, "stereo")) { z4s_set->set_audio_out = 0; got = 1; }
         }
         pclose(p);
     }
@@ -144,8 +151,8 @@ void audio_out_load(void)
         if (f) {
             char b[32] = "";
             if (fgets(b, sizeof(b), f)) {
-                if (strstr(b, "mono")) { set_audio_out = 1; got = 1; }
-                else if (strstr(b, "stereo")) { set_audio_out = 0; got = 1; }
+                if (strstr(b, "mono")) { z4s_set->set_audio_out = 1; got = 1; }
+                else if (strstr(b, "stereo")) { z4s_set->set_audio_out = 0; got = 1; }
             }
             fclose(f);
         }
@@ -158,7 +165,8 @@ void audio_out_load(void)
  * 旧系统兜底：命令失败时写 /data/config/rgb_mode 0/1。 */
 void rgb_apply(void)
 {
-    const char *key = RGB_FX_KEY[set_rgb_mode >= 0 && set_rgb_mode < 4 ? set_rgb_mode : 0];
+    SettingsState *z4s_set = settings_state();
+    const char *key = RGB_FX_KEY[z4s_set->set_rgb_mode >= 0 && z4s_set->set_rgb_mode < 4 ? z4s_set->set_rgb_mode : 0];
     char cmd[128];
     snprintf(cmd, sizeof(cmd), "z4os-rgb set %s >/dev/null 2>&1", key);
     if (system(cmd) == 0) return;
@@ -167,7 +175,7 @@ void rgb_apply(void)
     int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd >= 0) {
         char b[16];
-        int n = snprintf(b, sizeof(b), "%d\n", set_rgb_mode ? 1 : 0);
+        int n = snprintf(b, sizeof(b), "%d\n", z4s_set->set_rgb_mode ? 1 : 0);
         if (write(fd, b, (size_t)n) < 0) {}
         close(fd);
         rename(tmp, "/data/config/rgb_mode");
@@ -177,8 +185,9 @@ void rgb_apply(void)
 
 void rgb_bright_apply(void)
 {
+    SettingsState *z4s_set = settings_state();
     char cmd[96];
-    snprintf(cmd, sizeof(cmd), "z4os-rgb bright %d >/dev/null 2>&1", set_rgb_bright);
+    snprintf(cmd, sizeof(cmd), "z4os-rgb bright %d >/dev/null 2>&1", z4s_set->set_rgb_bright);
     if (system(cmd) != 0) { }
 }
 
@@ -186,19 +195,20 @@ void rgb_bright_apply(void)
 /* 启动读取：z4os-rgb status JSON → set_rgb_mode / set_rgb_bright（不主动 set，避免盖掉开机恢复） */
 void rgb_load(void)
 {
+    SettingsState *z4s_set = settings_state();
     FILE *p = popen("z4os-rgb status 2>/dev/null", "r");
     if (!p) return;
     char b[256] = "";
     if (fgets(b, sizeof(b), p)) {
-        if (strstr(b, "\"mode\":\"rainbow\"")) set_rgb_mode = 1;
-        else if (strstr(b, "\"mode\":\"breath\"")) set_rgb_mode = 2;
-        else if (strstr(b, "\"mode\":\"static\"")) set_rgb_mode = 3;
-        else if (strstr(b, "\"mode\":\"off\"")) set_rgb_mode = 0;
-        else if (strstr(b, "\"mode\":\"on\"")) set_rgb_mode = 1;
+        if (strstr(b, "\"mode\":\"rainbow\"")) z4s_set->set_rgb_mode = 1;
+        else if (strstr(b, "\"mode\":\"breath\"")) z4s_set->set_rgb_mode = 2;
+        else if (strstr(b, "\"mode\":\"static\"")) z4s_set->set_rgb_mode = 3;
+        else if (strstr(b, "\"mode\":\"off\"")) z4s_set->set_rgb_mode = 0;
+        else if (strstr(b, "\"mode\":\"on\"")) z4s_set->set_rgb_mode = 1;
         char *bp = strstr(b, "\"bright\":");
         if (bp) {
             int v = atoi(bp + 9);
-            if (v >= 0 && v <= 100) set_rgb_bright = v;
+            if (v >= 0 && v <= 100) z4s_set->set_rgb_bright = v;
         }
     }
     pclose(p);

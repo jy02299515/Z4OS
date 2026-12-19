@@ -10,8 +10,9 @@ void toast_set(const char *s)
 
 void toast_set_ms(const char *s, Uint32 ms)
 {
-    snprintf(toast, sizeof(toast), "%s", s);
-    toast_until = SDL_GetTicks() + ms;
+    ToastState *z4s_toast = toast_state();
+    snprintf(z4s_toast->text, sizeof(z4s_toast->text), "%s", s);
+    z4s_toast->until = SDL_GetTicks() + ms;
     dirty = 1;
 }
 

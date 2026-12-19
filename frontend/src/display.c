@@ -57,8 +57,9 @@ const char *disp_val_of(const char *key, const char *val)
 
 Copt *disp_opt(const char *key)
 {
-    for (int i = 0; i < ncopts && i < 13; i++)
-        if (!strcmp(copts[i].key, key)) return &copts[i];
+    CoreState *z4s_core = core_state();
+    for (int i = 0; i < z4s_core->ncopts && i < 13; i++)
+        if (!strcmp(z4s_core->copts[i].key, key)) return &z4s_core->copts[i];
     return NULL;
 }
 
@@ -81,6 +82,7 @@ const char *disp_json_key(const char *k)
 
 void disp_load(const char *sys)
 {
+    CoreState *z4s_core = core_state();
     char buf[1024] = "";
     char path[200];
     snprintf(path, sizeof(path), "/data/config/emulators/%s.json", sys);
@@ -93,20 +95,20 @@ void disp_load(const char *sys)
     }
     if (!buf[0]) return;
     /* 遍历所有 @ 项：先按字符串取，取不到再按数字取 */
-    for (int i = 0; i < ncopts; i++) {
-        if (copts[i].key[0] != '@') continue;
-        const char *jk = disp_json_key(copts[i].key);
+    for (int i = 0; i < z4s_core->ncopts; i++) {
+        if (z4s_core->copts[i].key[0] != '@') continue;
+        const char *jk = disp_json_key(z4s_core->copts[i].key);
         char v[24];
         json_str_of(buf, jk, v, sizeof(v));
         if (v[0]) {
-            if (!strcmp(copts[i].key, "@scale") &&
+            if (!strcmp(z4s_core->copts[i].key, "@scale") &&
                 (!strcmp(v, "full") || !strcmp(v, "stretch")))
-                snprintf(copts[i].cur, sizeof(copts[i].cur), "fit");   /* 旧值迁移 */
+                snprintf(z4s_core->copts[i].cur, sizeof(z4s_core->copts[i].cur), "fit");   /* 旧值迁移 */
             else
-                snprintf(copts[i].cur, sizeof(copts[i].cur), "%s", v);
+                snprintf(z4s_core->copts[i].cur, sizeof(z4s_core->copts[i].cur), "%s", v);
         } else {
             int nv = json_int_of(buf, jk, -1);
-            if (nv >= 0) snprintf(copts[i].cur, sizeof(copts[i].cur), "%d", nv);
+            if (nv >= 0) snprintf(z4s_core->copts[i].cur, sizeof(z4s_core->copts[i].cur), "%d", nv);
         }
     }
 }
@@ -114,6 +116,7 @@ void disp_load(const char *sys)
 
 void disp_save(const char *sys)
 {
+    CoreState *z4s_core = core_state();
     mkdir("/data/config/emulators", 0755);
     char path[200];
     snprintf(path, sizeof(path), "/data/config/emulators/%s.json", sys);
@@ -121,11 +124,11 @@ void disp_save(const char *sys)
     if (!f) return;
     int first = 1;
     fputc('{', f);
-    for (int i = 0; i < ncopts; i++) {
-        if (copts[i].key[0] != '@') continue;
+    for (int i = 0; i < z4s_core->ncopts; i++) {
+        if (z4s_core->copts[i].key[0] != '@') continue;
         if (!first) fputc(',', f);
         first = 0;
-        fprintf(f, "\"%s\":\"%s\"", disp_json_key(copts[i].key), copts[i].cur);
+        fprintf(f, "\"%s\":\"%s\"", disp_json_key(z4s_core->copts[i].key), z4s_core->copts[i].cur);
     }
     fprintf(f, "}\n");
     fclose(f);

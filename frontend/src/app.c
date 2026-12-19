@@ -128,6 +128,15 @@ static void on_term(int sig) { (void)sig; got_term = 1; }
 
 int main(int argc, char **argv)
 {
+    NavState *z4s_nav = nav_state();
+    OskState *z4s_osk = osk_state();
+    SettingsState *z4s_set = settings_state();
+    UiPagesState *z4s_ui = ui_pages_state();
+    ToastState *z4s_toast = toast_state();
+    CpuState *z4s_cpu = cpu_state();
+    CoreState *z4s_core = core_state();
+    LibraryState *z4s_lib = library_state();
+    WifiState *z4s_wifi = wifi_ctx();
     (void)argc; (void)argv;
     setvbuf(stdout, NULL, _IONBF, 0);
     signal(SIGTERM, on_term);
@@ -170,7 +179,7 @@ int main(int argc, char **argv)
         if (vf) {
             int nv = -1;
             if (fscanf(vf, "%d", &nv) == 1 && nv >= 0 && nv <= 100) {
-                set_volume = nv;
+                z4s_set->set_volume = nv;
                 volume_apply();
                 settings_save();
                 fprintf(stderr, "z4os-shell: 音量同步自游戏内 %d%%\n", nv);
@@ -188,10 +197,10 @@ int main(int argc, char **argv)
     }
     cpu_boot_sync();      /* 按系统标记恢复频率档 */
     cpu_status_load();    /* 读标称频率/温度/限频原因 */
-    if (cpu_sys_tier >= 0) set_cpu_mode = cpu_sys_tier > 0 ? 1 : 0;   /* 以系统实际档位为准（oc 视为高频） */
-    if (cpu_sys_tier == 2) { set_cpu_mode = 1; cpu_mode_apply(); }     /* 本机型不提供超频，落回 2.0G */
+    if (z4s_cpu->cpu_sys_tier >= 0) z4s_set->set_cpu_mode = z4s_cpu->cpu_sys_tier > 0 ? 1 : 0;   /* 以系统实际档位为准（oc 视为高频） */
+    if (z4s_cpu->cpu_sys_tier == 2) { z4s_set->set_cpu_mode = 1; cpu_mode_apply(); }     /* 本机型不提供超频，落回 2.0G */
     if (access("/data/config/cpu-mode", F_OK) != 0) {     /* 首次启动：默认档 1.8G */
-        set_cpu_mode = 0;
+        z4s_set->set_cpu_mode = 0;
         cpu_mode_apply();
     }
     vt_set_graphics(1);   /* 抑制 fbcon 把文字画到屏幕 */
@@ -203,16 +212,16 @@ int main(int argc, char **argv)
         FILE *bp = popen("z4os-brightness get", "r");
         if (bp) {
             int hv = 0;
-            if (fscanf(bp, "%d", &hv) == 1 && hv > 0) set_brightness = hv;
+            if (fscanf(bp, "%d", &hv) == 1 && hv > 0) z4s_set->set_brightness = hv;
             pclose(bp);
         }
     }
     color_apply();
     brightness_apply();
     if (gamma_apply() != 0) { P.gamma_size = 0; color_apply(); brightness_apply(); }
-    if (getenv("Z4OS_OVERLAY")) overlay = 1;
-    if (getenv("Z4OS_POWER")) { power_open = 1; want_power_cancel = 1; }
-    if (getenv("Z4OS_OSK")) { osk_open = 1; osk_focus = 100; }
+    if (getenv("Z4OS_OVERLAY")) z4s_set->overlay = 1;
+    if (getenv("Z4OS_POWER")) { z4s_ui->power_open = 1; z4s_ui->want_power_cancel = 1; }
+    if (getenv("Z4OS_OSK")) { z4s_osk->open = 1; z4s_osk->focus_key = 100; }
     {
         const char *al = getenv("Z4OS_AUTOLAUNCH");
         if (al && al[0]) { autolaunch_idx = atoi(al); autolaunch_at = SDL_GetTicks() + 2000; }
@@ -221,17 +230,17 @@ int main(int argc, char **argv)
     }
     {
         const char *tb = getenv("Z4OS_TAB");
-        if (tb) { tab = atoi(tb); if (tab < 0) tab = 0; if (tab >= NTABS) tab = NTABS - 1; }
+        if (tb) { z4s_nav->tab = atoi(tb); if (z4s_nav->tab < 0) z4s_nav->tab = 0; if (z4s_nav->tab >= NTABS) z4s_nav->tab = NTABS - 1; }
     }
     refresh_status();
     scan_library();
     /* 调试：一次打印所有无封面游戏的兜底路径（不依赖当前视口） */
     if (getenv("Z4OS_COVDBG")) {
-        for (int i = 0; i < ngames; i++) {
-            if (games[i].img[0]) continue;
-            const char *cp = cover_pool_path(games[i].rom);
+        for (int i = 0; i < z4s_lib->ngames; i++) {
+            if (z4s_lib->games[i].img[0]) continue;
+            const char *cp = cover_pool_path(z4s_lib->games[i].rom);
             fprintf(stderr, "z4os-shell: [cov] %s (%s) -> %s\n",
-                    games[i].name, games[i].sys, cp ? cp : "(none)");
+                    z4s_lib->games[i].name, z4s_lib->games[i].sys, cp ? cp : "(none)");
         }
     }
     scan_softs();     /* 启动即扫（卡已挂载），避免懒加载时按未挂载状态定死 */
@@ -239,33 +248,33 @@ int main(int argc, char **argv)
     sfx_init();
     pad_open();
     /* 调试钩子：Z4OS_CORE=<sys> 启动即打开该机种的核心设置窗口（配合 Z4OS_SHOT 截图） */
-    if (getenv("Z4OS_ABOUT")) { tab = 4; about_open = 1; about_top = 0; }
+    if (getenv("Z4OS_ABOUT")) { z4s_nav->tab = 4; z4s_ui->about_open = 1; z4s_ui->about_top = 0; }
     if (getenv("Z4OS_TOAST")) toast_set_ms(getenv("Z4OS_TOAST"), 2000);   /* 调试：启动即弹提示 */
     if (getenv("Z4OS_VOLTEST")) {   /* 调试：启动即显示音量 OSD（截图验证层级用） */
-        set_volume = atoi(getenv("Z4OS_VOLTEST"));
-        if (set_volume < 0) set_volume = 0;
-        if (set_volume > 100) set_volume = 100;
+        z4s_set->set_volume = atoi(getenv("Z4OS_VOLTEST"));
+        if (z4s_set->set_volume < 0) z4s_set->set_volume = 0;
+        if (z4s_set->set_volume > 100) z4s_set->set_volume = 100;
         input_vol_osd_show(8000);
     }
-    if (getenv("Z4OS_SYSINFO")) { tab = 4; sysinfo_open = 1; }
-    if (getenv("Z4OS_DIRS")) { tab = 4; dirs_open = 1; }
+    if (getenv("Z4OS_SYSINFO")) { z4s_nav->tab = 4; z4s_ui->sysinfo_open = 1; }
+    if (getenv("Z4OS_DIRS")) { z4s_nav->tab = 4; z4s_ui->dirs_open = 1; }
     if (getenv("Z4OS_FILES")) {
-        tab = 4;
+        z4s_nav->tab = 4;
         const char *fd = getenv("Z4OS_FILES_DIR");
         if (fd && fd[0]) files_open_at(fd); else files_open_root();
         if (getenv("Z4OS_FILES_MENU")) files_menu_key();
         if (getenv("Z4OS_FILES_PROG")) files_progtest();
     }
-    if (getenv("Z4OS_INPUTTEST")) { tab = 4; input_test_open = 1; }
-    if (getenv("Z4OS_OSK_SHIFT")) { overlay = 1; set_cat = 2; osk_purpose = 1; osk_open = 1; osk_layer = 1; osk_focus = 100; }
-    if (getenv("Z4OS_NET")) { overlay = 1; set_cat = 2; }
+    if (getenv("Z4OS_INPUTTEST")) { z4s_nav->tab = 4; z4s_ui->input_test_open = 1; }
+    if (getenv("Z4OS_OSK_SHIFT")) { z4s_set->overlay = 1; z4s_set->set_cat = 2; z4s_osk->purpose = 1; z4s_osk->open = 1; z4s_osk->layer = 1; z4s_osk->focus_key = 100; }
+    if (getenv("Z4OS_NET")) { z4s_set->overlay = 1; z4s_set->set_cat = 2; }
     if (getenv("Z4OS_WIFI_OSK")) {
-        overlay = 1; set_cat = 2; osk_purpose = 1; osk_open = 1;
-        snprintf(wifi_pending, sizeof(wifi_pending), "TestNet");
-        osk_focus = 100;
+        z4s_set->overlay = 1; z4s_set->set_cat = 2; z4s_osk->purpose = 1; z4s_osk->open = 1;
+        snprintf(z4s_wifi->wifi_pending, sizeof(z4s_wifi->wifi_pending), "TestNet");
+        z4s_osk->focus_key = 100;
     }
     if (getenv("Z4OS_WIFI")) {
-        overlay = 1; set_cat = 2; wifi_open = 1;
+        z4s_set->overlay = 1; z4s_set->set_cat = 2; z4s_wifi->wifi_open = 1;
         wifi_status_load();
         wifi_scan_start();
         SDL_Delay(7000);
@@ -275,19 +284,19 @@ int main(int argc, char **argv)
         const char *fr = getenv("Z4OS_FOCUS");
         if (fr && fr[0]) { g_focus_req = atoi(fr); }
     }
-    if (overlay && nav_cat_req_get() < 0 && g_focus_req < 0) nav_cat_req_set(set_cat);
+    if (z4s_set->overlay && nav_cat_req_get() < 0 && g_focus_req < 0) nav_cat_req_set(z4s_set->set_cat);
     /* 调试钩子：Z4OS_SETLOCK=<idx> 启动即打开设置页并锁定该项（截图用） */
     {
         const char *sl = getenv("Z4OS_SETLOCK");
         if (sl && sl[0]) {
-            overlay = 1;
+            z4s_set->overlay = 1;
             int li = atoi(sl);
             if (li >= 0) {
-                setting_lock = 1; setting_lock_idx = li; g_lockrect_pending = 1;
-                if (li == 5) set_cat = 1;            /* 音量 → 声音 */
-                else if (li == 6) set_cat = 3;       /* CPU → 系统 */
-                else set_cat = 0;                    /* 显示 */
-                if (g_focus_req < 0) nav_cat_req_set(set_cat);
+                z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = li; g_lockrect_pending = 1;
+                if (li == 5) z4s_set->set_cat = 1;            /* 音量 → 声音 */
+                else if (li == 6) z4s_set->set_cat = 3;       /* CPU → 系统 */
+                else z4s_set->set_cat = 0;                    /* 显示 */
+                if (g_focus_req < 0) nav_cat_req_set(z4s_set->set_cat);
             }
             fprintf(stderr, "z4os-shell: Z4OS_SETLOCK=%s → 设置页打开%s\n",
                     sl, li >= 0 ? "并锁定" : "（未锁定）");
@@ -299,13 +308,13 @@ int main(int argc, char **argv)
             coreopts_index_scan();
             {
                 const char *cv = getenv("Z4OS_COREVIEW");   /* 调试：0=通用 1=核心 */
-                core_view = (cv && cv[0]) ? atoi(cv) : 0;
+                z4s_core->core_view = (cv && cv[0]) ? atoi(cv) : 0;
             }
             coreopts_load(cs);
-            tab = 3;                      /* 核心设置窗口只在模拟器页绘制 */
-            for (int i = 0; i < n_copt_sys; i++)
-                if (!strcasecmp(copts_index[i], cs)) { sel_emu = NEMUS + i; break; }
-            core_open = 1; core_sel = 0; core_top = 0;
+            z4s_nav->tab = 3;                      /* 核心设置窗口只在模拟器页绘制 */
+            for (int i = 0; i < z4s_core->n_copt_sys; i++)
+                if (!strcasecmp(z4s_core->copts_index[i], cs)) { z4s_nav->sel_emu = NEMUS + i; break; }
+            z4s_core->core_open = 1; z4s_core->core_sel = 0; z4s_core->core_top = 0;
             if (getenv("Z4OS_SAVE_TEST")) {          /* 调试：把 AB 反向置 1 并保存，验证写盘 */
                 Copt *tc = disp_opt("@swapab");
                 if (tc) snprintf(tc->cur, sizeof(tc->cur), "1");
@@ -322,30 +331,30 @@ int main(int argc, char **argv)
 
     fprintf(stderr, "z4os-shell: %dx%d mode=%s driver=%s renderer=%s pad=%s font=%s games=%d\n",
             P.w, P.h, P.video_mode, SDL_GetCurrentVideoDriver(), info.name,
-            input_pad_ready() ? "evdev" : "none", fonts[0] ? "ok" : "missing", ngames);
+            input_pad_ready() ? "evdev" : "none", fonts[0] ? "ok" : "missing", z4s_lib->ngames);
 
     if (getenv("Z4OS_VIEWER")) {
-        tab = 4;
+        z4s_nav->tab = 4;
         viewer_open_path(getenv("Z4OS_VIEWER"));
     }
     if (getenv("Z4OS_SEARCH")) {
-        tab = 1;
+        z4s_nav->tab = 1;
         search_apply(getenv("Z4OS_SEARCH"));
     }
     if (getenv("Z4OS_BENCH_FLIP")) {
-        tab = 1;
-        sel_chip = 0;
+        z4s_nav->tab = 1;
+        z4s_nav->sel_chip = 0;
         const char *bc = getenv("Z4OS_BENCH_CHIP");
         if (bc && bc[0]) {
             for (int i = 0; i < NSYS; i++)
-                if (!strcasecmp(SYS[i], bc)) { sel_chip = i; break; }
+                if (!strcasecmp(SYS[i], bc)) { z4s_nav->sel_chip = i; break; }
         }
         refilter();
         int n = atoi(getenv("Z4OS_BENCH_FLIP"));
-        if (n > 0 && nfilt > 0) {
+        if (n > 0 && z4s_lib->nfilt > 0) {
             for (int i = 0; i < n; i++) {
-                sel_game = (i * 4) % nfilt;
-                nav_grid_first_set((sel_game / 4) * 4);
+                z4s_nav->sel_game = (i * 4) % z4s_lib->nfilt;
+                nav_grid_first_set((z4s_nav->sel_game / 4) * 4);
                 page_dirty = 1;
                 dirty = 1;
                 Uint32 f0 = SDL_GetTicks();
@@ -353,16 +362,16 @@ int main(int argc, char **argv)
                 Uint32 fd = SDL_GetTicks() - f0;
                 if (i % 10 == 0 || fd > 150)
                     fprintf(stderr, "z4os-shell: flip %d game=%d %ums ncov=%d ntex=%d cards=%d\n",
-                            i, sel_game, fd, cover_cache_count(), text_cache_count(), gfx_card_count());
+                            i, z4s_nav->sel_game, fd, cover_cache_count(), text_cache_count(), gfx_card_count());
             }
         }
     }
     if (getenv("Z4OS_BENCH")) {
         Uint32 b0 = SDL_GetTicks();
         Uint32 worst = 0;
-        int nmax = nfocus > 0 ? nfocus : 1;
+        int nmax = z4s_nav->nfocus > 0 ? z4s_nav->nfocus : 1;
         for (int i = 0; i < 30; i++) {
-            focus_idx = i % nmax;
+            z4s_nav->focus_idx = i % nmax;
             Uint32 f0 = SDL_GetTicks();
             render();
             Uint32 fd = SDL_GetTicks() - f0;
@@ -399,10 +408,10 @@ int main(int argc, char **argv)
         pad_read();
         pad_repeat_tick();
         /* CPU 切档后延迟刷新（后台命令，避免阻塞 UI） */
-        if (cpu_refresh_at && (Sint32)(SDL_GetTicks() - cpu_refresh_at) >= 0) {
-            cpu_refresh_at = 0;
+        if (z4s_cpu->cpu_refresh_at && (Sint32)(SDL_GetTicks() - z4s_cpu->cpu_refresh_at) >= 0) {
+            z4s_cpu->cpu_refresh_at = 0;
             cpu_status_load();
-            if (cpu_sys_tier >= 0) set_cpu_mode = cpu_sys_tier;
+            if (z4s_cpu->cpu_sys_tier >= 0) z4s_set->set_cpu_mode = z4s_cpu->cpu_sys_tier;
             dirty = 1; page_dirty = 1;
         }
         /* WifiConn / net 状态机（原 app.c 主循环 ~40 行逐行搬到 wifi.c：wifi_conn_tick / net_pending_tick） */
@@ -415,8 +424,8 @@ int main(int argc, char **argv)
         if ((autolaunch_idx >= 0 || autolaunch_sys[0]) && SDL_GetTicks() >= autolaunch_at) {
             int ai = autolaunch_idx;
             if (ai < 0 && autolaunch_sys[0]) {
-                for (int i = 0; i < ngames; i++)
-                    if (!strcmp(games[i].sys, autolaunch_sys)) { ai = i; break; }
+                for (int i = 0; i < z4s_lib->ngames; i++)
+                    if (!strcmp(z4s_lib->games[i].sys, autolaunch_sys)) { ai = i; break; }
             }
             autolaunch_idx = -1;
             autolaunch_sys[0] = 0;
@@ -447,13 +456,13 @@ int main(int argc, char **argv)
                 case SDLK_RIGHT: if (nav(1, 0)) sfx_move_play(); break;
                 case SDLK_RETURN: activate(); break;
                 case SDLK_ESCAPE: go_back(); break;
-                case SDLK_TAB: overlay = !overlay; dirty = 1; break;
-                case SDLK_q: tab = (tab + NTABS - 1) % NTABS; tab_focus_sync(); dirty = 1; break;
-                case SDLK_e: tab = (tab + 1) % NTABS; tab_focus_sync(); dirty = 1; break;
+                case SDLK_TAB: z4s_set->overlay = !z4s_set->overlay; dirty = 1; break;
+                case SDLK_q: z4s_nav->tab = (z4s_nav->tab + NTABS - 1) % NTABS; tab_focus_sync(); dirty = 1; break;
+                case SDLK_e: z4s_nav->tab = (z4s_nav->tab + 1) % NTABS; tab_focus_sync(); dirty = 1; break;
                 case SDLK_y: search_open_osk(); break;
                 case SDLK_x: fav_toggle_focused(); break;
-                case SDLK_LEFTBRACKET: if (tab == 1) jump_chips(); break;
-                case SDLK_RIGHTBRACKET: if (tab == 1) cycle_system(1); break;
+                case SDLK_LEFTBRACKET: if (z4s_nav->tab == 1) jump_chips(); break;
+                case SDLK_RIGHTBRACKET: if (z4s_nav->tab == 1) cycle_system(1); break;
                 default: break;
                 }
                 }
@@ -463,11 +472,11 @@ int main(int argc, char **argv)
         if (got_term) break;
         if (g_focus_req >= 0) {
             static int fr_done;
-            if (!fr_done) { fr_done = 1; focus_idx = g_focus_req; g_focus_req = -1; dirty = 1; }
+            if (!fr_done) { fr_done = 1; z4s_nav->focus_idx = g_focus_req; g_focus_req = -1; dirty = 1; }
         }
-        if (g_lockrect_pending && nfocus > 0 && focus_idx < nfocus) {
+        if (g_lockrect_pending && z4s_nav->nfocus > 0 && z4s_nav->focus_idx < z4s_nav->nfocus) {
             g_lockrect_pending = 0;
-            setting_lock_rect = focus[focus_idx].r;
+            z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r;
             dirty = 1;
         }
         if (getenv("Z4OS_FORCE_RENDER") && SDL_GetTicks() - last_render > 700) dirty = 1;   /* 调试：周期重绘供逐状态截图 */
@@ -479,10 +488,10 @@ int main(int argc, char **argv)
             if (boot_renders < 3) boot_renders++;
         } else if (boot_renders < 3 && SDL_GetTicks() - last_render > 250) {
             dirty = 1; /* 启动期补帧：kmsdrm 首帧可能在模式设置完成前被丢弃 */
-        } else if (boot_renders >= 3 && prewarm_done < NTABS) {
+        } else if (boot_renders >= 3 && (*render_prewarm_done_ptr()) < NTABS) {
             prewarm_step();      /* 首帧之后空闲时逐页预热（每轮一页，不阻塞） */
         }
-        if (toast[0] && SDL_GetTicks() > toast_until) { toast[0] = 0; dirty = 1; }
+        if (z4s_toast->text[0] && SDL_GetTicks() > z4s_toast->until) { z4s_toast->text[0] = 0; dirty = 1; }
         if (input_vol_osd_expired()) dirty = 1;   /* 到点重绘以清除 OSD */
 
         Uint32 now = SDL_GetTicks();

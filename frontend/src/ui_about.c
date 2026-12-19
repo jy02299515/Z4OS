@@ -3,6 +3,7 @@
 
 void page_about(void)
 {
+    UiPagesState *z4s_ui = ui_pages_state();
     about_load();
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 170);
@@ -20,13 +21,13 @@ void page_about(void)
     int top = p.y + px(78), bottom = p.y + p.h - px(54);
     int row_h = (bottom - top) / ABOUT_ROWS;
     for (int i = 0; i < ABOUT_ROWS; i++) {
-        int idx = about_top + i;
-        if (idx >= about_n) break;
-        text(about_lines[idx], p.x + px(28), top + i * row_h, 12, 0xc9d2e0);
+        int idx = z4s_ui->about_top + i;
+        if (idx >= z4s_ui->about_n) break;
+        text(z4s_ui->about_lines[idx], p.x + px(28), top + i * row_h, 12, 0xc9d2e0);
     }
     text("↑↓ 滚动   B 返回", p.x + px(28), p.y + p.h - px(34), 13, C_DIM);
     char fr[32];
-    snprintf(fr, sizeof(fr), "%d/%d", about_top + 1, about_n);
+    snprintf(fr, sizeof(fr), "%d/%d", z4s_ui->about_top + 1, z4s_ui->about_n);
     text_cy(fr, p.x + p.w - px(28) - text_w(fr, 12), p.y + p.h - px(30), 12, C_DIM);
 }
 
@@ -34,20 +35,21 @@ void page_about(void)
 
 void about_load(void)
 {
-    if (about_n >= 0) return;
-    about_n = 0;
+    UiPagesState *z4s_ui = ui_pages_state();
+    if (z4s_ui->about_n >= 0) return;
+    z4s_ui->about_n = 0;
     FILE *f = fopen("/apps/assets/legal/about.txt", "r");
     if (f) {
         char line[160];
-        while (about_n < ABOUT_MAX && fgets(line, sizeof(line), f)) {
+        while (z4s_ui->about_n < ABOUT_MAX && fgets(line, sizeof(line), f)) {
             size_t l = strlen(line);
             while (l && (line[l-1] == '\n' || line[l-1] == '\r')) line[--l] = 0;
-            snprintf(about_lines[about_n], sizeof(about_lines[0]), "%s", line);
-            about_n++;
+            snprintf(z4s_ui->about_lines[z4s_ui->about_n], sizeof(z4s_ui->about_lines[0]), "%s", line);
+            z4s_ui->about_n++;
         }
         fclose(f);
     }
-    if (about_n == 0) {
+    if (z4s_ui->about_n == 0) {
         static const char *def[] = {
             "Z4OS 0.3.1",
             "================================================",
@@ -102,8 +104,8 @@ void about_load(void)
             "",
         };
         for (unsigned i = 0; i < sizeof(def)/sizeof(def[0]); i++) {
-            snprintf(about_lines[about_n], sizeof(about_lines[0]), "%s", def[i]);
-            about_n++;
+            snprintf(z4s_ui->about_lines[z4s_ui->about_n], sizeof(z4s_ui->about_lines[0]), "%s", def[i]);
+            z4s_ui->about_n++;
         }
     }
 }

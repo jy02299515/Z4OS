@@ -3,11 +3,13 @@
 
 void reg(R r, int act, int idx)
 {
-    if (nfocus >= MAX_FOCUS) return;
-    focus[nfocus].r = r; focus[nfocus].act = act; focus[nfocus].idx = idx; nfocus++;
+    NavState *z4s_nav = nav_state();
+    if (z4s_nav->nfocus >= MAX_FOCUS) return;
+    z4s_nav->focus[z4s_nav->nfocus].r = r; z4s_nav->focus[z4s_nav->nfocus].act = act; z4s_nav->focus[z4s_nav->nfocus].idx = idx; z4s_nav->nfocus++;
 }
 
-void focus_reset(void) { nfocus = 0; }
+void focus_reset(void) {
+    NavState *z4s_nav = nav_state(); z4s_nav->nfocus = 0; }
 
 int cx_of(R r) { return r.x + r.w / 2; }
 
@@ -15,28 +17,31 @@ int cy_of(R r) { return r.y + r.h / 2; }
 
 void jump_chips(void)
 {
-    for (int i = 0; i < nfocus; i++)
-        if (focus[i].act == 2) { focus_idx = i; dirty = 1; last_input = SDL_GetTicks(); return; }
+    NavState *z4s_nav = nav_state();
+    for (int i = 0; i < z4s_nav->nfocus; i++)
+        if (z4s_nav->focus[i].act == 2) { z4s_nav->focus_idx = i; dirty = 1; last_input = SDL_GetTicks(); return; }
 }
 
 void cycle_system(int d)
 {
-    sel_chip = (sel_chip + d + NSYS) % NSYS;
-    for (int guard = 0; guard < NSYS && !chip_ok(sel_chip); guard++)
-        sel_chip = (sel_chip + (d >= 0 ? 1 : NSYS - 1)) % NSYS;
+    NavState *z4s_nav = nav_state();
+    z4s_nav->sel_chip = (z4s_nav->sel_chip + d + NSYS) % NSYS;
+    for (int guard = 0; guard < NSYS && !chip_ok(z4s_nav->sel_chip); guard++)
+        z4s_nav->sel_chip = (z4s_nav->sel_chip + (d >= 0 ? 1 : NSYS - 1)) % NSYS;
     nav_grid_first_set(0);
-    sel_game = 0;
+    z4s_nav->sel_game = 0;
     refilter();
     dirty = 1;
     last_input = SDL_GetTicks();
-    for (int i = 0; i < nfocus; i++)
-        if (focus[i].act == 2 && focus[i].idx == sel_chip) { focus_idx = i; break; }
+    for (int i = 0; i < z4s_nav->nfocus; i++)
+        if (z4s_nav->focus[i].act == 2 && z4s_nav->focus[i].idx == z4s_nav->sel_chip) { z4s_nav->focus_idx = i; break; }
 }
 
 int focus_find(int act, int idx)
 {
-    for (int i = 0; i < nfocus; i++)
-        if (focus[i].act == act && focus[i].idx == idx) return i;
+    NavState *z4s_nav = nav_state();
+    for (int i = 0; i < z4s_nav->nfocus; i++)
+        if (z4s_nav->focus[i].act == act && z4s_nav->focus[i].idx == idx) return i;
     return -1;
 }
 
@@ -44,10 +49,11 @@ int focus_find(int act, int idx)
 
 void tab_focus_sync(void)
 {
-    focus_idx = 0;
-    if (tab == 1) nav_want_set(NAV_WANT_CHIP, sel_chip);
-    if (tab == 2) nav_want_set(NAV_WANT_SOFT, sel_tile);
-    if (tab == 3) nav_want_set(NAV_WANT_EMU, sel_emu);
+    NavState *z4s_nav = nav_state();
+    z4s_nav->focus_idx = 0;
+    if (z4s_nav->tab == 1) nav_want_set(NAV_WANT_CHIP, z4s_nav->sel_chip);
+    if (z4s_nav->tab == 2) nav_want_set(NAV_WANT_SOFT, z4s_nav->sel_tile);
+    if (z4s_nav->tab == 3) nav_want_set(NAV_WANT_EMU, z4s_nav->sel_emu);
 }
 
 
@@ -55,22 +61,28 @@ static void nav_impl(int dx, int dy);
 
 static unsigned nav_fp(void)
 {
+    NavState *z4s_nav = nav_state();
+    OskState *z4s_osk = osk_state();
+    SettingsState *z4s_set = settings_state();
+    UiPagesState *z4s_ui = ui_pages_state();
+    CoreState *z4s_core = core_state();
+    WifiState *z4s_wifi = wifi_ctx();
     unsigned h = 2166136261u;
 #define NAV_MIX(v) do { h = (h ^ (unsigned)(v)) * 16777619u; } while (0)
-    NAV_MIX(focus_idx); NAV_MIX(tab); NAV_MIX(sel_game); NAV_MIX(sel_chip);
-    NAV_MIX(sel_emu); NAV_MIX(sel_tile); NAV_MIX(sel_core);
-    NAV_MIX(nav_grid_first_get()); NAV_MIX(osk_focus); NAV_MIX(osk_layer);
-    NAV_MIX(wifi_sel); NAV_MIX(dirs_top); NAV_MIX(about_top);
-    NAV_MIX(core_sel); NAV_MIX(core_top); NAV_MIX(core_lock); NAV_MIX(core_view);
-    NAV_MIX(setting_lock); NAV_MIX(setting_lock_idx);
+    NAV_MIX(z4s_nav->focus_idx); NAV_MIX(z4s_nav->tab); NAV_MIX(z4s_nav->sel_game); NAV_MIX(z4s_nav->sel_chip);
+    NAV_MIX(z4s_nav->sel_emu); NAV_MIX(z4s_nav->sel_tile); NAV_MIX(z4s_nav->sel_core);
+    NAV_MIX(nav_grid_first_get()); NAV_MIX(z4s_osk->focus_key); NAV_MIX(z4s_osk->layer);
+    NAV_MIX(z4s_wifi->wifi_sel); NAV_MIX(z4s_ui->dirs_top); NAV_MIX(z4s_ui->about_top);
+    NAV_MIX(z4s_core->core_sel); NAV_MIX(z4s_core->core_top); NAV_MIX(z4s_core->core_lock); NAV_MIX(z4s_core->core_view);
+    NAV_MIX(z4s_set->setting_lock); NAV_MIX(z4s_set->setting_lock_idx);
     NAV_MIX(nav_fav_page_get()); NAV_MIX(nav_fav_focus_get());
-    NAV_MIX(set_brightness); NAV_MIX(set_volume);
-    NAV_MIX(set_gamma_r); NAV_MIX(set_gamma_g); NAV_MIX(set_gamma_b);
-    NAV_MIX(set_standby); NAV_MIX(set_cpu_mode);
+    NAV_MIX(z4s_set->set_brightness); NAV_MIX(z4s_set->set_volume);
+    NAV_MIX(z4s_set->set_gamma_r); NAV_MIX(z4s_set->set_gamma_g); NAV_MIX(z4s_set->set_gamma_b);
+    NAV_MIX(z4s_set->set_standby); NAV_MIX(z4s_set->set_cpu_mode);
     h = (h ^ files_ui_fp()) * 16777619u;
     h = (h ^ viewer_ui_fp()) * 16777619u;
-    for (int i = 0; i < ncopts; i++) {
-        const unsigned char *p = (const unsigned char *)copts[i].cur;
+    for (int i = 0; i < z4s_core->ncopts; i++) {
+        const unsigned char *p = (const unsigned char *)z4s_core->copts[i].cur;
         while (p && *p) { h = (h ^ *p++) * 16777619u; }
     }
 #undef NAV_MIX
@@ -80,60 +92,67 @@ static unsigned nav_fp(void)
 
 static void nav_impl(int dx, int dy)
 {
-    if (osk_open) { osk_nav(dx, dy); return; }   /* 键盘优先，否则方向键会跑到下层 */
-    if (viewer_open) { viewer_nav(dx, dy); return; }
-    if (files_open) { files_nav(dx, dy); return; }
-    if (wifi_open) {
+    NavState *z4s_nav = nav_state();
+    OskState *z4s_osk = osk_state();
+    SettingsState *z4s_set = settings_state();
+    UiPagesState *z4s_ui = ui_pages_state();
+    CoreState *z4s_core = core_state();
+    LibraryState *z4s_lib = library_state();
+    WifiState *z4s_wifi = wifi_ctx();
+    if (z4s_osk->open) { osk_nav(dx, dy); return; }   /* 键盘优先，否则方向键会跑到下层 */
+    if (z4s_ui->viewer_open) { viewer_nav(dx, dy); return; }
+    if (z4s_ui->files_open) { files_nav(dx, dy); return; }
+    if (z4s_wifi->wifi_open) {
         if (dy) {
-            wifi_sel += dy;
-            if (wifi_sel < 0) wifi_sel = 0;
-            if (wifi_sel >= wifi_n) wifi_sel = wifi_n ? wifi_n - 1 : 0;
+            z4s_wifi->wifi_sel += dy;
+            if (z4s_wifi->wifi_sel < 0) z4s_wifi->wifi_sel = 0;
+            if (z4s_wifi->wifi_sel >= z4s_wifi->wifi_n) z4s_wifi->wifi_sel = z4s_wifi->wifi_n ? z4s_wifi->wifi_n - 1 : 0;
             dirty = 1; page_dirty = 1;
         }
         return;
     }
-    if (dirs_open) {
+    if (z4s_ui->dirs_open) {
         if (dy) {
-            dirs_top += dy;
-            if (dirs_top > dirs_n - 1) dirs_top = dirs_n > 0 ? dirs_n - 1 : 0;
-            if (dirs_top < 0) dirs_top = 0;
+            z4s_ui->dirs_top += dy;
+            if (z4s_ui->dirs_top > z4s_ui->dirs_n - 1) z4s_ui->dirs_top = z4s_ui->dirs_n > 0 ? z4s_ui->dirs_n - 1 : 0;
+            if (z4s_ui->dirs_top < 0) z4s_ui->dirs_top = 0;
             dirty = 1; page_dirty = 1;
         }
         return;
     }
-    if (sysinfo_open || input_test_open) return;
-    if (about_open) {
+    if (z4s_ui->sysinfo_open || z4s_ui->input_test_open) return;
+    if (z4s_ui->about_open) {
         if (dy) {
-            about_top += dy;
-            if (about_top > about_n - 1) about_top = about_n > 0 ? about_n - 1 : 0;
-            if (about_top < 0) about_top = 0;
+            z4s_ui->about_top += dy;
+            if (z4s_ui->about_top > z4s_ui->about_n - 1) z4s_ui->about_top = z4s_ui->about_n > 0 ? z4s_ui->about_n - 1 : 0;
+            if (z4s_ui->about_top < 0) z4s_ui->about_top = 0;
             dirty = 1; page_dirty = 1;
         }
         return;
     }
-    if (core_open) {
+    if (z4s_core->core_open) {
         if (dy) {
-            if (core_lock) return;          /* 已选中：不移动，避免误操作 */
-            core_sel += dy;
-            if (core_sel < 0) core_sel = 0;
-            if (core_sel > n_copt_vis - 1) core_sel = n_copt_vis ? n_copt_vis - 1 : 0;
-            if (core_sel < core_top) core_top = core_sel;
-            if (core_sel >= core_top + COPT_ROWS) core_top = core_sel - COPT_ROWS + 1;
+            if (z4s_core->core_lock) return;          /* 已选中：不移动，避免误操作 */
+            z4s_core->core_sel += dy;
+            if (z4s_core->core_sel < 0) z4s_core->core_sel = 0;
+            if (z4s_core->core_sel > z4s_core->n_copt_vis - 1) z4s_core->core_sel = z4s_core->n_copt_vis ? z4s_core->n_copt_vis - 1 : 0;
+            if (z4s_core->core_sel < z4s_core->core_top) z4s_core->core_top = z4s_core->core_sel;
+            if (z4s_core->core_sel >= z4s_core->core_top + COPT_ROWS) z4s_core->core_top = z4s_core->core_sel - COPT_ROWS + 1;
             dirty = 1; page_dirty = 1;
         } else if (dx) {
-            if (!core_lock) return;         /* 未选中：←→ 不改值 */
+            if (!z4s_core->core_lock) return;         /* 未选中：←→ 不改值 */
             coreopts_step(dx);
             dirty = 1; page_dirty = 1;
         }
         return;
     }
-    if (osk_open) { osk_nav(dx, dy); return; }
-    if (overlay) {
-        if (setting_lock) {
+    if (z4s_osk->open) { osk_nav(dx, dy); return; }
+    if (z4s_set->overlay) {
+        if (z4s_set->setting_lock) {
             if (dx) {
                 int *v = NULL;
-                if (setting_lock_idx == 5) {
-                    set_standby = (set_standby + (dx > 0 ? 1 : NSTANDBY - 1)) % NSTANDBY;
+                if (z4s_set->setting_lock_idx == 5) {
+                    z4s_set->set_standby = (z4s_set->set_standby + (dx > 0 ? 1 : NSTANDBY - 1)) % NSTANDBY;
                     idle_apply();
                     settings_save();
                     dirty = 1;
@@ -141,8 +160,8 @@ static void nav_impl(int dx, int dy)
                     last_input = SDL_GetTicks();
                     return;
                 }
-                if (setting_lock_idx == 6) {
-                    set_cpu_mode = (set_cpu_mode + (dx > 0 ? 1 : NCPU_MODE - 1)) % NCPU_MODE;
+                if (z4s_set->setting_lock_idx == 6) {
+                    z4s_set->set_cpu_mode = (z4s_set->set_cpu_mode + (dx > 0 ? 1 : NCPU_MODE - 1)) % NCPU_MODE;
                     cpu_mode_apply();
                     settings_save();
                     dirty = 1;
@@ -150,10 +169,10 @@ static void nav_impl(int dx, int dy)
                     last_input = SDL_GetTicks();
                     return;
                 }
-                if (setting_lock_idx == 7) {       /* RGB 亮度 */
-                    set_rgb_bright += dx * 5;
-                    if (set_rgb_bright < 0) set_rgb_bright = 0;
-                    if (set_rgb_bright > 100) set_rgb_bright = 100;
+                if (z4s_set->setting_lock_idx == 7) {       /* RGB 亮度 */
+                    z4s_set->set_rgb_bright += dx * 5;
+                    if (z4s_set->set_rgb_bright < 0) z4s_set->set_rgb_bright = 0;
+                    if (z4s_set->set_rgb_bright > 100) z4s_set->set_rgb_bright = 100;
                     rgb_bright_apply();
                     settings_save();
                     dirty = 1;
@@ -161,17 +180,17 @@ static void nav_impl(int dx, int dy)
                     last_input = SDL_GetTicks();
                     return;
                 }
-                if (setting_lock_idx == 0) v = &set_brightness;
-                else if (setting_lock_idx == 1) v = &set_volume;
-                else if (setting_lock_idx == 2) v = &set_gamma_r;
-                else if (setting_lock_idx == 3) v = &set_gamma_g;
-                else if (setting_lock_idx == 4) v = &set_gamma_b;
+                if (z4s_set->setting_lock_idx == 0) v = &z4s_set->set_brightness;
+                else if (z4s_set->setting_lock_idx == 1) v = &z4s_set->set_volume;
+                else if (z4s_set->setting_lock_idx == 2) v = &z4s_set->set_gamma_r;
+                else if (z4s_set->setting_lock_idx == 3) v = &z4s_set->set_gamma_g;
+                else if (z4s_set->setting_lock_idx == 4) v = &z4s_set->set_gamma_b;
                 if (v) {
-                    if (setting_lock_idx <= 1) {
+                    if (z4s_set->setting_lock_idx <= 1) {
                         *v += dx * 5;
                         if (*v < 0) *v = 0;
                         if (*v > 100) *v = 100;
-                        if (setting_lock_idx == 0) { color_apply(); brightness_apply(); }
+                        if (z4s_set->setting_lock_idx == 0) { color_apply(); brightness_apply(); }
                         else volume_apply();
                     } else {
                         *v += dx * 2;
@@ -191,24 +210,24 @@ static void nav_impl(int dx, int dy)
     }
     if (grid_nav(dx, dy)) return;   /* 模拟器页/软件页网格导航（含滚动） */
 
-    if (tab == 1) {
-        Focus *cf = &focus[focus_idx];
+    if (z4s_nav->tab == 1) {
+        Focus *cf = &z4s_nav->focus[z4s_nav->focus_idx];
         if (cf->act == 7) {
             int idx = cf->idx;
             const int cols = grid_cols();
             int cand = -1;
             if (dx) cand = idx + dx;
             else if (dy) cand = idx + dy * cols;
-            if (dx && cand >= 0 && cand < nfilt && cand / cols != idx / cols) cand = -1;
+            if (dx && cand >= 0 && cand < z4s_lib->nfilt && cand / cols != idx / cols) cand = -1;
             if (dx < 0 && cand < 0) {
-                int t = focus_find(2, sel_chip);
-                if (t >= 0) { focus_idx = t; dirty = 1; last_input = SDL_GetTicks(); }
+                int t = focus_find(2, z4s_nav->sel_chip);
+                if (t >= 0) { z4s_nav->focus_idx = t; dirty = 1; last_input = SDL_GetTicks(); }
                 return;
             }
-            if (cand >= 0 && cand < nfilt) {
+            if (cand >= 0 && cand < z4s_lib->nfilt) {
                 int t = focus_find(7, cand);
-                sel_game = cand;
-                if (t >= 0) focus_idx = t;
+                z4s_nav->sel_game = cand;
+                if (t >= 0) z4s_nav->focus_idx = t;
                 else nav_want_set(NAV_WANT_GAME, cand);
                 dirty = 1;
                 last_input = SDL_GetTicks();
@@ -222,14 +241,14 @@ static void nav_impl(int dx, int dy)
                     ni = (ni + dy + NSYS) % NSYS;
                     if (chip_ok(ni)) break;
                 }
-                sel_chip = ni; sel_game = 0; nav_grid_first_set(0); refilter();
+                z4s_nav->sel_chip = ni; z4s_nav->sel_game = 0; nav_grid_first_set(0); refilter();
                 nav_want_set(NAV_WANT_CHIP, ni);
                 dirty = 1; last_input = SDL_GetTicks();
                 return;
             }
             if (dx > 0) {
-                int t = focus_find(7, sel_game < nfilt ? sel_game : 0);
-                if (t >= 0) { focus_idx = t; dirty = 1; last_input = SDL_GetTicks(); }
+                int t = focus_find(7, z4s_nav->sel_game < z4s_lib->nfilt ? z4s_nav->sel_game : 0);
+                if (t >= 0) { z4s_nav->focus_idx = t; dirty = 1; last_input = SDL_GetTicks(); }
                 return;
             }
         }
@@ -237,13 +256,13 @@ static void nav_impl(int dx, int dy)
 
     /* 首页两行（最近 act7 / 收藏 act17）：左右只在同一行内移动；收藏到页边自动翻页。
      * 纯逻辑在 nav_logic.c: nav_home_h()（主机单测覆盖）。 */
-    if (tab == 0 && nfocus > 0 && focus_idx < nfocus && dx != 0) {
-        int act = focus[focus_idx].act;
+    if (z4s_nav->tab == 0 && z4s_nav->nfocus > 0 && z4s_nav->focus_idx < z4s_nav->nfocus && dx != 0) {
+        int act = z4s_nav->focus[z4s_nav->focus_idx].act;
         if (act == 7 || act == 17) {
             int ids[16], cnt = 0, pos = -1;
-            for (int i = 0; i < nfocus && cnt < 16; i++) {
-                if (focus[i].act != act) continue;
-                if (i == focus_idx) pos = cnt;
+            for (int i = 0; i < z4s_nav->nfocus && cnt < 16; i++) {
+                if (z4s_nav->focus[i].act != act) continue;
+                if (i == z4s_nav->focus_idx) pos = cnt;
                 ids[cnt++] = i;
             }
             NavHomeRes hr = nav_home_h(act, cnt, pos, dx, nav_fav_page_get(), fav_visible_count(), home_cols());
@@ -252,23 +271,23 @@ static void nav_impl(int dx, int dy)
                 nav_fav_focus_set((dx > 0) ? 0 : 1);
                 dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
             } else if (hr.moved) {
-                focus_idx = ids[hr.pos];
+                z4s_nav->focus_idx = ids[hr.pos];
                 dirty = 1; last_input = SDL_GetTicks();
             }
             return;
         }
     }
 
-    if (nfocus == 0) return;
+    if (z4s_nav->nfocus == 0) return;
     NavBox boxes[MAX_FOCUS];
-    for (int i = 0; i < nfocus; i++) {
-        boxes[i].x = focus[i].r.x; boxes[i].y = focus[i].r.y;
-        boxes[i].w = focus[i].r.w; boxes[i].h = focus[i].r.h;
+    for (int i = 0; i < z4s_nav->nfocus; i++) {
+        boxes[i].x = z4s_nav->focus[i].r.x; boxes[i].y = z4s_nav->focus[i].r.y;
+        boxes[i].w = z4s_nav->focus[i].r.w; boxes[i].h = z4s_nav->focus[i].r.h;
     }
-    int best = nav_geom_pick(boxes, nfocus, focus_idx, dx, dy);   /* 纯逻辑：nav_logic.c */
+    int best = nav_geom_pick(boxes, z4s_nav->nfocus, z4s_nav->focus_idx, dx, dy);   /* 纯逻辑：nav_logic.c */
     if (best >= 0) {
-        focus_idx = best;
-        if (focus[best].act == 7 && focus[best].idx >= 0) sel_game = focus[best].idx;
+        z4s_nav->focus_idx = best;
+        if (z4s_nav->focus[best].act == 7 && z4s_nav->focus[best].idx >= 0) z4s_nav->sel_game = z4s_nav->focus[best].idx;
         dirty = 1; last_input = SDL_GetTicks();
     }
 }
@@ -278,15 +297,17 @@ static void nav_impl(int dx, int dy)
 
 int nav(int dx, int dy)
 {
+    NavState *z4s_nav = nav_state();
+    SettingsState *z4s_set = settings_state();
     /* 设置页左右切换：仅在未锁定滑条时拦截（锁定中 ←→ 是调值，不能被当成切焦点） */
-    if (overlay && !setting_lock && dx != 0 && nfocus > 0 && focus_idx < nfocus) {
-        int a = focus[focus_idx].act;
+    if (z4s_set->overlay && !z4s_set->setting_lock && dx != 0 && z4s_nav->nfocus > 0 && z4s_nav->focus_idx < z4s_nav->nfocus) {
+        int a = z4s_nav->focus[z4s_nav->focus_idx].act;
         if (dx < 0 && (a == 12 || a == 13 || a == 14 || a == 25 || a == 26 || a == 27 ||
                        a == 28 || a == 29 || a == 30)) {
             /* 右侧选项按左 → 回到当前分类标签（set_cat） */
-            int t = focus_find(10, set_cat);
+            int t = focus_find(10, z4s_set->set_cat);
             if (t >= 0) {
-                focus_idx = t;
+                z4s_nav->focus_idx = t;
                 page_dirty = 1; dirty = 1;
                 last_input = SDL_GetTicks();
                 return 1;
@@ -295,8 +316,8 @@ int nav(int dx, int dy)
         if (dx > 0 && a == 10) {
             /* 分类按右 → 固定跳到该分类的第一个选项（不走几何最近，避免落到第二项） */
             int sf = nav_set_first_focus_get();
-            if (sf >= 0 && sf < nfocus) {
-                focus_idx = sf;
+            if (sf >= 0 && sf < z4s_nav->nfocus) {
+                z4s_nav->focus_idx = sf;
                 page_dirty = 1; dirty = 1;
                 last_input = SDL_GetTicks();
                 return 1;
@@ -306,9 +327,9 @@ int nav(int dx, int dy)
     unsigned a = nav_fp();
     nav_impl(dx, dy);
     /* 设置页：焦点移到分类即直接切换右侧内容（无需按 A） */
-    if (overlay && nfocus > 0 && focus_idx < nfocus && focus[focus_idx].act == 10) {
-        int c = focus[focus_idx].idx;
-        if (c >= 0 && c < 4 && c != set_cat) { set_cat = c; page_dirty = 1; }
+    if (z4s_set->overlay && z4s_nav->nfocus > 0 && z4s_nav->focus_idx < z4s_nav->nfocus && z4s_nav->focus[z4s_nav->focus_idx].act == 10) {
+        int c = z4s_nav->focus[z4s_nav->focus_idx].idx;
+        if (c >= 0 && c < 4 && c != z4s_set->set_cat) { z4s_set->set_cat = c; page_dirty = 1; }
     }
     return nav_fp() != a;
 }

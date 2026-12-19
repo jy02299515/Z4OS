@@ -1,5 +1,4 @@
 /* test_state_defaults.c —— 状态归属模块默认值/独立性检查（settings/ui_pages/core/library） */
-#define Z4OS_NO_COMPAT_MACROS   /* 测试直接访问结构体字段（不被旧名宏干扰），先经 z4os.h 拿全类型 */
 #include "z4os.h"
 #include <stdio.h>
 #include <string.h>

@@ -48,7 +48,7 @@ static char *put_utf8(char *o, char *end, unsigned cp)
 void utf8_display(const char *in, char *out, size_t n)
 {
     if (!n) return;
-    if (utf8_valid(in)) { snprintf(out, n, "%s", in); return; }
+    if (utf8_valid(in)) { ccpy(out, n, in); return; }
     const unsigned char *p = (const unsigned char *)in;
     char *o = out, *end = out + n - 1;
     while (*p) {
@@ -84,6 +84,7 @@ void xml_tag(const char *s, const char *end, const char *tag, char *out, int n)
 
 void parse_gamelist(const char *path)
 {
+    LibraryState *z4s_lib = library_state();
     FILE *f = fopen(path, "rb");
     if (!f) return;
     size_t cap = 1 << 20;
@@ -100,13 +101,13 @@ void parse_gamelist(const char *path)
         xml_tag(p, e, "path", pv, sizeof(pv));
         xml_tag(p, e, "name", nv, sizeof(nv));
         xml_tag(p, e, "image", iv, sizeof(iv));
-        if (pv[0] && ngl < 256) {
+        if (pv[0] && z4s_lib->ngl < 256) {
             const char *b = strrchr(pv, '/');
             b = b ? b + 1 : pv;
-            ccpy(glent[ngl].base, sizeof(glent[ngl].base), b);
-            snprintf(glent[ngl].name, sizeof(glent[ngl].name), "%s", nv);
-            snprintf(glent[ngl].img, sizeof(glent[ngl].img), "%s", iv);
-            ngl++;
+            ccpy(z4s_lib->glent[z4s_lib->ngl].base, sizeof(z4s_lib->glent[z4s_lib->ngl].base), b);
+            snprintf(z4s_lib->glent[z4s_lib->ngl].name, sizeof(z4s_lib->glent[z4s_lib->ngl].name), "%s", nv);
+            snprintf(z4s_lib->glent[z4s_lib->ngl].img, sizeof(z4s_lib->glent[z4s_lib->ngl].img), "%s", iv);
+            z4s_lib->ngl++;
         }
         p = e + 7;
     }
@@ -248,8 +249,9 @@ int search_match(const char *name, const char *q)
 
 void add_game_dir(const char *sysdir, const char *sys, const char *dname)
 {
-    if (ngames >= MAX_GAMES) return;
-    Game *g = &games[ngames];
+    LibraryState *z4s_lib = library_state();
+    if (z4s_lib->ngames >= MAX_GAMES) return;
+    Game *g = &z4s_lib->games[z4s_lib->ngames];
     snprintf(g->rom, sizeof(g->rom), "%s/%s", sysdir, dname);
     snprintf(g->sys, sizeof(g->sys), "%s", sys);
     /* 分类看所在目录（sys），启动看识别出的引擎（eng） */
@@ -259,12 +261,13 @@ void add_game_dir(const char *sysdir, const char *sys, const char *dname)
     }
     utf8_display(dname, g->name, sizeof(g->name));
     g->img[0] = 0;   /* 封面改为绘制时按需查找（cover_find），避免启动时几万次 stat */
-    ngames++;
+    z4s_lib->ngames++;
 }
 
 
 void add_game_ex(const char *sysdir, const char *sys, const char *fname, int check_size)
 {
+    LibraryState *z4s_lib = library_state();
     {
         char full[512];
         struct stat st;
@@ -274,8 +277,8 @@ void add_game_ex(const char *sysdir, const char *sys, const char *fname, int che
          * 本身就是几十字节的文本（GDI 只有 87 字节），不能按大小过滤 */
         if (check_size && st.st_size < 4096) return;
     }
-    if (ngames >= MAX_GAMES) return;
-    Game *g = &games[ngames];
+    if (z4s_lib->ngames >= MAX_GAMES) return;
+    Game *g = &z4s_lib->games[z4s_lib->ngames];
     snprintf(g->rom, sizeof(g->rom), "%s/%s", sysdir, fname);
     snprintf(g->sys, sizeof(g->sys), "%s", sys);
     snprintf(g->eng, sizeof(g->eng), "%s", sys);
@@ -286,15 +289,15 @@ void add_game_ex(const char *sysdir, const char *sys, const char *fname, int che
     utf8_display(base, g->name, sizeof(g->name));
     g->img[0] = 0;
 
-    for (int i = 0; i < ngl; i++) {
-        if (strcasecmp(glent[i].base, fname) == 0) {
-            if (glent[i].name[0]) utf8_display(glent[i].name, g->name, sizeof(g->name));
-            if (glent[i].img[0]) {
-                if (glent[i].img[0] == '/')
-                    snprintf(g->img, sizeof(g->img), "%s", glent[i].img);
+    for (int i = 0; i < z4s_lib->ngl; i++) {
+        if (strcasecmp(z4s_lib->glent[i].base, fname) == 0) {
+            if (z4s_lib->glent[i].name[0]) utf8_display(z4s_lib->glent[i].name, g->name, sizeof(g->name));
+            if (z4s_lib->glent[i].img[0]) {
+                if (z4s_lib->glent[i].img[0] == '/')
+                    ccpy(g->img, sizeof(g->img), z4s_lib->glent[i].img);
                 else
                     snprintf(g->img, sizeof(g->img), "%s/%s", sysdir,
-                             glent[i].img[0] == '.' ? glent[i].img + 2 : glent[i].img);
+                             z4s_lib->glent[i].img[0] == '.' ? z4s_lib->glent[i].img + 2 : z4s_lib->glent[i].img);
             }
             break;
         }
@@ -314,7 +317,7 @@ void add_game_ex(const char *sysdir, const char *sys, const char *fname, int che
             }
         }
     }
-    ngames++;
+    z4s_lib->ngames++;
 }
 
 /* 光盘游戏常见"一个目录 = 一个游戏"（GDI/CUE 需要同目录的 track 文件）：
@@ -329,6 +332,7 @@ void add_game(const char *sysdir, const char *sys, const char *fname)
 
 void add_disc_dir(const char *sysdir, const char *sys, const char *dname)
 {
+    LibraryState *z4s_lib = library_state();
     char dpath[400];
     snprintf(dpath, sizeof(dpath), "%s/%s", sysdir, dname);
     DIR *sd = opendir(dpath);
@@ -351,11 +355,11 @@ void add_disc_dir(const char *sysdir, const char *sys, const char *dname)
 
     char rel[300];
     snprintf(rel, sizeof(rel), "%s/%s", dname, found);
-    int before = ngames;
+    int before = z4s_lib->ngames;
     add_game_ex(sysdir, sys, rel, 0);   /* 光盘描述文件不做大小检查 */
-    if (ngames <= before) return;
+    if (z4s_lib->ngames <= before) return;
 
-    Game *g = &games[ngames - 1];
+    Game *g = &z4s_lib->games[z4s_lib->ngames - 1];
     utf8_display(dname, g->name, sizeof(g->name));
     g->img[0] = 0;
     const char *dirs[] = { "media", "images", ".", NULL };

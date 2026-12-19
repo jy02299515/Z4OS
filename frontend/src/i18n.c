@@ -11,8 +11,9 @@ void zh_strip(char *s)
 
 void zh_load(void)
 {
-    if (zh_loaded) return;
-    zh_loaded = 1;
+    I18nState *z4s_i18n = i18n_state();
+    if (z4s_i18n->zh_loaded) return;
+    z4s_i18n->zh_loaded = 1;
     FILE *f = fopen("/apps/emulators/conf/coreopts_zh.txt", "r");
     if (!f) return;
     char line[256];
@@ -26,33 +27,35 @@ void zh_load(void)
         if (!eq) continue;
         *eq = 0;
         const char *kk = line + 2;
-        if (is_key && n_zh_k < MAX_ZH) {
-            ccpy(zh_kkey[n_zh_k], sizeof(zh_kkey[0]), kk);
-            snprintf(zh_kval[n_zh_k], sizeof(zh_kval[0]), "%s", eq + 1);
-            n_zh_k++;
-        } else if (is_val && n_zh_v < MAX_ZH) {
-            ccpy(zh_vkey[n_zh_v], sizeof(zh_vkey[0]), kk);
-            snprintf(zh_vval[n_zh_v], sizeof(zh_vval[0]), "%s", eq + 1);
-            n_zh_v++;
+        if (is_key && z4s_i18n->n_zh_k < MAX_ZH) {
+            ccpy(z4s_i18n->zh_kkey[z4s_i18n->n_zh_k], sizeof(z4s_i18n->zh_kkey[0]), kk);
+            snprintf(z4s_i18n->zh_kval[z4s_i18n->n_zh_k], sizeof(z4s_i18n->zh_kval[0]), "%s", eq + 1);
+            z4s_i18n->n_zh_k++;
+        } else if (is_val && z4s_i18n->n_zh_v < MAX_ZH) {
+            ccpy(z4s_i18n->zh_vkey[z4s_i18n->n_zh_v], sizeof(z4s_i18n->zh_vkey[0]), kk);
+            snprintf(z4s_i18n->zh_vval[z4s_i18n->n_zh_v], sizeof(z4s_i18n->zh_vval[0]), "%s", eq + 1);
+            z4s_i18n->n_zh_v++;
         }
     }
     fclose(f);
-    fprintf(stderr, "z4os-shell: 选项词典 %d 项名 / %d 值\n", n_zh_k, n_zh_v);
+    fprintf(stderr, "z4os-shell: 选项词典 %d 项名 / %d 值\n", z4s_i18n->n_zh_k, z4s_i18n->n_zh_v);
 }
 
 
 const char *zh_key(const char *k)
 {
-    for (int i = 0; i < n_zh_k; i++)
-        if (!strcmp(zh_kkey[i], k)) return zh_kval[i];
+    I18nState *z4s_i18n = i18n_state();
+    for (int i = 0; i < z4s_i18n->n_zh_k; i++)
+        if (!strcmp(z4s_i18n->zh_kkey[i], k)) return z4s_i18n->zh_kval[i];
     return NULL;
 }
 
 
 const char *zh_val(const char *v)
 {
-    for (int i = 0; i < n_zh_v; i++)
-        if (!strcmp(zh_vkey[i], v)) return zh_vval[i];
+    I18nState *z4s_i18n = i18n_state();
+    for (int i = 0; i < z4s_i18n->n_zh_v; i++)
+        if (!strcmp(z4s_i18n->zh_vkey[i], v)) return z4s_i18n->zh_vval[i];
     return NULL;
 }
 

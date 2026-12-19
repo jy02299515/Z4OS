@@ -3,11 +3,14 @@
 
 void page_apps(void)
 {
+    NavState *z4s_nav = nav_state();
+    UiPagesState *z4s_ui = ui_pages_state();
+    LibraryState *z4s_lib = library_state();
     {
         int rom_now = (access("/media/roms/APPS", F_OK) == 0) ? 1 : 0;
-        if (softs_rom_was != rom_now) { softs_rom_was = rom_now; scan_softs(); }
+        if (z4s_lib->softs_rom_was != rom_now) { z4s_lib->softs_rom_was = rom_now; scan_softs(); }
     }
-    if (!nsofts) scan_softs();
+    if (!z4s_lib->nsofts) scan_softs();
 
     int x0 = px(32), gap = px(16), rowgap = px(22);
     int cols = tile_cols();
@@ -26,47 +29,47 @@ void page_apps(void)
         if (area > gwid) x0 = px(32) + (area - gwid) / 2;
     }
 
-    int rows = (nsofts + cols - 1) / cols;
+    int rows = (z4s_lib->nsofts + cols - 1) / cols;
     if (rows < 1) rows = 1;
-    int sel_row = sel_tile / cols;
-    if (soft_top > rows - TILE_ROWS) soft_top = rows - TILE_ROWS;
-    if (soft_top < 0) soft_top = 0;
-    if (sel_row < soft_top) soft_top = sel_row;
-    if (sel_row > soft_top + TILE_ROWS - 1) soft_top = sel_row - TILE_ROWS + 1;
-    if (soft_top > rows - TILE_ROWS) soft_top = rows - TILE_ROWS;
-    if (soft_top < 0) soft_top = 0;
+    int sel_row = z4s_nav->sel_tile / cols;
+    if (z4s_ui->soft_top > rows - TILE_ROWS) z4s_ui->soft_top = rows - TILE_ROWS;
+    if (z4s_ui->soft_top < 0) z4s_ui->soft_top = 0;
+    if (sel_row < z4s_ui->soft_top) z4s_ui->soft_top = sel_row;
+    if (sel_row > z4s_ui->soft_top + TILE_ROWS - 1) z4s_ui->soft_top = sel_row - TILE_ROWS + 1;
+    if (z4s_ui->soft_top > rows - TILE_ROWS) z4s_ui->soft_top = rows - TILE_ROWS;
+    if (z4s_ui->soft_top < 0) z4s_ui->soft_top = 0;
 
-    for (int r = soft_top; r < soft_top + TILE_ROWS && r < rows; r++) {
+    for (int r = z4s_ui->soft_top; r < z4s_ui->soft_top + TILE_ROWS && r < rows; r++) {
         for (int c = 0; c < cols; c++) {
             int i = r * cols + c;
-            if (i >= nsofts) break;
-            R g = { x0 + c * (tw + gap), y0 + (r - soft_top) * (th + rowgap), tw, th };
+            if (i >= z4s_lib->nsofts) break;
+            R g = { x0 + c * (tw + gap), y0 + (r - z4s_ui->soft_top) * (th + rowgap), tw, th };
             int sel = focus_is(9, i);
 
             shadow(g, px(20), px(8), 110);
             card(g, px(20), sel ? C_CARD2 : 0x1b2231);
 
-            SDL_Texture *it = softs[i].icon[0] ? icon_fill_tex(softs[i].icon) : NULL;
+            SDL_Texture *it = z4s_lib->softs[i].icon[0] ? icon_fill_tex(z4s_lib->softs[i].icon) : NULL;
             if (it) {
                 SDL_Rect d = { g.x, g.y, g.w, g.h };
                 SDL_RenderCopy(ren, it, NULL, &d);
-                cover_title(g, softs[i].label);
+                cover_title(g, z4s_lib->softs[i].label);
             } else {
                 gradient_scrim(g, 120);
-                int lw = text_w(softs[i].label, 14);
-                text(softs[i].label, g.x + (g.w - lw) / 2, g.y + g.h - px(30), 14,
+                int lw = text_w(z4s_lib->softs[i].label, 14);
+                text(z4s_lib->softs[i].label, g.x + (g.w - lw) / 2, g.y + g.h - px(30), 14,
                      sel ? C_TXT : 0xcfe6ff);
             }
             card_border(g, px(20), sel ? C_ACC : 0x2a3242, sel ? 2 : 1);
             reg(g, 9, i);
         }
     }
-    tile_scrollbar(y0, TILE_ROWS * th + (TILE_ROWS - 1) * rowgap, rows, soft_top);
+    tile_scrollbar(y0, TILE_ROWS * th + (TILE_ROWS - 1) * rowgap, rows, z4s_ui->soft_top);
     int ws = nav_want_take(NAV_WANT_SOFT);
     if (ws >= 0) {
         nav_page_lock_set(1);
         int t = focus_find(9, ws);
-        if (t >= 0) focus_idx = t;
+        if (t >= 0) z4s_nav->focus_idx = t;
     }
 }
 

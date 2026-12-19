@@ -45,11 +45,12 @@ void gamma_init(void)
 
 int gamma_apply(void)
 {
+    SettingsState *z4s_set = settings_state();
     if (gfd < 0 || !g_lut_prop || !g_lut_size) return -1;
     size_t bytes = (size_t)g_lut_size * sizeof(struct drm_color_lut);
     struct drm_color_lut *lut = calloc(1, bytes);
     if (!lut) return -1;
-    int g[3] = { set_gamma_r, set_gamma_g, set_gamma_b };
+    int g[3] = { z4s_set->set_gamma_r, z4s_set->set_gamma_g, z4s_set->set_gamma_b };
     for (uint32_t i = 0; i < g_lut_size; i++) {
         double x = (double)i / (double)(g_lut_size - 1);
         unsigned short v[3];

@@ -29,6 +29,7 @@ void port_find_script(const char *dir, const char *launch,
 
 void add_port_dir(const char *dir, const char *dirname, const char *sys)
 {
+    LibraryState *z4s_lib = library_state();
     char cfg[512], buf[2048];
     snprintf(cfg, sizeof(cfg), "%s/config.json", dir);
     buf[0] = 0;
@@ -48,8 +49,8 @@ void add_port_dir(const char *dir, const char *dirname, const char *sys)
     port_find_script(dir, launch, script, sizeof(script));
     if (!script[0]) return;                 /* 没有启动脚本 → 不是可启动项 */
 
-    if (ngames >= MAX_GAMES) return;
-    Game *g = &games[ngames];
+    if (z4s_lib->ngames >= MAX_GAMES) return;
+    Game *g = &z4s_lib->games[z4s_lib->ngames];
     snprintf(g->rom, sizeof(g->rom), "%s", script);
     snprintf(g->sys, sizeof(g->sys), "%s", sys);
     snprintf(g->eng, sizeof(g->eng), "%s", sys);
@@ -70,7 +71,7 @@ void add_port_dir(const char *dir, const char *dirname, const char *sys)
         if (access(p2, R_OK) == 0) snprintf(g->img, sizeof(g->img), "%s", p2);
     }
     snprintf(g->needs_hint, sizeof(g->needs_hint), "%s", needs[0] ? needs : "kms");
-    ngames++;
+    z4s_lib->ngames++;
 }
 
 /* 扫描一个目录下的所有子目录（Ports / APPS 共用） */
@@ -79,10 +80,11 @@ void add_port_dir(const char *dir, const char *dirname, const char *sys)
 
 void add_port_script(const char *script, const char *stem, const char *base)
 {
-    if (ngames >= MAX_GAMES) return;
-    for (int i = 0; i < ngames; i++)
-        if (!strcasecmp(games[i].name, stem)) return;      /* 与目录型重名则跳过 */
-    Game *g = &games[ngames];
+    LibraryState *z4s_lib = library_state();
+    if (z4s_lib->ngames >= MAX_GAMES) return;
+    for (int i = 0; i < z4s_lib->ngames; i++)
+        if (!strcasecmp(z4s_lib->games[i].name, stem)) return;      /* 与目录型重名则跳过 */
+    Game *g = &z4s_lib->games[z4s_lib->ngames];
     snprintf(g->rom, sizeof(g->rom), "%s", script);
     snprintf(g->sys, sizeof(g->sys), "port");
     snprintf(g->eng, sizeof(g->eng), "port");
@@ -99,7 +101,7 @@ void add_port_script(const char *script, const char *stem, const char *base)
         if (access(p, R_OK) == 0) snprintf(g->img, sizeof(g->img), "%s", p);
     }
     snprintf(g->needs_hint, sizeof(g->needs_hint), "%s", "kms");   /* PM 移植游戏实测走 kms 最稳 */
-    ngames++;
+    z4s_lib->ngames++;
 }
 
 
@@ -141,10 +143,11 @@ void scan_port_dirs(const char *base, const char *sys, const char **skip)
 
 SDL_Texture *icon_fill_tex(const char *path)
 {
+    LibraryState *z4s_lib = library_state();
     if (!path || !path[0]) return NULL;
-    for (int i = 0; i < nicc; i++)
-        if (!strcmp(icc[i].path, path)) return icc[i].t;
-    if (nicc >= (int)(sizeof(icc)/sizeof(icc[0]))) return NULL;
+    for (int i = 0; i < z4s_lib->nicc; i++)
+        if (!strcmp(z4s_lib->icc[i].path, path)) return z4s_lib->icc[i].t;
+    if (z4s_lib->nicc >= (int)(sizeof(z4s_lib->icc)/sizeof(z4s_lib->icc[0]))) return NULL;
     int w = 0, h = 0, n = 0;
     unsigned char *data = stbi_load(path, &w, &h, &n, 4);
     if (!data || w <= 0 || h <= 0) { if (data) stbi_image_free(data); return NULL; }
@@ -196,9 +199,9 @@ SDL_Texture *icon_fill_tex(const char *path)
     SDL_Texture *t = su ? SDL_CreateTextureFromSurface(ren, su) : NULL;
     if (su) SDL_FreeSurface(su);
     if (t) {
-        snprintf(icc[nicc].path, sizeof(icc[0].path), "%s", path);
-        icc[nicc].t = t;
-        nicc++;
+        snprintf(z4s_lib->icc[z4s_lib->nicc].path, sizeof(z4s_lib->icc[0].path), "%s", path);
+        z4s_lib->icc[z4s_lib->nicc].t = t;
+        z4s_lib->nicc++;
     }
     return t;
 }

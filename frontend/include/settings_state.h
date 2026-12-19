@@ -1,6 +1,6 @@
 /* settings_state.h —— 设置/设置浮层状态（2026-12-17 从 app.c 全局收敛）
  * 含：浮层开关 overlay、滑条锁定、亮度/音量/待机/伽马/CPU/音频/RGB/音效风格偏好。
- * z4os.h 末尾宏映射旧名；新代码写 settings_state()->...。 */
+ * 2026-12-19：迁移期兼容宏已删除；调用点用 SettingsState *z4s_set = settings_state(); z4s_set->...。 */
 #ifndef SETTINGS_STATE_H
 #define SETTINGS_STATE_H
 

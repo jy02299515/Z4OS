@@ -25,15 +25,17 @@ int read_has(const char *path, const char *needle)
 
 void refresh_status(void)
 {
+    SysState *z4s_sys = sys_state();
+    WifiState *z4s_wifi = wifi_ctx();
     int nb = read_int_file("/sys/class/power_supply/battery/capacity");
     int nc = read_has("/sys/class/power_supply/battery/status", "Charging");
     int nw = read_has("/sys/class/net/wlan0/operstate", "up");
-    if (nb != battery || nc != charging || nw != wifi) {
+    if (nb != z4s_sys->battery || nc != z4s_sys->charging || nw != z4s_wifi->wifi) {
         fprintf(stderr, "z4os-shell: status b=%d c=%d w=%d (was %d/%d/%d)\n",
-                nb, nc, nw, battery, charging, wifi);
-        battery = nb;
-        charging = nc;
-        wifi = nw;
+                nb, nc, nw, z4s_sys->battery, z4s_sys->charging, z4s_wifi->wifi);
+        z4s_sys->battery = nb;
+        z4s_sys->charging = nc;
+        z4s_wifi->wifi = nw;
         dirty = 1;
     }
 }

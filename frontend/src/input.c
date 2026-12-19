@@ -49,6 +49,12 @@ void pad_open(void)
 
 void pad_read(void)
 {
+    NavState *z4s_nav = nav_state();
+    OskState *z4s_osk = osk_state();
+    SettingsState *z4s_set = settings_state();
+    UiPagesState *z4s_ui = ui_pages_state();
+    CoreState *z4s_core = core_state();
+    WifiState *z4s_wifi = wifi_ctx();
     if (pad_fd < 0) return;
     struct input_event ev[64];
     ssize_t n;
@@ -58,8 +64,8 @@ void pad_read(void)
             /* 原始状态记录（按键测试页） */
             if (ev[i].type == EV_KEY && ev[i].code <= KEY_MAX) {
                 pad_raw[ev[i].code] = ev[i].value;
-                if (input_test_open) { dirty = 1; page_dirty = 1; }
-            } else if (ev[i].type == EV_ABS && input_test_open) {
+                if (z4s_ui->input_test_open) { dirty = 1; page_dirty = 1; }
+            } else if (ev[i].type == EV_ABS && z4s_ui->input_test_open) {
                 if (ev[i].code == ABS_X) pad_ax[0] = ev[i].value;
                 else if (ev[i].code == ABS_Y) pad_ax[1] = ev[i].value;
                 else if (ev[i].code == ABS_RX) pad_ax[2] = ev[i].value;
@@ -67,9 +73,9 @@ void pad_read(void)
                 dirty = 1; page_dirty = 1;
             }
             /* 按键测试页：独享输入（不驱动前端），只响应 SELECT+START 退出 */
-            if (input_test_open) {
+            if (z4s_ui->input_test_open) {
                 if (pad_raw[314] && pad_raw[315]) {
-                    input_test_open = 0;
+                    z4s_ui->input_test_open = 0;
                     dirty = 1; page_dirty = 1;
                 }
                 continue;
@@ -87,7 +93,7 @@ void pad_read(void)
                 continue;
             }
             if (ev[i].type != EV_KEY || ev[i].value != 1) continue;
-            if (power_open) {
+            if (z4s_ui->power_open) {
                 int pc = ev[i].code;
                 if (!(pc == 304 || pc == 305 || pc == 103 || pc == 108 || pc == 105 || pc == 106 ||
                       pc == 544 || pc == 545 || pc == 546 || pc == 547)) continue;
@@ -104,37 +110,37 @@ void pad_read(void)
             case 305: activate(); sfx_ok_play(); break;     /* 物理 A */
             case 304: go_back(); sfx_back_play(); break;    /* 物理 B */
             case 307:
-                if (osk_open) { osk_layer = !osk_layer; dirty = 1; break; }
-                if (files_open) { files_menu_key(); break; }
-                if (core_open) {
-                    core_view = !core_view;
+                if (z4s_osk->open) { z4s_osk->layer = !z4s_osk->layer; dirty = 1; break; }
+                if (z4s_ui->files_open) { files_menu_key(); break; }
+                if (z4s_core->core_open) {
+                    z4s_core->core_view = !z4s_core->core_view;
                     coreopts_visible();
-                    core_sel = 0; core_top = 0;
-                    toast_set(core_view ? "核心设置（全部核心选项）" : "通用设置");
+                    z4s_core->core_sel = 0; z4s_core->core_top = 0;
+                    toast_set(z4s_core->core_view ? "核心设置（全部核心选项）" : "通用设置");
                     dirty = 1; page_dirty = 1;
                     break;
                 }
                 fav_toggle_focused();
                 break;
             case 308:
-                if (core_open) { coreopts_reset(); break; }
-                if (osk_open && osk_purpose == 1) {      /* Wi-Fi 密码：Y = 完成 */
-                    wifi_connect(wifi_pending, osk_text);
-                    osk_open = 0; osk_purpose = 0;
+                if (z4s_core->core_open) { coreopts_reset(); break; }
+                if (z4s_osk->open && z4s_osk->purpose == 1) {      /* Wi-Fi 密码：Y = 完成 */
+                    wifi_connect(z4s_wifi->wifi_pending, z4s_osk->text);
+                    z4s_osk->open = 0; z4s_osk->purpose = 0;
                     dirty = 1; page_dirty = 1;
                     break;
                 }
-                if (osk_open) { osk_open = 0; osk_purpose = 0; dirty = 1; page_dirty = 1; }
-                else if (files_open) { files_new_folder(); }
+                if (z4s_osk->open) { z4s_osk->open = 0; z4s_osk->purpose = 0; dirty = 1; page_dirty = 1; }
+                else if (z4s_ui->files_open) { files_new_folder(); }
                 else { search_open_osk(); }
                 break;
-            case 310: if (osk_open) break; if (viewer_open) { viewer_page(-1); sfx_move_play(); break; } if (files_open) { files_root_step(-1); sfx_move_play(); break; } tab = (tab + NTABS - 1) % NTABS; tab_focus_sync(); sfx_move_play(); dirty = 1; break;  /* L1 循环 */
-            case 311: if (osk_open) break; if (viewer_open) { viewer_page(1); sfx_move_play(); break; } if (files_open) { files_root_step(1); sfx_move_play(); break; } tab = (tab + 1) % NTABS; tab_focus_sync(); sfx_move_play(); dirty = 1; break;          /* R1 循环 */
-            case 312: if (tab == 1) jump_chips(); break;
-            case 313: if (tab == 1) cycle_system(1); break;
-            case 314: if (files_open || viewer_open) break; overlay = !overlay; if (overlay) { nav_cat_req_set(set_cat); net_state_t = 0; net_hold_until = 0; wifi_status_t = 0; page_dirty = 1; } dirty = 1; break;
+            case 310: if (z4s_osk->open) break; if (z4s_ui->viewer_open) { viewer_page(-1); sfx_move_play(); break; } if (z4s_ui->files_open) { files_root_step(-1); sfx_move_play(); break; } z4s_nav->tab = (z4s_nav->tab + NTABS - 1) % NTABS; tab_focus_sync(); sfx_move_play(); dirty = 1; break;  /* L1 循环 */
+            case 311: if (z4s_osk->open) break; if (z4s_ui->viewer_open) { viewer_page(1); sfx_move_play(); break; } if (z4s_ui->files_open) { files_root_step(1); sfx_move_play(); break; } z4s_nav->tab = (z4s_nav->tab + 1) % NTABS; tab_focus_sync(); sfx_move_play(); dirty = 1; break;          /* R1 循环 */
+            case 312: if (z4s_nav->tab == 1) jump_chips(); break;
+            case 313: if (z4s_nav->tab == 1) cycle_system(1); break;
+            case 314: if (z4s_ui->files_open || z4s_ui->viewer_open) break; z4s_set->overlay = !z4s_set->overlay; if (z4s_set->overlay) { nav_cat_req_set(z4s_set->set_cat); z4s_wifi->net_state_t = 0; z4s_wifi->net_hold_until = 0; z4s_wifi->wifi_status_t = 0; page_dirty = 1; } dirty = 1; break;
             case 315:
-                if (osk_open) { osk_open = 0; osk_purpose = 0; dirty = 1; page_dirty = 1; }
+                if (z4s_osk->open) { z4s_osk->open = 0; z4s_osk->purpose = 0; dirty = 1; page_dirty = 1; }
                 break;
             case 103: case 544: if (nav(0, -1)) sfx_move_play(); break;
             case 108: case 545: if (nav(0, 1)) sfx_move_play(); break;
@@ -156,12 +162,13 @@ void power_open_dev(void)
 
 void power_tick(void)
 {
-    if (!pwr_down_at || power_open) return;
+    UiPagesState *z4s_ui = ui_pages_state();
+    if (!pwr_down_at || z4s_ui->power_open) return;
     Uint32 now = SDL_GetTicks();
     if (now - pwr_down_at >= 1800) {
-        power_open = 1;
-        power_arm = -1;
-        want_power_cancel = 1;
+        z4s_ui->power_open = 1;
+        z4s_ui->power_arm = -1;
+        z4s_ui->want_power_cancel = 1;
         page_dirty = 1;
         dirty = 1;
         last_input = now;
@@ -199,6 +206,7 @@ void vol_open_dev(void)
 
 void vol_read(void)
 {
+    SettingsState *z4s_set = settings_state();
     if (vol_fd < 0) return;
     struct input_event ev[32];
     ssize_t n;
@@ -218,11 +226,11 @@ void vol_read(void)
                 continue;
             }
             if (ev[i].type != EV_KEY || ev[i].value != 1) continue;
-            if (ev[i].code == 115) set_volume += 5;
-            else if (ev[i].code == 114) set_volume -= 5;
+            if (ev[i].code == 115) z4s_set->set_volume += 5;
+            else if (ev[i].code == 114) z4s_set->set_volume -= 5;
             else continue;
-            if (set_volume < 0) set_volume = 0;
-            if (set_volume > 100) set_volume = 100;
+            if (z4s_set->set_volume < 0) z4s_set->set_volume = 0;
+            if (z4s_set->set_volume > 100) z4s_set->set_volume = 100;
             volume_apply();
             settings_save();
             vol_osd_until = SDL_GetTicks() + 2000;
@@ -234,17 +242,18 @@ void vol_read(void)
 
 void draw_volume_osd(void)
 {
+    SettingsState *z4s_set = settings_state();
     if (!vol_osd_until || SDL_GetTicks() > vol_osd_until) return;
     int w = px(300), h = px(72);
     R p = { (P.w - w) / 2, P.h - px(150), w, h };
     shadow(p, px(18), px(8), 130);
     card(p, px(16), C_PANEL);
     char vb[32];
-    snprintf(vb, sizeof(vb), "音量 %d%%", set_volume);
+    snprintf(vb, sizeof(vb), "音量 %d%%", z4s_set->set_volume);
     text_cy(vb, p.x + px(20), p.y + px(24), 15, C_TXT);
     R tr = { p.x + px(20), p.y + px(44), p.w - px(40), px(8) };
     card(tr, px(4), C_CARD2);
-    if (set_volume > 0) card((R){ tr.x, tr.y, tr.w * set_volume / 100, tr.h }, px(4), C_ACC);
+    if (z4s_set->set_volume > 0) card((R){ tr.x, tr.y, tr.w * z4s_set->set_volume / 100, tr.h }, px(4), C_ACC);
 }
 
 

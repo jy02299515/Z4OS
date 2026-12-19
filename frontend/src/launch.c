@@ -3,8 +3,9 @@
 
 void launch_game(int idx)
 {
-    if (idx < 0 || idx >= ngames) { toast_set("没有可启动的游戏"); return; }
-    Game *g = &games[idx];
+    LibraryState *z4s_lib = library_state();
+    if (idx < 0 || idx >= z4s_lib->ngames) { toast_set("没有可启动的游戏"); return; }
+    Game *g = &z4s_lib->games[idx];
     /* 启动用「识别出的引擎」，显示分类用所在目录（两者可不同，比如 r18 目录里放 mkxp 游戏） */
     const char *lsys = (g->eng[0]) ? g->eng : g->sys;
     char json[4096], sh[2600], emu[320];

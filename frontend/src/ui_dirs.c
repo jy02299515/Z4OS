@@ -3,20 +3,21 @@
 
 void dirs_load(void)
 {
-    if (dirs_n >= 0) return;
-    dirs_n = 0;
+    UiPagesState *z4s_ui = ui_pages_state();
+    if (z4s_ui->dirs_n >= 0) return;
+    z4s_ui->dirs_n = 0;
     FILE *f = fopen("/apps/assets/help/dirs.txt", "r");
     if (f) {
         char line[160];
-        while (dirs_n < 200 && fgets(line, sizeof(line), f)) {
+        while (z4s_ui->dirs_n < 200 && fgets(line, sizeof(line), f)) {
             size_t l = strlen(line);
             while (l && (line[l-1] == '\n' || line[l-1] == '\r')) line[--l] = 0;
-            snprintf(dirs_lines[dirs_n], sizeof(dirs_lines[0]), "%s", line);
-            dirs_n++;
+            snprintf(z4s_ui->dirs_lines[z4s_ui->dirs_n], sizeof(z4s_ui->dirs_lines[0]), "%s", line);
+            z4s_ui->dirs_n++;
         }
         fclose(f);
     }
-    if (dirs_n == 0) {
+    if (z4s_ui->dirs_n == 0) {
         static const char *def[] = {
             "游戏 ROM      /media/roms/ROM/<机种>/",
             "              例：ROM/sfc/、ROM/psx/、ROM/gba/",
@@ -37,8 +38,8 @@ void dirs_load(void)
             "占位封面池      /apps/assets/covers/pool/（20 张，按 ROM 哈希分配）",
         };
         for (unsigned i = 0; i < sizeof(def)/sizeof(def[0]); i++) {
-            snprintf(dirs_lines[dirs_n], sizeof(dirs_lines[0]), "%s", def[i]);
-            dirs_n++;
+            snprintf(z4s_ui->dirs_lines[z4s_ui->dirs_n], sizeof(z4s_ui->dirs_lines[0]), "%s", def[i]);
+            z4s_ui->dirs_n++;
         }
     }
 }
@@ -46,6 +47,7 @@ void dirs_load(void)
 
 void page_dirs(void)
 {
+    UiPagesState *z4s_ui = ui_pages_state();
     dirs_load();
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 170);
@@ -64,14 +66,14 @@ void page_dirs(void)
     int rows = 13;
     int row_h = (bottom - top) / rows;
     for (int i = 0; i < rows; i++) {
-        int idx = dirs_top + i;
-        if (idx >= dirs_n) break;
-        Uint32 col = (dirs_lines[idx][0] == ' ') ? 0xb9c2d4 : 0xe6ecf7;
-        text(dirs_lines[idx], p.x + px(28), top + i * row_h, 12, col);
+        int idx = z4s_ui->dirs_top + i;
+        if (idx >= z4s_ui->dirs_n) break;
+        Uint32 col = (z4s_ui->dirs_lines[idx][0] == ' ') ? 0xb9c2d4 : 0xe6ecf7;
+        text(z4s_ui->dirs_lines[idx], p.x + px(28), top + i * row_h, 12, col);
     }
     text("↑↓ 滚动   B 返回", p.x + px(28), p.y + p.h - px(34), 13, C_DIM);
     char fr[32];
-    snprintf(fr, sizeof(fr), "%d/%d", dirs_top + 1, dirs_n);
+    snprintf(fr, sizeof(fr), "%d/%d", z4s_ui->dirs_top + 1, z4s_ui->dirs_n);
     text_cy(fr, p.x + p.w - px(28) - text_w(fr, 12), p.y + p.h - px(30), 12, C_DIM);
 }
 

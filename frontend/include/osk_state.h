@@ -2,8 +2,7 @@
  *
  * 归属：osk_state.c 持有唯一 static 实例，跨模块经 osk_state() 访问。
  * 字段：开关/层/焦点/输入缓冲/用途，以及每帧由 osk.c 计算的按键布局表（rect/nkey）。
- * 迁移期兼容：z4os.h 末尾宏把旧名 osk_* 映射到 osk_state()->字段；
- * 新代码请直接写 osk_state()->open 等。
+ * 2026-12-19：迁移期兼容宏已删除；调用点用 OskState *z4s_osk = osk_state(); z4s_osk->open 等。
  */
 #ifndef OSK_STATE_H
 #define OSK_STATE_H

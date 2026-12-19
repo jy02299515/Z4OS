@@ -80,15 +80,16 @@ int cover_find(const Game *g, char *out, size_t n)
 
 void warm_covers(void)
 {
+    LibraryState *z4s_lib = library_state();
     Uint32 t0 = SDL_GetTicks();
     int made = 0, miss = 0;
-    for (int i = 0; i < ngames; i++) {
+    for (int i = 0; i < z4s_lib->ngames; i++) {
         char cb[600];
-        const char *p = games[i].img[0] ? games[i].img : NULL;
-        if (!p && cover_find(&games[i], cb, sizeof(cb))) p = cb;
+        const char *p = z4s_lib->games[i].img[0] ? z4s_lib->games[i].img : NULL;
+        if (!p && cover_find(&z4s_lib->games[i], cb, sizeof(cb))) p = cb;
         SDL_Texture *t = p ? cover_get(p) : NULL;
         if (!t) {
-            const char *pool = cover_pool_path(games[i].rom);
+            const char *pool = cover_pool_path(z4s_lib->games[i].rom);
             if (pool) t = cover_get(pool);
             p = pool;
         }
