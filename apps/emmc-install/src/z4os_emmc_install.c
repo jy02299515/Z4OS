@@ -628,8 +628,8 @@ static void draw_header(const char *title, const char *subtitle)
 {
     fill_box((Box){ 0, 0, 1024, 768 }, C_BG);
     text_at(f_title, title, 56, 26, C_TXT);
-    text_at(f_body, subtitle, 58, 84, C_MUTED);
-    text_right(f_small, "Z4OS · eMMC 安装工具", 968, 44, C_DIM);
+    if (subtitle && subtitle[0]) text_at(f_body, subtitle, 58, 84, C_MUTED);
+    text_right(f_small, "Z4OS · eMMC 工具", 968, 44, C_DIM);
     fill_box((Box){ 56, 120, 912, 1 }, C_BORDER);
 }
 
@@ -829,10 +829,10 @@ static void render_preflight(const UiModel *m)
 
 static void render_menu(const UiModel *m)
 {
-    draw_header("Z4OS eMMC 工具", "TF 系统卡为日常系统，eMMC 作为兜底快照");
+    draw_header("Z4OS eMMC 工具", NULL);
     const char *titles[3] = { "写入系统到 EMMC", "备份 EMMC 系统到 ROM 卡", "还原备份系统" };
     const char *descs[3] = {
-        "把当前 TF 系统写入 eMMC，作为兜底快照（全量写入 + 整盘校验）",
+        "把当前 TF 系统写入 eMMC（全量写入 + 整盘校验）",
         "把 eMMC 当前系统保存为 ROM 卡备份镜像（约 3.69 GiB，SHA-256 校验）",
         "把 ROM 卡备份镜像写回 eMMC（覆盖 eMMC 现有系统与数据）"
     };
@@ -865,8 +865,8 @@ static void render_menu(const UiModel *m)
     else
         snprintf(line, sizeof line, "备份位置：%s   ROM 卡不可用？", BACKUP_IMG);
     text_at(f_small, line, 84, 584, C_DIM);
-    text_center(f_small, "十字键 上下选择    A 进入    B 返回前端", 512, 664, C_MUTED);
-    footer_buttons("A", "进入", 1, C_ACC, "B", "返回前端", 1, C_ACC);
+    text_center(f_small, "十字键 上下选择    A 进入    B 退出", 512, 664, C_MUTED);
+    footer_buttons("A", "进入", 1, C_ACC, "B", "退出", 1, C_ACC);
 }
 
 /* Generic confirm page for backup / restore (install uses its own render_preflight). */

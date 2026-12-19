@@ -1299,3 +1299,11 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **实测**（`-DEMC_AUTO_TEST` 测试构建，生产二进制不含钩子）：备份 PASS 00:05:26–00:14:55（COPY_DONE 445,824ms；BACKUP_SUCCESS；sha `acdb4dd1…`）；还原 PASS 00:18:41–00:28:06（备份 SHA 校验 104s；写 eMMC 338,263ms；RESTORE_SUCCESS；独立 `sha256sum /dev/mmcblk0`==备份 SHA；GPT 4 分区不变；UI exit 0；前端恢复 active）。
 - **限制**：还原要求 eMMC 容量与备份完全一致；单备份槽；镜像不含 `mmcblk0boot0/1` 硬件分区；备份大小=eMMC 实际容量，大 eMMC 需 ROM 卡空间足够；备份/还原须从 TF 启动（eMMC 离线）。
 - 生产二进制 md5 `1c59ca0156318974ca1aca26fe4eaf68`、README `d5133763…`、config label=eMMC 工具，均已部署 ROM 卡；证据 `apps/emmc-install/validation/`。
+
+
+### 2026-12-20 00:38 eMMC 工具主菜单文案简化（用户反馈）
+
+- 主菜单去掉标题下说明「TF 系统卡为日常系统，eMMC 作为兜底快照」（有些用户就是想刷到 eMMC 用，不预设"只是兜底"）。
+- ①「写入系统到 EMMC」描述去掉「，作为兜底快照」→「把当前 TF 系统写入 eMMC（全量写入 + 整盘校验）」。
+- 底部 B 按钮「返回前端」→「退出」，与 A「进入」呼应；提示行同步；右上角统一「Z4OS · eMMC 工具」。
+- 新二进制 md5 `8551f16a03770f3d7d710024a96609ab`，部署 ROM 卡；23 张预览更新（`validation/00-menu.png` 等）。
