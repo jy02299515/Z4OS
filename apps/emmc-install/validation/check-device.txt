@@ -1,4 +1,7 @@
-2026-12-19 22:56:46 PREFLIGHT_OK src=/dev/mmcblk1 sectors=60698624 dst=/dev/mmcblk0 sectors=7733248 gpt=Z4OS-4part
+beea18ee3c8f757e285642d93130eac0  /media/roms/APPS/Z4OS-EMMC-Install/z4os-emmc-install
+862ef597884b433206b9b94214004bec  /media/roms/APPS/Z4OS-EMMC-Install/README.md
+--- check from card ---
+2026-12-19 23:06:09 PREFLIGHT_OK src=/dev/mmcblk1 sectors=60698624 dst=/dev/mmcblk0 sectors=7733248 gpt=Z4OS-4part
 Z4OS eMMC installer --check
 root=/dev/mmcblk1p2 boot=/dev/mmcblk1p1 apps=/dev/mmcblk1p3 data=/dev/mmcblk1p4
 source=/dev/mmcblk1 sectors=60698624 copy_bytes=3959422976
@@ -6,6 +9,6 @@ target=/dev/mmcblk0 sectors=7733248 expected=7733248
 gpt=OK partitions=boot,system,apps,data entries=128 entry_size=128 crc=f8bd816e
 target_idle=OK unmounted=true open_by_others=false holders=empty
 source_gpt_backup=OK primary==backup entries
-power: ac=1 usb=0 present=1 battery=30% status=Charging
+power: ac=1 usb=0 present=1 battery=35% status=Charging
 RESULT=READY
 check_rc=0

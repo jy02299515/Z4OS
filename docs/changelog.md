@@ -1257,3 +1257,15 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - 验证（未写 eMMC）：GPT host 测试 `GPT_TEST_PASS` + `sgdisk -v` No problems found（含篡改负例）；真机保护原语（O_EXCL/BLKGETSIZE64/BLKROGET/BLKFLSBUF/FIFREEZE/FITHAW/boot remount）全过；`--check` READY（AC 30% Charging）；真实 KMS 冒烟 + `kms-preflight-live.png`；10 张状态预览；initramfs `/init` 找根含 `mmcblk0p2`、boot 候选含 `mmcblk0p1` → eMMC 克隆可独立启动。
 - **真实写 eMMC 尚未执行**（会覆盖 ROCKNIX 兜底；等用户确认/实操）。当前设备 AC 已接、预检 READY。
 - 二进制：`apps/emmc-install/z4os-emmc-install` md5 `542be8732fbadb29d858e056f4cda5bd`（设备 ROM 卡同）。
+
+
+### 2026-12-19 23:07 写入 eMMC 工具泛化：eMMC 容量放宽 + 覆盖提示去 ROCKNIX 化（反馈调整）
+
+- **容量检测放宽**：不再要求 eMMC 恰好 7,733,248 扇区（3776MiB）；改为 **≥ Z4OS 标准布局范围（7,733,248 扇区）即可**。更大 eMMC（8G/16G/32G/64G…）也支持：
+  - 分区**大小保持现状**（boot 128MiB / system 1152MiB / apps 1792MiB / data 691MiB），**不扩容、不调整**；
+  - 克隆/整盘回读仍为固定 3,959,422,976 字节（标准布局范围）；多余 eMMC 空间**不分区、不动**；
+  - GPT 的备份表/尺寸字段按**实际 eMMC 容量**重建到实际盘尾（否则 GPT 不合法）；MBR size/last_usable 同步实际容量；entries/GUID 不变；
+  - 源 TF 也只需 ≥ 布局范围，不再要求"源比目标大"（目标比源大也允许）；过小目标（如 7,000,000 扇区）仍拒绝并明确提示最小 3776MiB；>2TiB 拒绝。
+- **提示去 ROCKNIX 化**：预检警告改为「eMMC 内现有系统与全部数据将被替换，无法恢复。」；成功页/失败提示同步改为通用措辞（不再假设兜底系统是 ROCKNIX）。README/validation 文档同步。
+- UI 动态显示实际 eMMC 容量（如 `内置 eMMC /dev/mmcblk0 · 59.48 GiB`、`124735488 扇区 · 59.48 GiB（≥ 最小 3776 MiB，GPT 按实际容量适配）`）；新增 `01b-preflight-ok-large-emmc` 预览。
+- 验证：host GPT 测试新增 **59.5GiB 目标（比源 TF 大）** → 重建/回读/负例 PASS、`sgdisk -v` 无问题、4 分区不变、55.8GiB 空闲；过小目标 7,000,000 扇区正确拒绝；当前机 `--check` READY（7733248 扇区、AC 35% Charging）；新二进制 KMS 冒烟 rc=0、前端恢复 active。二进制 md5 `beea18ee3c8f757e285642d93130eac0`（ROM 卡 + 仓库）。

@@ -9,8 +9,10 @@
 #include <stdint.h>
 
 #define Z4OS_SECTOR_SIZE 512ULL
-#define Z4OS_TARGET_SECTORS 7733248ULL                       /* eMMC: 3776 MiB */
-#define Z4OS_COPY_BYTES (Z4OS_TARGET_SECTORS * Z4OS_SECTOR_SIZE)
+/* Z4OS standard partition layout extent = 3776 MiB. The target eMMC must be
+ * at least this large; larger eMMC is supported (GPT backup/retarget at its real end). */
+#define Z4OS_LAYOUT_SECTORS 7733248ULL
+#define Z4OS_COPY_BYTES (Z4OS_LAYOUT_SECTORS * Z4OS_SECTOR_SIZE)
 #define GPT_MAX_ENTRIES_BYTES 16384                          /* 128 entries * 128 B */
 
 typedef struct {

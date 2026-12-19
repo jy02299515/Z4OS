@@ -187,9 +187,16 @@ static int parse_entries(const uint8_t *entries, uint32_t cnt, uint32_t esz,
 int gpt_check_source_fd(int fd, uint64_t source_sectors, uint64_t target_sectors,
                         GptInfo *info, char *err, size_t errsz)
 {
-    if (target_sectors < 34 || source_sectors <= target_sectors) {
-        set_err(err, errsz, "磁盘尺寸不合理（源 %llu / 目标 %llu 扇区）",
-                (unsigned long long)source_sectors, (unsigned long long)target_sectors);
+    /* Target may be larger or smaller than the source TF card; it only has to
+     * hold the fixed Z4OS layout (through data partition end + backup GPT). */
+    if (source_sectors < Z4OS_LAYOUT_SECTORS || target_sectors < Z4OS_LAYOUT_SECTORS) {
+        set_err(err, errsz, "磁盘尺寸不足（源 %llu / 目标 %llu 扇区；Z4OS 布局至少需要 %llu 扇区）",
+                (unsigned long long)source_sectors, (unsigned long long)target_sectors,
+                (unsigned long long)Z4OS_LAYOUT_SECTORS);
+        return -1;
+    }
+    if (target_sectors > 0x100000000ULL) {
+        set_err(err, errsz, "目标 eMMC 容量过大（%llu 扇区），超出支持范围", (unsigned long long)target_sectors);
         return -1;
     }
     uint8_t mbr[512], hdr[512], bhdr[512];
@@ -289,6 +296,10 @@ static void make_mbr(uint8_t *out, const uint8_t *src_mbr, uint64_t target_secto
 int gpt_build_target_fd(int dst_fd, const GptInfo *src, uint64_t target_sectors,
                         char *err, size_t errsz)
 {
+    if (target_sectors < Z4OS_LAYOUT_SECTORS || target_sectors > 0x100000000ULL) {
+        set_err(err, errsz, "目标 eMMC 容量不适合 Z4OS 布局（%llu 扇区）", (unsigned long long)target_sectors);
+        return -1;
+    }
     size_t elen = (size_t)src->entries_count * src->entry_size;
     uint32_t ent_sectors = (uint32_t)((elen + BLK - 1) / BLK);
     uint64_t backup_lba = target_sectors - 1;
@@ -314,6 +325,10 @@ int gpt_build_target_fd(int dst_fd, const GptInfo *src, uint64_t target_sectors,
 int gpt_check_target_fd(int fd, uint64_t target_sectors, const GptInfo *src,
                         char *err, size_t errsz)
 {
+    if (target_sectors < Z4OS_LAYOUT_SECTORS || target_sectors > 0x100000000ULL) {
+        set_err(err, errsz, "目标 eMMC 容量不适合 Z4OS 布局（%llu 扇区）", (unsigned long long)target_sectors);
+        return -1;
+    }
     size_t elen = (size_t)src->entries_count * src->entry_size;
     uint32_t ent_sectors = (uint32_t)((elen + BLK - 1) / BLK);
     uint64_t backup_lba = target_sectors - 1;

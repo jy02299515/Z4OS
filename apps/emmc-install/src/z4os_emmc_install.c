@@ -329,13 +329,18 @@ static int preflight_static(Preflight *pf)
     }
     pf->src_sectors = block_sectors("mmcblk1");
     pf->dst_sectors = block_sectors("mmcblk0");
-    if (pf->dst_sectors != Z4OS_TARGET_SECTORS) {
-        pf_set_err(pf, "eMMC 容量不是标准 7,733,248 扇区（实际 %llu 扇区），本工具只支持标准 3776 MiB eMMC，拒绝写入。",
-                   (unsigned long long)pf->dst_sectors);
+    if (pf->dst_sectors < Z4OS_LAYOUT_SECTORS) {
+        pf_set_err(pf, "eMMC 容量不足：实际 %llu 扇区（%.2f GiB）；Z4OS 标准布局至少需要 7,733,248 扇区（3776 MiB），无法安装。",
+                   (unsigned long long)pf->dst_sectors, (double)pf->dst_sectors * 512.0 / 1073741824.0);
         return -1;
     }
-    if (pf->src_sectors <= pf->dst_sectors + 34) {
-        pf_set_err(pf, "源 TF 容量异常（%llu 扇区），无法完整克隆到 eMMC", (unsigned long long)pf->src_sectors);
+    if (pf->dst_sectors > 0x100000000ULL) {
+        pf_set_err(pf, "eMMC 容量过大（%llu 扇区），超出本工具支持范围", (unsigned long long)pf->dst_sectors);
+        return -1;
+    }
+    if (pf->src_sectors < Z4OS_LAYOUT_SECTORS) {
+        pf_set_err(pf, "源 TF 容量不足（%llu 扇区）；无法提供 Z4OS 标准分区布局（至少需要 7,733,248 扇区）",
+                   (unsigned long long)pf->src_sectors);
         return -1;
     }
 
@@ -559,8 +564,12 @@ static void render_preflight(const UiModel *m)
     const char *labels[4] = { "源系统", "目标磁盘", "克隆容量", "分区布局" };
     char vals[4][256];
     snprintf(vals[0], sizeof vals[0], "TF 系统卡 %s（当前启动）", SRC_DISK);
-    snprintf(vals[1], sizeof vals[1], "内置 eMMC %s · 3776 MiB", DST_DISK);
-    snprintf(vals[2], sizeof vals[2], "3,959,422,976 字节（3,776 MiB）");
+    if (m->pf.dst_sectors == Z4OS_LAYOUT_SECTORS)
+        snprintf(vals[1], sizeof vals[1], "内置 eMMC %s · 3776 MiB", DST_DISK);
+    else
+        snprintf(vals[1], sizeof vals[1], "内置 eMMC %s · %.2f GiB", DST_DISK,
+                 (double)m->pf.dst_sectors * 512.0 / 1073741824.0);
+    snprintf(vals[2], sizeof vals[2], "3,959,422,976 字节（标准布局 3776 MiB）");
     snprintf(vals[3], sizeof vals[3], "boot / system / apps / data（全部克隆）");
     for (int i = 0; i < 4; i++) {
         int y = 156 + i * 37;
@@ -570,7 +579,7 @@ static void render_preflight(const UiModel *m)
 
     panel_box((Box){ 56, 322, 912, 106 }, (SDL_Color){ 34, 28, 16, 255 }, C_YELLOW, 2);
     text_at(f_h2, "eMMC 将被完整覆盖", 84, 334, C_YELLOW);
-    text_at(f_body, "eMMC 内现有 ROCKNIX 兜底系统与全部数据将被替换，无法恢复。", 84, 370, C_TXT);
+    text_at(f_body, "eMMC 内现有系统与全部数据将被替换，无法恢复。", 84, 370, C_TXT);
     text_at(f_small, "TF 系统卡不会被修改；写入/校验期间必须保持外接电源、不要拔插 TF 卡或 ROM 卡。", 84, 402, C_MUTED);
 
     panel_box((Box){ 56, 438, 912, 220 }, C_SURF, C_BORDER, 2);
@@ -596,7 +605,11 @@ static void render_preflight(const UiModel *m)
         text_at(f_body, s, 236, y - 3, C_GREEN);
         y += 35;
         text_at(f_small, "目标容量", 84, y, C_MUTED);
-        snprintf(s, sizeof s, "7,733,248 扇区 · 3776 MiB（标准 eMMC）");
+        if (m->pf.dst_sectors == Z4OS_LAYOUT_SECTORS)
+            snprintf(s, sizeof s, "7,733,248 扇区 · 3776 MiB（标准 eMMC）");
+        else
+            snprintf(s, sizeof s, "%llu 扇区 · %.2f GiB（≥ 最小 3776 MiB，GPT 按实际容量适配）",
+                     (unsigned long long)m->pf.dst_sectors, (double)m->pf.dst_sectors * 512.0 / 1073741824.0);
         text_at(f_body, s, 236, y - 3, C_GREEN);
     } else {
         text_at(f_small, "预检结果", 84, y, C_MUTED);
@@ -694,7 +707,7 @@ static void render_result(const UiModel *m, int success, int fatal)
             "当前 TF 系统已完整克隆到内置 eMMC（boot / system / apps / data）。",
             "请先关机，再拔出 TF 系统卡（BOOT / Z4OS-APPS / Z4OS-DATA 那张）。",
             "然后重新开机：系统将从内置 eMMC 启动；ROM 卡可保留。",
-            "eMMC 内原有 ROCKNIX 兜底系统已被覆盖；TF 卡保留可作救援盘。",
+            "eMMC 内原有系统与数据已被覆盖；TF 卡保留可作救援盘。",
         };
         for (int i = 0; i < 4; i++) { y += text_wrap(i == 0 ? f_h2 : f_body, lines[i], 90, y, 840, i == 0 ? 38 : 34, i == 0 ? C_TXT : C_MUTED, 2) * (i == 0 ? 38 : 34); if (i == 0) y += 8; }
         fill_box((Box){ 88, 408, 848, 1 }, C_BORDER);
@@ -703,7 +716,7 @@ static void render_result(const UiModel *m, int success, int fatal)
     } else {
         const char *detail = m->err[0] ? m->err : (fatal ? "预检未通过" : "写入或校验未完成");
         y += text_wrap(f_body, detail, 90, y, 840, 34, C_TXT, 4) * 34 + 14;
-        const char *hint1 = fatal ? "请确认从 TF 系统卡启动标准 Z4OS，eMMC 为标准 3776 MiB 且未被占用。"
+        const char *hint1 = fatal ? "请确认从 TF 系统卡启动标准 Z4OS，eMMC 容量 ≥ 3776 MiB 且未被占用。"
                                   : "eMMC 可能处于未完成状态：请勿从 eMMC 启动，保持 TF 卡插入。";
         const char *hint2 = fatal ? "TF 系统卡未受影响，可继续正常使用。"
                                   : "可重新运行本工具重试：会重新完整写入并校验。";
@@ -873,6 +886,7 @@ static int run_install_child(int wfd)
     int dst = -1, src = -1;
     uint8_t *buf = NULL, *buf2 = NULL;
     int boot_ro = 0, data_frozen = 0, apps_frozen = 0;
+    uint64_t target_sectors = 0;
     char err[768] = "";
     int phase = 0;
     int last_log_pct = -1;
@@ -917,9 +931,12 @@ static int run_install_child(int wfd)
     }
     {
         uint64_t dsz = 0;
-        if (ioctl(dst, BLKGETSIZE64, &dsz) != 0 || dsz != Z4OS_COPY_BYTES)
-            FAIL("eMMC 容量校验失败（读到 %llu 字节，期望 %llu）", (unsigned long long)dsz,
-                 (unsigned long long)Z4OS_COPY_BYTES);
+        if (ioctl(dst, BLKGETSIZE64, &dsz) != 0 || dsz % 512 != 0 || dsz < Z4OS_COPY_BYTES)
+            FAIL("eMMC 容量校验失败（读到 %llu 字节，至少需要 %llu 字节 / 7,733,248 扇区）",
+                 (unsigned long long)dsz, (unsigned long long)Z4OS_COPY_BYTES);
+        target_sectors = dsz / 512;
+        log_line("INSTALL_CHILD target=%s sectors=%llu (layout=%llu)", DST_DISK,
+                 (unsigned long long)target_sectors, (unsigned long long)Z4OS_LAYOUT_SECTORS);
         int ro = 0;
         if (ioctl(dst, BLKROGET, &ro) == 0 && ro != 0) FAIL("eMMC 处于只读状态，无法写入");
     }
@@ -1022,11 +1039,11 @@ static int run_install_child(int wfd)
 
     phase = 5;
     child_progress(wfd, 5, 0, "适配并检查 GPT…", "保留 entries / 分区 GUID / 磁盘 GUID / MBR 引导区，仅改 eMMC 尺寸相关字段");
-    if (gpt_build_target_fd(dst, &pf.gpt, Z4OS_TARGET_SECTORS, err, sizeof err) != 0) goto fail;
+    if (gpt_build_target_fd(dst, &pf.gpt, target_sectors, err, sizeof err) != 0) goto fail;
     if (fsync(dst) != 0) FAIL("fsync 目标 GPT 失败: %s", strerror(errno));
     sync();
     if (ioctl(dst, BLKFLSBUF, 0) != 0) FAIL("目标块设备缓存失效失败（GPT 回读前）: %s", strerror(errno));
-    if (gpt_check_target_fd(dst, Z4OS_TARGET_SECTORS, &pf.gpt, err, sizeof err) != 0) goto fail;
+    if (gpt_check_target_fd(dst, target_sectors, &pf.gpt, err, sizeof err) != 0) goto fail;
     child_progress(wfd, 5, 100, "eMMC GPT 校验通过", "写入与校验全部完成");
 
     if (g_child_abort) FAIL("已中止（完成前收到终止信号）；请保持 TF 卡并重新运行本工具");
@@ -1244,11 +1261,16 @@ static int run_preview(const char *dir)
     preview_logpath(&m);
     m.pf.static_ok = 1;
     m.pf.src_sectors = 60698624;
-    m.pf.dst_sectors = Z4OS_TARGET_SECTORS;
+    m.pf.dst_sectors = Z4OS_LAYOUT_SECTORS;
     snprintf(m.pf.root_dev, sizeof m.pf.root_dev, "%s", SRC_ROOT);
     m.power = (PowerInfo){ .ac = 1, .usb = 0, .cap = 82, .present = 1, .status = "Charging" };
     m.mode = MODE_PREFLIGHT;
     preview_render(su, dir, "01-preflight-ok.bmp", &m);
+
+    /* Generality: a larger eMMC (e.g. 64 GB class, 124,735,488 sectors) */
+    m.pf.dst_sectors = 124735488ULL;
+    preview_render(su, dir, "01b-preflight-ok-large-emmc.bmp", &m);
+    m.pf.dst_sectors = Z4OS_LAYOUT_SECTORS;
 
     m.power = (PowerInfo){ .ac = 0, .usb = 0, .cap = 25, .present = 0, .status = "Discharging" };
     preview_render(su, dir, "02-preflight-nopower.bmp", &m);
@@ -1308,7 +1330,7 @@ static int run_check(void)
     printf("root=%s boot=%s apps=%s data=%s\n", pf.root_dev[0] ? pf.root_dev : "?",
            pf.boot_dev[0] ? pf.boot_dev : "?", pf.apps_dev[0] ? pf.apps_dev : "?", pf.data_dev[0] ? pf.data_dev : "?");
     printf("source=%s sectors=%llu copy_bytes=%llu\n", SRC_DISK, (unsigned long long)pf.src_sectors, (unsigned long long)Z4OS_COPY_BYTES);
-    printf("target=%s sectors=%llu expected=%llu\n", DST_DISK, (unsigned long long)pf.dst_sectors, (unsigned long long)Z4OS_TARGET_SECTORS);
+    printf("target=%s sectors=%llu expected=%llu\n", DST_DISK, (unsigned long long)pf.dst_sectors, (unsigned long long)Z4OS_LAYOUT_SECTORS);
     if (ok) {
         printf("gpt=OK partitions=boot,system,apps,data entries=%u entry_size=%u crc=%08x\n",
                pf.gpt.entries_count, pf.gpt.entry_size, pf.gpt.entries_crc);
