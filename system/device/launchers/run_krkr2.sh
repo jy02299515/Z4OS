@@ -6,6 +6,7 @@
 set -u
 GAME="${1:-}"
 [ -n "$GAME" ] && [ -d "$GAME" ] || { echo "krkr: 需要游戏目录参数" >&2; exit 1; }
+case "$GAME" in /*) ;; *) GAME="$(pwd)/$GAME" ;; esac
 
 BASE=/apps/emulators/krkr2
 
@@ -15,6 +16,13 @@ export SDL_VIDEODRIVER=kmsdrm
 export FONTCONFIG_FILE=/apps/fonts/fonts.conf
 export FONTCONFIG_PATH=/etc/fonts
 export LC_ALL=C.UTF-8 LANG=C.UTF-8
+export HOME=/data/krkr2
+mkdir -p "$HOME" 2>/dev/null
+mkdir -p "$HOME/fonts" 2>/dev/null
+# KrKr2-Next(Linux) 只找固定 /usr/share/fonts/... 或 CWD 的 fonts/NotoSansCJK-Regular.ttc；用系统 wqy 字体做种子
+[ -f "$HOME/fonts/NotoSansCJK-Regular.ttc" ] || cp -f /usr/share/fonts/wqy-zenhei/wqy-zenhei.ttc "$HOME/fonts/NotoSansCJK-Regular.ttc" 2>/dev/null
+# glibc iconv 的 cp932/SHIFT_JIS 模块（系统 /usr/lib/gconv 为空；来自 Debian glibc 2.41 arm64 的 gconv）
+export GCONV_PATH="$BASE/lib/gconv"
 
 for p in $(ls /proc | grep -E '^[0-9]+$'); do
     [ "$(cat /proc/$p/comm 2>/dev/null)" = "gptokeyb" ] && kill -9 "$p" 2>/dev/null
@@ -29,8 +37,13 @@ if [ -f "$BASE/krkr2.gptk" ]; then
     sleep 0.4
 fi
 
-echo "krkr: game=$GAME"
-/apps/frontend/z4watch "$BASE/krkr2_sdl2" "$GAME"
+# 有 data.xp3 就直接把 xp3 当参数传（实测传目录会找不到 startup.tjs；传 data.xp3 能加载）
+GAMEARG="$GAME"
+if [ -f "$GAME/data.xp3" ]; then GAMEARG="$GAME/data.xp3"; fi
+# 字体相对路径 fonts/NotoSansCJK-Regular.ttc 相对 CWD；切到 $HOME 再启动（GAMEARG 已绝对化）
+cd "$HOME" 2>/dev/null || cd /
+echo "krkr: game=$GAME arg=$GAMEARG"
+/apps/frontend/z4watch "$BASE/krkr2_sdl2" "$GAMEARG"
 RC=$?
 kill -TERM "$GPTO_PID" 2>/dev/null
 exit "$RC"

@@ -10,7 +10,7 @@ Dolphin	apps/emulators/wii	随包（arm64 构建）	GPL-2.0-or-later	https://git
 DSperate	apps/emulators/nds2	随包	GPL-3.0（见 nds2/LICENSE）	DSperate（NDS 模拟器；见包内 README）	独立 NDS 运行时
 Ruffle	apps/emulators/flash	随包	MIT / Apache-2.0	https://github.com/ruffle-rs/ruffle	Flash (SWF) 运行器
 Ren'Py	apps/emulators/renpy	随包	MIT（见 renpy/LICENSE.txt）	https://github.com/renpy/renpy	视觉小说引擎
-KrKr2	apps/emulators/krkr2	随包（krkr2_sdl2）	上游 KrKr2/Kirikiri2 系许可（见上游）	Kirikiri2 系开源实现	自带 ffmpeg libs；dav1d 1.5.5 / speex 1.2.1-3 见 krkr2/lib/licenses
+KrKr2	apps/emulators/krkr2	随包（krkr2_sdl2，KrKr2-Next）	上游 KrKr2/Kirikiri2 系许可（见上游）	https://github.com/AveyondFly/KrKr2-Next	自带 ffmpeg libs；dav1d/speex 见 krkr2/lib/licenses；启动需 gconv(cp932)/字体种子/传 data.xp3；商业加密脚本+Windows DLL 插件不支持（corrupted execution file）
 ONScripter	apps/emulators/ons	随包	GPL-2.0-or-later	ONScripter 上游	NScripter 兼容引擎
 PortMaster	apps/emulators/portmaster	随包	GPL-3.0 + 随附第三方许可	https://github.com/PortsMaster/PortMaster-New	内含 runtime/PortMaster；29 份许可见 legal/licenses/portmaster
 Azahar (3DS)	apps/emulators/apps/azahar.AppImage	随包 AppImage	GPL-3.0	https://github.com/azahar-emu/azahar	原在 ROM 卡 /media/roms/apps；v0.3.0 移入 /apps
@@ -37,3 +37,4 @@ wiliwili 库	apps/libs/wiliwili	随包	GPL-3.0	https://github.com/xfangfang/wili
 DejaVu Sans	系统字体	—	Bitstream Vera / 公有领域	https://dejavu-fonts.github.io/	备用字体
 图标 / 占位封面 / 音效	apps/assets/	0.3.0	项目原创（AI 辅助后人工调整）	本项目	不含现有作品角色/标识；不得用官方 logo
 自检工具	apps/selftest/	随包	GPL-3.0	本项目	-
+glibc gconv (cp932/SHIFT_JIS)	apps/emulators/krkr2/lib/gconv	2.41-12+deb13u6 (Debian arm64)	LGPL-2.1 / GPL-2.0（glibc；见 glibc-gconv.copyright.txt）	https://sourceware.org/git/glibc.git / https://deb.debian.org/debian/pool/main/g/glibc/	系统 /usr/lib/gconv 为空；KrKr2-Next iconv 读 cp932 需要；GCONV_PATH 指向此处
