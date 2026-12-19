@@ -1,5 +1,5 @@
 # Z4OS changes on top of moonlight-embedded v2.7.1 + ROCKNIX rkmpp patches
-# (avahi/mDNS removed -> fixed IP; SDL audio init on main thread; FFmpeg debug/forced-sw env hooks)
+# (avahi/mDNS removed -> fixed IP; SDL audio init on main thread; FFmpeg debug/forced-sw env hooks; decoder-error flush+IDR recovery)
 --- src/sdl.c	2025-12-01 06:38:13.000000000 +0800
 +++ src/sdl.c	2026-12-19 20:04:33.148757639 +0800
 @@ -24,12 +24,18 @@
@@ -108,6 +108,7 @@
            } else
              fprintf(stderr, "Couldn't lock mutex\n");
          }
+
 --- src/audio/sdl.c	2025-12-01 06:38:13.000000000 +0800
 +++ src/audio/sdl.c	2026-12-19 20:04:33.148889807 +0800
 @@ -41,7 +41,7 @@
@@ -119,8 +120,9 @@
  
    SDL_AudioSpec want, have;
    SDL_zero(want);
+
 --- src/video/ffmpeg.c	2025-12-01 06:38:13.000000000 +0800
-+++ src/video/ffmpeg.c	2026-12-19 20:08:22.410530699 +0800
++++ src/video/ffmpeg.c	2026-12-19 20:32:24.442963497 +0800
 @@ -25,6 +25,7 @@
  
  #include <Limelight.h>
@@ -138,7 +140,30 @@
  
  static int dec_frames_cnt;
  static int current_frame, next_frame;
-@@ -48,7 +51,8 @@
+@@ -44,11 +47,31 @@
+ 
+ #define BYTES_PER_PIXEL 4
+ 
++/* Z4OS: rkmpp 遇到 errinfo 帧会返回 AVERROR_UNKNOWN 且不再出帧；
++   出错时 flush + 请求 IDR，让流自动恢复（限频避免风暴）。 */
++#include <time.h>
++static int64_t last_recover_ms;
++static int64_t now_ms(void) {
++  struct timespec ts;
++  clock_gettime(CLOCK_MONOTONIC, &ts);
++  return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
++}
++static void request_recovery(const char *why) {
++  int64_t t = now_ms();
++  if (t - last_recover_ms < 800)
++    return;
++  last_recover_ms = t;
++  avcodec_flush_buffers(decoder_ctx);
++  LiRequestIdrFrame();
++  fprintf(stderr, "decoder error -> flush + IDR request (%s)\n", why);
++}
++
+ // This function must be called before
  // any other decoding functions
  int ffmpeg_init(int videoFormat, int width, int height, int perf_lvl, int buffer_count, int thread_count) {
    // Initialize the avcodec library and register codecs
@@ -148,7 +173,7 @@
  #if LIBAVCODEC_VERSION_INT < AV_VERSION_INT(58,10,100)
    avcodec_register_all();
  #endif
-@@ -61,6 +65,12 @@
+@@ -61,6 +84,12 @@
  
    ffmpeg_decoder = perf_lvl & VAAPI_ACCELERATION ? VAAPI : SOFTWARE;
  
@@ -161,7 +186,7 @@
    for (int try = 0; try < 6; try++) {
      if (videoFormat & VIDEO_FORMAT_MASK_H264) {
        if (ffmpeg_decoder == SOFTWARE) {
-@@ -68,16 +78,18 @@
+@@ -68,16 +97,18 @@
          if (try == 1) decoder = avcodec_find_decoder_by_name("h264_nvmpi"); // Tegra
          if (try == 2) decoder = avcodec_find_decoder_by_name("h264_omx"); // VisionFive
          if (try == 3) decoder = avcodec_find_decoder_by_name("h264_v4l2m2m"); // Stateful V4L2
@@ -182,7 +207,7 @@
      } else if (videoFormat & VIDEO_FORMAT_MASK_AV1) {
        if (ffmpeg_decoder == SOFTWARE) {
          if (try == 0) decoder = avcodec_find_decoder_by_name("libdav1d");
-@@ -120,12 +132,17 @@
+@@ -120,12 +151,17 @@
      decoder_ctx->height = height;
      decoder_ctx->pix_fmt = AV_PIX_FMT_YUV420P;
  
@@ -200,7 +225,7 @@
    }
  
    if (decoder == NULL) {
-@@ -137,14 +154,16 @@
+@@ -137,14 +173,16 @@
  
    dec_frames_cnt = buffer_count;
    dec_frames = malloc(buffer_count * sizeof(AVFrame*));
@@ -219,7 +244,7 @@
        fprintf(stderr, "Couldn't allocate frame");
        return -1;
      }
-@@ -171,6 +190,13 @@
+@@ -171,6 +209,13 @@
          av_frame_free(&dec_frames[i]);
      }
    }
@@ -233,7 +258,7 @@
  }
  
  AVFrame* ffmpeg_get_frame(bool native_frame) {
-@@ -179,6 +205,17 @@
+@@ -179,12 +224,24 @@
      current_frame = next_frame;
      next_frame = (current_frame+1) % dec_frames_cnt;
  
@@ -251,6 +276,23 @@
      if (ffmpeg_decoder == SOFTWARE || native_frame)
        return dec_frames[current_frame];
    } else if (err != AVERROR(EAGAIN)) {
+     char errorstring[512];
+     av_strerror(err, errorstring, sizeof(errorstring));
+     fprintf(stderr, "Receive failed - %d/%s\n", err, errorstring);
++    request_recovery("receive");
+   }
+   return NULL;
+ }
+@@ -202,6 +259,8 @@
+     char errorstring[512];
+     av_strerror(err, errorstring, sizeof(errorstring));
+     fprintf(stderr, "Decode failed - %s\n", errorstring);
++    if (err != AVERROR(EAGAIN))
++      request_recovery("send");
+   }
+ 
+   return err < 0 ? err : 0;
+
 --- libgamestream/CMakeLists.txt	2025-12-01 06:38:13.000000000 +0800
 +++ libgamestream/CMakeLists.txt	2026-12-19 19:48:52.506401180 +0800
 @@ -6,7 +6,6 @@
@@ -273,6 +315,7 @@
  
  target_link_libraries(gamestream ${CMAKE_THREAD_LIBS_INIT} ${CMAKE_DL_LIBS})
  
+
 --- libgamestream/discover.c	2025-12-01 06:38:13.000000000 +0800
 +++ libgamestream/discover.c	2026-12-19 19:52:55.113043675 +0800
 @@ -1,118 +1,5 @@

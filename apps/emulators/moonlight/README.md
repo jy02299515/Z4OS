@@ -72,3 +72,20 @@ Z4OS 的 PC 串流入口：在掌机上以 **moonlight-embedded 2.7.1** 连接 P
 - SDL 音频：系统 SDL2 无 pulseaudio 驱动 → `SDL_AUDIODRIVER=alsa`；并把 `SDL_INIT_AUDIO` 提前到主线程 `SDL_Init`
 - 硬解验证：日志 `Using FFmpeg decoder: h264_rkmpp`；`MOONLIGHT_FFDEBUG=1` 时可见 `mpp[...]` 及 `[h264_rkmpp]`
 - 首次串流（1024×768）：正常显示 PC 桌面；第二次（1280×720）：4:3 面板被拉伸 → 已改回 1024×768
+
+
+## 2026-12-19 20:36 冻屏修复：默认软件 H.264 解码 + 解码错误恢复补丁
+
+### 现象
+- 用户跑到 `1024×768@30 2500kbps remote=yes packetsize=1024` 时，过一会儿**画面冻住**（进程还在、音频/控制流正常，无 `Unrecoverable frame`/`Network dropped audio`/`Ping Timeout`）
+- 日志：`Receive failed - -1313558101/Unknown error occurred` 每帧刷（3347 次/105s），`Decode failed - Unknown error occurred` 571 次
+- `-1313558101` = `AVERROR_UNKNOWN`（`FFERRTAG('U','N','K','N')`）；`rkmppdec.c:395` 对 `mpp_frame_get_errinfo()` 的帧返回 `AVERROR_UNKNOWN`（FFmpeg 日志 `Received a errinfo frame.`），**moonlight 只打印 `Receive failed`，不请求 IDR/不重置 → 解码器永久处 errinfo 状态、不再出帧 → 冻屏**（软解路径会走 depacketizer 的 missing-frame → IDR 恢复，故至少会恢复）
+
+### 修复
+1. **`run.sh` 默认 `export MOONLIGHT_FORCE_SW=1`**：用软件 H.264 解码（`Using FFmpeg decoder: h264`；0 次 Receive/Decode failed；1024×768@30 实测稳定 35s+；CPU 占用低）。想试硬解可删掉该行（但 2.4G 丢包触发 rkmpp errinfo 会冻屏）。
+2. **`src/video/ffmpeg.c` 恢复补丁**：`avcodec_receive_frame`/`avcodec_send_packet` 返回非 EAGAIN 错误时：`avcodec_flush_buffers()` + `LiRequestIdrFrame()`（0.8s 限频），日志 `decoder error -> flush + IDR request (...)`；软/硬解都生效，硬解 errinfo 时尝试恢复（实测 rkmpp 仍难以自愈，所以默认软解）。
+3. 之前实验可复现：软解 35s 干净（0 错误）；硬解 40s 出现 `recover=32`、`Decode failed` 392 次 → 硬解不可靠，故默认软解。
+
+### 备注
+- 若日志出现 `Server notified termination reason: 0x80030023`（`NVST_DISCONN_SERVER_TERMINATED_CLOSED`）→ **Sunshine 侧应用/会话结束**（例如 PC 上应用关闭/切换），不是解码冻屏；`quitappafter` 会跟着发 quit。
+- Sunshine 新增了应用 `YS8`（`E:\Ys VIII Lacrimosa of Dana\ys8.exe`）；当前 `app = Desktop`，要直启 YS8 可把 config 的 `app` 改成 `YS8` 或改回 Desktop。
