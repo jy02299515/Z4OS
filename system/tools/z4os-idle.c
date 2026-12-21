@@ -3,7 +3,7 @@
 // 为什么需要：系统原本没有任何空闲策略，用户忘记关机就会亮屏跑一夜（实测耗光电池）。
 //   前端 settings.json 的 standby 只是 UI 层待机，不省电；真正的省电必须系统挂起。
 //
-// 策略（可配置，/data/config/idle.conf）：
+// 策略（/data/config/idle_screen、idle_suspend、suspend_on_ac；运行中热加载）：
 //   idle_screen=120        空闲多少秒关背光（0=禁用）
 //   idle_suspend=600       空闲多少秒挂起（0=禁用）
 //   suspend_on_ac=0        插着充电时是否也挂起（默认不挂起，只关屏）
@@ -180,7 +180,36 @@ int main(void)
 
         long idle = t - last;
 
+        /* 配置热加载：前端里改「待机时间」后无需重启 z4os-idle 即生效。
+         * 旧版只在 main() 启动时读一次 → AIS 一直用开机时的 300s，改成 30 分钟也没用。 */
+        {
+            static long cfg_t = 0;
+            if (t - cfg_t >= 2 || cfg_t == 0) {
+                cfg_t = t;
+                long ns = read_long("/data/config/idle_screen", idle_screen);
+                long nsu = read_long("/data/config/idle_suspend", idle_suspend);
+                long nac = read_long("/data/config/suspend_on_ac", suspend_on_ac);
+                if (ns != idle_screen || nsu != idle_suspend || nac != suspend_on_ac) {
+                    idle_screen = ns; idle_suspend = nsu; suspend_on_ac = nac;
+                    logmsg("config reload: screen=%lds suspend=%lds on_ac=%ld",
+                           idle_screen, idle_suspend, suspend_on_ac);
+                    /* 已关屏时把待机改成「永不/更长」→ 立即恢复背光 */
+                    if (screen_off && idle_screen > 0 && (idle < idle_screen || ns <= 0)) {
+                        set_backlight(saved_bl > 0 ? saved_bl : 200);
+                        screen_off = 0;
+                        logmsg("config reload: backlight restored to %d", saved_bl);
+                    }
+                }
+            }
+        }
+
         if (!screen_off && idle_screen > 0 && idle >= idle_screen) {
+            /* 游戏 / APPS 工具（含 eMMC 工具）运行时前端不在跑：不要因“无输入”关屏。
+             * 旧版只对 suspend 做了这个判断 → eMMC 写盘 5 分钟无输入就黑屏。 */
+            if (!frontend_running() || game_pending()) {
+                last = t;
+                continue;
+            }
             saved_bl = (int)read_long(bl_path, 200);
             if (saved_bl <= 0) saved_bl = 200;
             set_backlight(0);

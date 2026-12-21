@@ -1378,3 +1378,11 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
   - AIS 音频 DTS 修复已在系统侧源树（v69 起），本仓库 system/ 仅含板级脚本/文档（内核源在 sources.lock 固定）；无 99-z4os-inputnorm.rules（v71 已撤）
 - **修复 `.gitignore`**：根 `build/` 规则把 `system/build/` 整个吞了（旧仓库一直没有跟踪系统构建脚本，含 30-image/61/88/89 等；系统侧 preflight 也没发现）。加 `!system/build/` + `!system/build/**` → 包内文件 0 个被忽略；本次一并补入 `system/build/` 全部脚本（共 59 文件变更/新增，+4063/-13）。
 - 未改 frontend/；README/THIRD-PARTY/CONTRIBUTING/LICENSE/.github 与仓库一致（无 diff）。**未发版**（v0.3.3 tag 仍 `d2618f5`）。
+
+
+### 未发布（v0.3.4 之后，2026-12-22 04:50）— z4os-idle 配置热加载 + 游戏/工具运行时不关屏
+
+- **现象**：AIS 设置待机 30 分钟（`/data/config/idle_screen=1800`）后仍 5 分钟关背光；eMMC 写盘中途黑屏（写入其实正常）。
+- **根因**：`system/tools/z4os-idle.c` 只在 main 启动时读一次 `idle_screen/idle_suspend/suspend_on_ac`（AIS 开机时是旧 300/600，改设置未重启 idle）；且关背光分支未判断"游戏/工具运行时前端不在跑"，5 分钟无输入直接关屏（`game_pending` 只保护 suspend）。
+- **修复**：`z4os-idle.c` 每 2s 热加载三项配置（变更写日志；已关屏时改长/改禁用会立即恢复背光）；关屏前 `!frontend_running() || game_pending()` 则重新计时不关屏；`apps/emmc-install/run.sh` 运行工具前 `systemctl stop z4os-idle`、cleanup 里 `start`（老镜像也避免写盘黑屏）。
+- host 编译通过（既有 warning 未动）、`sh -n` 通过；**需系统侧 rebuild rootfs/镜像后生效**；当前 v0.3.4 镜像未含。临时 workaround：改待机后 `systemctl restart z4os-idle`。
