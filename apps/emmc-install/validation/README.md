@@ -68,3 +68,12 @@ Z4OS_EMMC_SHOT=/tmp/kms.bmp sh /media/roms/APPS/Z4OS-EMMC-Install/run.sh
 - ①「写入系统到 EMMC」描述去掉「作为兜底快照」：改为「把当前 TF 系统写入 eMMC（全量写入 + 整盘校验）」。
 - 底部 B 按钮「返回前端」→「退出」（与 A「进入」呼应）；提示行同步；右上角统一「Z4OS · eMMC 工具」。
 - 23 张预览已更新（`00-menu.png` 等）；二进制 md5 `8551f16a03770f3d7d710024a96609ab`。
+
+
+## 2026-12-22 V67 / 多机型兼容（未发版，main）
+- **V67 TF 紧凑 GPT**：TF 卡 60,698,624 扇区，但 GPT 只描述 3.77GiB（backup_lba=7,733,247、last_usable=7,733,214、disk GUID `85e6a86b…`；卡尾旧备份 GPT 是残留、不读）。工具源 GPT 校验先按整卡布局，失败再按 3.77GiB 布局校验 → 两种都支持；克隆/回读固定 3.77GiB。
+  - 真机 `--check`：`PREFLIGHT: source TF uses compact 3.77GiB GPT layout ...` → 源/分区/目标全过；当前 AC 未接 → `RESULT=NEED_POWER`（`check-v67-layout.txt`）
+  - host：紧凑源 GPT → 3.77GiB / 59.5GiB 目标均 `GPT_TEST_PASS` + `sgdisk -v` 无问题（`gpt-host-test.log`）
+- **多机型输入路径**：`z4run`、eMMC 工具、`z4os-volkeyd` 改为读 `/run/z4os/platform.json` 的 `input.gamepad/volume`（保留原 event3/event2 兜底）；`run_azahar.sh`/`run_ymir.sh`/`apps/emulators/{3ds,saturn-ymir}/run.sh` 的 `z4vmouse -d` 改为 platform.json `gamepad`。`z4os-ui` 无需改动（本就读 platform.json；返回键走 SDL SDLK_ESCAPE → go_back，L2/R2 归一化后为 312/313）。
+- 新二进制（未发版）：`z4run` md5 `ec2e25d71a1fd0a340c01bcc50851a2d`（185,584B）；`z4os-volkeyd` `98584780b99e615e3940aaecbd253346`（18,576B）；eMMC 工具 `46e6740dc10e1d78cbdef490edaee3c0`（116,136B）；`z4os-ui` 不变 `4d57d48d…`。
+- 测试：`make test` + `SAN=1` 全过；V67 设备 NGP45H 上 volkeyd 日志 `dev=/dev/input/event2 (platform.json=yes)`；launcher parser 实测 `Z4PAD=[/dev/input/event3]`。

@@ -7,7 +7,7 @@ ConditionPathExists=/apps/frontend/z4os-volkeyd
 [Service]
 Type=simple
 Environment=XDG_RUNTIME_DIR=/run/z4os
-ExecStart=/apps/frontend/z4os-volkeyd /dev/input/event2
+ExecStart=/apps/frontend/z4os-volkeyd
 Restart=on-failure
 RestartSec=2
 

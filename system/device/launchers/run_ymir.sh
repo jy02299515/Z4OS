@@ -78,7 +78,9 @@ boost
 
 HELPER_PID=
 if [ -z "$ROM" ] && [ -x /apps/frontend/z4vmouse ]; then
-    /apps/frontend/z4vmouse -d /dev/input/event3 >/tmp/ymir-vmouse.log 2>&1 &
+    Z4PAD=$(sed -n 's/.*"gamepad"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /run/z4os/platform.json 2>/dev/null | head -1)
+    [ -n "${Z4PAD:-}" ] || Z4PAD=/dev/input/event3
+    /apps/frontend/z4vmouse -d "$Z4PAD" >/tmp/ymir-vmouse.log 2>&1 &
     HELPER_PID=$!
 fi
 cleanup() {

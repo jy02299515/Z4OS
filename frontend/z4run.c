@@ -850,6 +850,41 @@ static int env_cb(unsigned cmd, void *data)
 }
 
 /* ---------------- 输入 ---------------- */
+/* Read /run/z4os/platform.json -> input.<key> (gamepad/power/volume). 0 = ok. */
+static int platform_input_path(const char *key, char *out, size_t outsz)
+{
+    FILE *f = fopen("/run/z4os/platform.json", "rb");
+    if (!f) return -1;
+    char buf[8192];
+    size_t n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    const char *in = strstr(buf, "\"input\"");
+    if (!in) return -1;
+    in = strchr(in, '{');
+    if (!in) return -1;
+    const char *end = strchr(in, '}');
+    if (!end) return -1;
+    char pat[64];
+    snprintf(pat, sizeof pat, "\"%s\"", key);
+    const char *p = strstr(in, pat);
+    if (!p || p > end) return -1;
+    p += strlen(pat);
+    p = strchr(p, ':');
+    if (!p || p > end) return -1;
+    p++;
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+    if (*p != '"') return -1;
+    p++;
+    const char *q = strchr(p, '"');
+    if (!q || q > end) return -1;
+    size_t l = (size_t)(q - p);
+    if (l == 0 || l >= outsz) return -1;
+    memcpy(out, p, l);
+    out[l] = 0;
+    return 0;
+}
+
 static void input_poll(void)
 {
     if (g_pad < 0) return;
@@ -1325,9 +1360,15 @@ int main(int argc, char **argv)
         fprintf(stderr, "z4run: context_reset 返回\n");
     }
 
-    g_pad = open("/dev/input/event3", O_RDONLY | O_NONBLOCK);
-    if (g_pad < 0) fprintf(stderr, "z4run: 打不开手柄，用键盘调试\n");
-    else {
+    {
+        char padpath[128] = "";
+        if (platform_input_path("gamepad", padpath, sizeof padpath) != 0 || !padpath[0])
+            snprintf(padpath, sizeof padpath, "/dev/input/event3");
+        g_pad = open(padpath, O_RDONLY | O_NONBLOCK);
+        if (g_pad < 0) fprintf(stderr, "z4run: 打不开手柄 %s，用键盘调试\n", padpath);
+        else fprintf(stderr, "z4run: 手柄 %s\n", padpath);
+    }
+    if (g_pad >= 0) {
         struct input_absinfo ai;
         if (ioctl(g_pad, EVIOCGABS(ABS_X), &ai) == 0) {
             g_ax_min = ai.minimum; g_ax_max = ai.maximum;

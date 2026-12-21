@@ -98,9 +98,52 @@ static int pid_is_volkeyd(int pid)
     return ok;
 }
 
+/* Read /run/z4os/platform.json -> input.<key> (gamepad/power/volume). 0 = ok. */
+static int platform_input_path(const char *key, char *out, size_t outsz)
+{
+    FILE *f = fopen("/run/z4os/platform.json", "rb");
+    if (!f) return -1;
+    char buf[8192];
+    size_t n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    const char *in = strstr(buf, "\"input\"");
+    if (!in) return -1;
+    in = strchr(in, '{');
+    if (!in) return -1;
+    const char *end = strchr(in, '}');
+    if (!end) return -1;
+    char pat[64];
+    snprintf(pat, sizeof pat, "\"%s\"", key);
+    const char *p = strstr(in, pat);
+    if (!p || p > end) return -1;
+    p += strlen(pat);
+    p = strchr(p, ':');
+    if (!p || p > end) return -1;
+    p++;
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+    if (*p != '"') return -1;
+    p++;
+    const char *q = strchr(p, '"');
+    if (!q || q > end) return -1;
+    size_t l = (size_t)(q - p);
+    if (l == 0 || l >= outsz) return -1;
+    memcpy(out, p, l);
+    out[l] = 0;
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
-    const char *dev = (argc > 1 && argv[1][0]) ? argv[1] : DEFAULT_DEV;
+    /* Prefer platform.json input.volume (AIS: event1; NGP45H: event2); fall back to argv/default. */
+    char pdev[128] = "";
+    for (int i = 0; i < 150 && !pdev[0]; i++) {
+        if (platform_input_path("volume", pdev, sizeof pdev) == 0 && pdev[0]) break;
+        if (access("/run/z4os/platform.json", F_OK) == 0) break;
+        usleep(100000);
+    }
+    const char *dev = pdev[0] ? pdev : ((argc > 1 && argv[1][0]) ? argv[1] : DEFAULT_DEV);
+    fprintf(stderr, "z4os-volkeyd: dev=%s (platform.json=%s)\n", dev, pdev[0] ? "yes" : "no");
     const char *pidfile = (access("/run/z4os", W_OK) == 0) ? "/run/z4os/z4os-volkeyd.pid"
                                                             : "/tmp/z4os-volkeyd.pid";
     {

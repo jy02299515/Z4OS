@@ -366,9 +366,20 @@ static int preflight_static(Preflight *pf)
 
     int fd = open(SRC_DISK, O_RDONLY | O_CLOEXEC);
     if (fd < 0) { pf_set_err(pf, "无法读取源 TF 磁盘 %s: %s", SRC_DISK, strerror(errno)); return -1; }
+    /* V67+ images on larger TF cards use a compact GPT that only describes the
+     * fixed 3.77GiB Z4OS layout (backup GPT at LBA layout-1), leaving the rest
+     * of the card outside GPT. Older cards had a full-card GPT (backup at the
+     * TF tail). Accept both; the clone/verify range is always 3.77GiB. */
     if (gpt_check_source_fd(fd, pf->src_sectors, pf->dst_sectors, &pf->gpt, err, sizeof err) != 0) {
-        close(fd);
-        pf_set_err(pf, "源 TF 的 GPT 校验失败：%s", err); return -1;
+        char err2[512] = "";
+        if (gpt_check_source_fd(fd, Z4OS_LAYOUT_SECTORS, pf->dst_sectors, &pf->gpt, err2, sizeof err2) == 0) {
+            log_line("PREFLIGHT: source TF uses compact 3.77GiB GPT layout (backup at %llu) on %llu-sector card",
+                     (unsigned long long)(Z4OS_LAYOUT_SECTORS - 1), (unsigned long long)pf->src_sectors);
+        } else {
+            close(fd);
+            pf_set_err(pf, "源 TF 的 GPT 校验失败：%s（紧凑 3.77GiB 布局校验也失败：%s）", err, err2);
+            return -1;
+        }
     }
     close(fd);
 
@@ -1888,6 +1899,41 @@ fail:
 }
 
 
+/* Read /run/z4os/platform.json -> input.<key> (gamepad/power/volume). 0 = ok. */
+static int platform_input_path(const char *key, char *out, size_t outsz)
+{
+    FILE *f = fopen("/run/z4os/platform.json", "rb");
+    if (!f) return -1;
+    char buf[8192];
+    size_t n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    const char *in = strstr(buf, "\"input\"");
+    if (!in) return -1;
+    in = strchr(in, '{');
+    if (!in) return -1;
+    const char *end = strchr(in, '}');
+    if (!end) return -1;
+    char pat[64];
+    snprintf(pat, sizeof pat, "\"%s\"", key);
+    const char *p = strstr(in, pat);
+    if (!p || p > end) return -1;
+    p += strlen(pat);
+    p = strchr(p, ':');
+    if (!p || p > end) return -1;
+    p++;
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+    if (*p != '"') return -1;
+    p++;
+    const char *q = strchr(p, '"');
+    if (!q || q > end) return -1;
+    size_t l = (size_t)(q - p);
+    if (l == 0 || l >= outsz) return -1;
+    memcpy(out, p, l);
+    out[l] = 0;
+    return 0;
+}
+
 /* ------------------------------------------------------------------ input (gamepad evdev) */
 
 typedef struct {
@@ -1898,9 +1944,16 @@ typedef struct {
 static void input_open(Input *in)
 {
     memset(in, 0, sizeof *in);
-    in->fd = open(GAMEPAD_DEV, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-    if (in->fd < 0) in->fd = open(FALLBACK_PAD_DEV, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-    log_line("input: %s fd=%d", in->fd >= 0 ? "opened" : "UNAVAILABLE", in->fd);
+    char path[128] = "";
+    if (platform_input_path("gamepad", path, sizeof path) != 0 || !path[0])
+        snprintf(path, sizeof path, "%s", GAMEPAD_DEV);
+    in->fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (in->fd < 0 && strcmp(path, FALLBACK_PAD_DEV) != 0) {
+        log_line("input: open %s failed (%s), fallback %s", path, strerror(errno), FALLBACK_PAD_DEV);
+        snprintf(path, sizeof path, "%s", FALLBACK_PAD_DEV);
+        in->fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    }
+    log_line("input: %s %s fd=%d", in->fd >= 0 ? "opened" : "UNAVAILABLE", path, in->fd);
 }
 
 static void input_close(Input *in)

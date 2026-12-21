@@ -1328,3 +1328,15 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **当前**：ROM 卡 `APPS/Z4OS-EMMC-Install/` 工具 md5 `8551f16a…`；备份 `/media/roms/EMMC-BACKUP/emmc-system.img` 3,959,422,976B（00:14:54）+ `.info`；frontend active；工作区文档/改动日志/工作日记/待办已补全；快照 `20261220_eMMC工具v3_收工归档`。
 - **约定**：以后修改继续在 TF；eMMC 只作兜底快照，不自动同步；需要刷新兜底时插 TF 启动再跑「写入 eMMC」。备份/还原为通用整盘 raw（任意原 EMMC 系统；还原要求同容量；单槽；不含 boot0/boot1；须 TF 启动）。
 - **未尽**：v0.3.3 未发版（等用户）；还原后未重复拔 TF 冷启动（SHA 一致，冷启动已 12-19 23:24 验证）。
+
+
+## 未发布（v0.3.3 之后，2026-12-22）— 多机型 Pocket AIS 对接（V67 输入归一化）
+
+- **系统侧 V67**（v64 起）：`z4os-inputnorm.service` 按 DT model 把 Pocket AIS 的 `rk3562-joystick` 归一化成规范虚拟手柄 `retrogame_joypad`（与 NGP45H 同键码/17 键/id/轴；AIS 上 event3）+ `z4os-keys`（KEY_ESC 返回键，event4）；ABS_Z/RZ→BTN_TL2/TR2（60%/40% 迟滞）；704→KEY_ESC；NGP45H 不匹配 profile → idle。`z4os-platform.sh` 已加 `joystick` 匹配；AIS `platform.json`：gamepad=event3、power=event0、volume=event1。**`z4os-ui` 无需改代码**（返回键经 SDL SDLK_ESCAPE→go_back；L2/R2 归一化为 312/313；路径读 platform.json）。
+- **前端侧适配**（按 `Z4OS-给前端-Pocket AIS与多机型-20261222.md` / 平台接口约定 §25 "直读 evdev 的工具也用 platform.json 路径，不要写死 eventN"）：
+  - `z4run`：手柄路径改为读 `/run/z4os/platform.json input.gamepad`（fallback event3）→ md5 `ec2e25d7…`（185,584B）
+  - `z4os-volkeyd`：优先读 `input.volume`（等待 platform.json 最多 15s；fallback argv/event2）；`z4os-volkeyd.service` 去掉写死的 `/dev/input/event2` → md5 `98584780…`（18,576B）
+  - `run_azahar.sh`/`run_ymir.sh`/`apps/emulators/{3ds,saturn-ymir}/run.sh`：`z4vmouse -d` 改为 platform.json gamepad（fallback event3）
+  - eMMC 工具：输入路径读 platform.json `input.gamepad`；**新增 V67 紧凑 TF GPT 兼容**（源 GPT 整卡布局失败时按 3.77GiB 布局校验：backup_lba=7,733,247/last_usable=7,733,214）→ md5 `46e6740d…`（116,136B）
+- 验证：V67 NGP45H 实机 `--check` 识别 compact GPT（源/分区/目标全过；AC 未接→NEED_POWER）；host 紧凑 GPT→3.77GiB/59.5GiB 目标 `GPT_TEST_PASS` + sgdisk 无问题；`make test` + SAN 全过；volkeyd `dev=/dev/input/event2 (platform.json=yes)`；launcher `Z4PAD=[/dev/input/event3]`。设备已部署（z4run `ec2e25d7…`、volkeyd `98584780…`、eMMC 工具 `46e6740d…`）。
+- 未做/注意：仓库 `system/` 仍是 V56（V67 的 inputnorm/platform.sh/wifi/dtbselect 等系统侧改动未同步进本仓库；待系统侧同步）；AIS 真机尚未实测本侧（当前只有 NGP45H V67）；SDL 同时枚举物理 grabbed + 虚拟手柄需 AIS 实测；AIS 虚拟手柄无 FF（震动缺失，已知缺口）。**未发版**（待后续 v0.3.4 / 系统侧一起）。

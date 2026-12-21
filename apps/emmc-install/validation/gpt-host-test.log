@@ -35,3 +35,23 @@ Number  Start (sector)    End (sector)  Size       Code  Name
    2          286720         2646015   1.1 GiB     8300  system
    3         2646016         6316031   1.8 GiB     8300  apps
    4         6316032         7733214   692.0 MiB   8300  data
+
+== V67 compact source GPT test (2026-12-22) ==
+Source: V67 TF primary GPT (head) + backup GPT at LBA 7733247; compact 3.77GiB layout on 60,698,624-sector TF.
+compact src file = 3,959,422,976B sparse; targets 7,733,248 and 124,735,488 sectors.
+CHECK_SOURCE_OK entries=128 entry_size=128 crc=40277e0e
+BUILD_TARGET_OK
+CHECK_TARGET_OK
+NEG_CRC_OK (目标主 GPT 头与预期不一致（CRC/字段）)
+GPT_TEST_PASS
+CHECK_SOURCE_OK entries=128 entry_size=128 crc=40277e0e
+BUILD_TARGET_OK
+CHECK_TARGET_OK
+NEG_CRC_OK (目标主 GPT 头与预期不一致（CRC/字段）)
+GPT_TEST_PASS
+-- sgdisk -v std --
+No problems found. 24542 free sectors (12.0 MiB) available in 1
+segments, the largest of which is 24542 (12.0 MiB) in size.
+-- sgdisk -v big --
+No problems found. 117026782 free sectors (55.8 GiB) available in 2
+segments, the largest of which is 117002240 (55.8 GiB) in size.

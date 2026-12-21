@@ -11,6 +11,12 @@
 > 参考实现：`rf45-emmc-full-install-20261117`（RF45/EmuELEC 同类工具）——
 > 这里按 Z4OS 的 4 分区布局（boot / system / apps / data）与无 Python 的 Buildroot 环境重写为纯 C + SDL2 KMSDRM UI。
 
+## 多机型（V67 / Pocket AIS 输入归一化）
+
+- V67 起系统侧 `z4os-inputnorm` 把 Pocket AIS 的 `rk3562-joystick` 归一化成与 NGP45H 一致的虚拟 `retrogame_joypad`（同键码/同 ID/同轴；AIS 上 event3）+ `z4os-keys`（KEY_ESC 返回键，event4）；`platform.json` 给出 `input.gamepad/power/volume`（AIS：event3/event0/event1）。
+- 本工具**输入路径优先读 `/run/z4os/platform.json` 的 `input.gamepad`**（缺省 event3、再 fallback event2），不写死节点；A/B/方向键码与 NGP45H 相同 → 两个机型通用。
+- **V67 TF 布局**：TF 卡（如 60,698,624 扇区）上 GPT 只描述 3.77GiB 标准布局（备份 GPT 在 LBA 7,733,247；卡其余空间不在 GPT 内）。工具已同时兼容旧"整卡 GPT"与 V67 紧凑 GPT；克隆/回读固定 3.77GiB。
+
 ---
 
 ## 用法（主界面 3 选项）
@@ -100,7 +106,7 @@ TF 的 4 个分区正好排到 eMMC 的 `last_usable = 7,733,214`；所以数据
 - **当前系统身份**：`/` 必须是 `/dev/mmcblk1p2`，`/boot`=`mmcblk1p1`、`/apps`=`mmcblk1p3`、`/data`=`mmcblk1p4`；已从 eMMC 启动时拒绝（提示"不能再写 eMMC，请从 TF 启动"）；不是标准 TF Z4OS 布局时拒绝。
 - **目标身份**：必须是 `/dev/mmcblk0`，存在 eMMC 的 `mmcblk0boot0/boot1`；**容量 ≥ 7,733,248 扇区（3776 MiB）**（小于最小值拒绝；更大的 eMMC 支持：只克隆标准 3776 MiB 布局范围，GPT 按实际容量重建到实际盘尾，剩余空间不分区）；非只读；不与源同盘。源 TF 也只需 ≥ 该布局范围（不要求源比目标大）。
 - **目标空闲**：不被挂载（`/proc/mounts`）、不作 swap（`/proc/swaps`）、无内核 holder（`/sys/block/mmcblk0/holders`）、无其它进程打开（扫描 `/proc/*/fd`）。写入时再以 `open(O_RDWR|O_EXCL)` 独占打开（内核级拒绝挂载/占用）。
-- **源 GPT 严格校验**：保护性 MBR（0xEE+55AA）、主 GPT 头 CRC、备份 GPT 头 CRC、备份 entries 与主表**逐字节相同**、磁盘 GUID 一致、first/last usable 与 TF 实际尺寸匹配、备份 GPT 确实在 TF 盘尾；分区必须**恰好**是 `boot/system/apps/data` 四个且起止/大小符合 Z4OS 标准（多/少/改名/改大小都拒绝）；全部分区落在 eMMC 可用区内。
+- **源 GPT 严格校验**：保护性 MBR（0xEE+55AA）、主 GPT 头 CRC、备份 GPT 头 CRC、备份 entries 与主表**逐字节相同**、磁盘 GUID 一致、first/last usable 与 TF 实际尺寸匹配、备份 GPT 确实在 TF 盘尾；分区必须**恰好**是 `boot/system/apps/data` 四个且起止/大小符合 Z4OS 标准（多/少/改名/改大小都拒绝）；全部分区落在 eMMC 可用区内。 **源 TF GPT 支持两种布局**：① 旧版整卡 GPT（备份在 TF 盘尾）；② **V67+ 紧凑 3.77GiB GPT**（`backup_lba=7,733,247 / last_usable=7,733,214`，备份在布局尾；TF 卡其余空间不在 GPT 内、不使用）；克隆/回读固定 3.77GiB。
 - **外部电源**：必须 `ac/online=1` 或 `usb/online=1`；预检页每 300ms 刷新（插电后自动可用）；上膛通过后 spawn 子进程前**再次检查**；子进程写前**第三次检查**。
 - **双确认 + 按住 A 1.5 秒**才真正开始；默认不会因为误触 A 直接写。
 - **单实例锁** `/tmp/z4os-emmc-install.lock`（pid 归属；持有者已死则自动清死锁；绝不删活进程的锁）。
