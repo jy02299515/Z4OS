@@ -43,7 +43,7 @@
 #define MAX_TEXC  1024
 #define MAX_CARD  256
 #define WIFI_MAX 24
-#define MAX_GAMES 8192
+#define MAX_GAMES 65536
 #define NTABS 5
 #define NSYS 24   /* SYS[] 元素数（字面量，供跨文件使用） */
 #define NCPU_MODE 2

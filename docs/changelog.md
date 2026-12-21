@@ -1340,3 +1340,19 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
   - eMMC 工具：输入路径读 platform.json `input.gamepad`；**新增 V67 紧凑 TF GPT 兼容**（源 GPT 整卡布局失败时按 3.77GiB 布局校验：backup_lba=7,733,247/last_usable=7,733,214）→ md5 `46e6740d…`（116,136B）
 - 验证：V67 NGP45H 实机 `--check` 识别 compact GPT（源/分区/目标全过；AC 未接→NEED_POWER）；host 紧凑 GPT→3.77GiB/59.5GiB 目标 `GPT_TEST_PASS` + sgdisk 无问题；`make test` + SAN 全过；volkeyd `dev=/dev/input/event2 (platform.json=yes)`；launcher `Z4PAD=[/dev/input/event3]`。设备已部署（z4run `ec2e25d7…`、volkeyd `98584780…`、eMMC 工具 `46e6740d…`）。
 - 未做/注意：仓库 `system/` 仍是 V56（V67 的 inputnorm/platform.sh/wifi/dtbselect 等系统侧改动未同步进本仓库；待系统侧同步）；AIS 真机尚未实测本侧（当前只有 NGP45H V67）；SDL 同时枚举物理 grabbed + 虚拟手柄需 AIS 实测；AIS 虚拟手柄无 FF（震动缺失，已知缺口）。**未发版**（待后续 v0.3.4 / 系统侧一起）。
+
+
+### 未发布（2026-12-22 03:28）— XF55H 大 ROM 卡扫描修复（FAT32 / 19k games）
+
+- **现象**：55 的 EEROMS vfat(FAT32) 卡启动扫描 ~2m47s、FC 看似没扫完；`MAX_GAMES=16384` 时截断。
+- **根因**：`parse_gamelist` 256 条/1MB 上限；`add_game_ex` 每游戏 16 次 FAT `access()`；`GLent[256]`；`xml_tag` 对缺失 `<image>` 无界 `strstr`（O(N²)）；`scan_sys_dir`+`add_game_ex` 双 `stat`；`MAX_GAMES` 太小；`cover_index` 空索引缓存 bug。
+- **修复**：
+  - `parse_gamelist` 全量读（64MB 上限）+ 动态 `GLent`（realloc；32768/系统）+ `qsort`/二分匹配
+  - 新增 `cover_index.[ch]`：封面目录一次性 `readdir` 索引（media>images>covers>根；png>jpg；32 目录 LRU；空索引也缓存）；`add_game_ex`/`add_disc_dir`/`cover_find` 全走索引
+  - `scan_sys_dir` 用 `d_type` 免 stat；新增 `add_game_scan`：gamelist 命中的 ROM 零 stat，未命中的才 stat 一次做 4KB 空占位过滤
+  - `xml_tag` 改 `bounded_strstr`（限定当前 `</game>` 范围）
+  - `games` 改动态 `realloc`（`library_games_ensure`，初始 16384，绝对上限 **MAX_GAMES=65536**；BSS 12.9MB→2.19MB）；ports/扫描写入前 ensure；更新 `test_state_defaults`
+  - 新单测 `tests/unit/test_cover_index.c`
+- **验证**：真 55 卡（NGP45H）：**19,413 games**，冷扫 **3,777ms**（gamelist 310ms/目录 3162ms），热扫 1,442ms，无截断；FC 4177 全扫到（SFC 4732/MD 3815/GBC 2122/街机 2120/GBA 2019/…）。合成 FAT32 3404 ROM+4500 条 1.27MB gamelist：旧版 >25s 未完成 → 最终 377–534ms；无 image 场景 115ms。`make test` + SAN 全过。
+- **产物**：`apps/frontend/z4os-ui` md5 `79f175d64fc814e23a92781806cd59bc`（470,200B）；已部署 NGP45H(.156) & AIS(.143)（旧版 `.bak.0322`/.bak.0325`）。未发版。
+- 详见 `其他工作区/Z4OS-XF55H-ROM扫描修复-20261222.md`。

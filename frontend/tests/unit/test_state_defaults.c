@@ -48,6 +48,9 @@ int main(int argc, char **argv)
     CHECK(ls != NULL && library_state() == ls);
     CHECK(ls->ngames == 0 && ls->nfilt == 0 && ls->nsofts == 0 && ls->softs_rom_was == -1);
     CHECK(ls->ngl == 0 && ls->nicc == 0);
+    CHECK(ls->games == NULL && ls->gcap == 0);          /* 动态 games：初始不分配 */
+    CHECK(library_games_ensure(2) != NULL);             /* 按需扩容后才能写 */
+    CHECK(ls->gcap >= 2);
     ls->ngames = 2; ls->games[0].rom[0] = 'x'; ls->softs_rom_was = 0;
     CHECK(library_state()->ngames == 2 && library_state()->games[0].rom[0] == 'x');
     CHECK(library_state()->nsofts == 0 && library_state()->softs_rom_was == 0);

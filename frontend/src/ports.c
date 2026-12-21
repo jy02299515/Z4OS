@@ -50,6 +50,7 @@ void add_port_dir(const char *dir, const char *dirname, const char *sys)
     if (!script[0]) return;                 /* 没有启动脚本 → 不是可启动项 */
 
     if (z4s_lib->ngames >= MAX_GAMES) return;
+    if (!library_games_ensure(z4s_lib->ngames + 1)) return;
     Game *g = &z4s_lib->games[z4s_lib->ngames];
     snprintf(g->rom, sizeof(g->rom), "%s", script);
     snprintf(g->sys, sizeof(g->sys), "%s", sys);

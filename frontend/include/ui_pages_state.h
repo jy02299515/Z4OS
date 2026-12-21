@@ -11,7 +11,7 @@
 #define ABOUT_MAX 240
 #endif
 #ifndef MAX_GAMES
-#define MAX_GAMES 8192
+#define MAX_GAMES 65536
 #endif
 
 typedef struct {

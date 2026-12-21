@@ -1,5 +1,6 @@
 /* library —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
+#include "cover_index.h"
 
 /* 判断是否为合法 UTF-8（GBK 文件名会出现非法序列） */
 int utf8_valid(const char *s)
@@ -64,17 +65,35 @@ void utf8_display(const char *in, char *out, size_t n)
     *o = 0;
 }
 
+/* 在 [s,end) 范围内查找 needle（不越过 end）。
+ * 旧实现用 strstr(s, open) 扫到整个 buffer 末尾：缺 <image> 的 game 条目
+ * 会把后面所有条目再扫一遍 → 4500 条 no-image gamelist 变成 ~5GB 扫描。 */
+static const char *bounded_strstr(const char *s, const char *end, const char *needle)
+{
+    size_t nl = strlen(needle);
+    if (nl == 0) return s;
+    const char *q = s;
+    while (q + nl <= end) {
+        const char *r = (const char *)memchr(q, needle[0], (size_t)(end - q - nl + 1));
+        if (!r) return NULL;
+        if (memcmp(r, needle, nl) == 0) return r;
+        q = r + 1;
+    }
+    return NULL;
+}
+
 void xml_tag(const char *s, const char *end, const char *tag, char *out, int n)
 {
     out[0] = 0;
     char open[32], close[32];
     snprintf(open, sizeof(open), "<%s>", tag);
     snprintf(close, sizeof(close), "</%s>", tag);
-    const char *p = strstr(s, open);
-    if (!p || (end && p > end)) return;
+    const char *lim = end ? end : s + strlen(s);
+    const char *p = bounded_strstr(s, lim, open);
+    if (!p) return;
     p += strlen(open);
-    const char *e = strstr(p, close);
-    if (!e || (end && e > end)) return;
+    const char *e = bounded_strstr(p, lim, close);
+    if (!e) return;
     int len = (int)(e - p);
     if (len >= n) len = n - 1;
     memcpy(out, p, len);
@@ -82,36 +101,85 @@ void xml_tag(const char *s, const char *end, const char *tag, char *out, int n)
 }
 
 
+static int glent_cmp(const void *a, const void *b)
+{
+    return strcasecmp(((const GLent *)a)->base, ((const GLent *)b)->base);
+}
+
+static int glent_find(const LibraryState *z4s_lib, const char *base)
+{
+    int lo = 0, hi = z4s_lib->ngl - 1;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        int c = strcasecmp(z4s_lib->glent[mid].base, base);
+        if (c == 0) return mid;
+        if (c < 0) lo = mid + 1; else hi = mid - 1;
+    }
+    return -1;
+}
+
+/* gamelist.xml 全量读取 + 动态条目。
+ * 旧版硬上限 256 条、只读 1MB：XF55H 的 sfc/gamelist.xml 有 4500 条 1.15MB，
+ * 第 257 条起全被丢弃 → 剩下几千个游戏逐个走 16 次 FAT access()，启动 2~3 分钟。 */
+#define GL_READ_MAX (64u * 1024u * 1024u)
+#define GL_ENT_MAX 32768
+
 void parse_gamelist(const char *path)
 {
     LibraryState *z4s_lib = library_state();
+    z4s_lib->ngl = 0;
     FILE *f = fopen(path, "rb");
     if (!f) return;
-    size_t cap = 1 << 20;
+
+    size_t cap = 0;
+    if (fseek(f, 0, SEEK_END) == 0) {
+        long sz = ftell(f);
+        if (sz > 0) cap = (size_t)sz + 1;
+        fseek(f, 0, SEEK_SET);
+    }
+    if (cap == 0) cap = 1 << 20;
+    if (cap > GL_READ_MAX) cap = GL_READ_MAX;
     char *buf = (char *)malloc(cap);
     if (!buf) { fclose(f); return; }
     size_t n = fread(buf, 1, cap - 1, f);
     fclose(f);
     buf[n] = 0;
+
     const char *p = buf;
     while ((p = strstr(p, "<game>")) != NULL) {
         const char *e = strstr(p, "</game>");
         if (!e) break;
-        char pv[300], nv[96], iv[260];
+        char pv[512], nv[128], iv[512];
         xml_tag(p, e, "path", pv, sizeof(pv));
         xml_tag(p, e, "name", nv, sizeof(nv));
         xml_tag(p, e, "image", iv, sizeof(iv));
-        if (pv[0] && z4s_lib->ngl < 256) {
+        if (pv[0]) {
+            if (z4s_lib->ngl >= GL_ENT_MAX) {
+                fprintf(stderr, "z4os-shell: gamelist %s 超过 %d 条，后部忽略\n", path, GL_ENT_MAX);
+                break;
+            }
+            if (z4s_lib->ngl >= z4s_lib->glcap) {
+                int nc = z4s_lib->glcap ? z4s_lib->glcap * 2 : 1024;
+                if (nc > GL_ENT_MAX) nc = GL_ENT_MAX;
+                GLent *ng = (GLent *)realloc(z4s_lib->glent, (size_t)nc * sizeof(GLent));
+                if (!ng) { fprintf(stderr, "z4os-shell: gamelist 内存不足（%d 条）\n", z4s_lib->ngl); break; }
+                z4s_lib->glent = ng;
+                z4s_lib->glcap = nc;
+            }
             const char *b = strrchr(pv, '/');
             b = b ? b + 1 : pv;
-            ccpy(z4s_lib->glent[z4s_lib->ngl].base, sizeof(z4s_lib->glent[z4s_lib->ngl].base), b);
-            snprintf(z4s_lib->glent[z4s_lib->ngl].name, sizeof(z4s_lib->glent[z4s_lib->ngl].name), "%s", nv);
-            snprintf(z4s_lib->glent[z4s_lib->ngl].img, sizeof(z4s_lib->glent[z4s_lib->ngl].img), "%s", iv);
+            GLent *ge = &z4s_lib->glent[z4s_lib->ngl];
+            ccpy(ge->base, sizeof(ge->base), b);
+            snprintf(ge->name, sizeof(ge->name), "%s", nv);
+            snprintf(ge->img, sizeof(ge->img), "%s", iv);
             z4s_lib->ngl++;
         }
         p = e + 7;
     }
     free(buf);
+    if (z4s_lib->ngl > 1) qsort(z4s_lib->glent, (size_t)z4s_lib->ngl, sizeof(GLent), glent_cmp);
+    if (z4s_lib->ngl > 0)
+        fprintf(stderr, "z4os-shell: gamelist %s: %d 条（%zu 字节）\n", path, z4s_lib->ngl, n);
 }
 
 const Uint32 SYSC[NSYS] = { 0xc45cf0, 0x9696af, 0xb08f5a, 0x9a7ab8, 0x7a5cc8, 0x6f8fc0, 0xc07a5a, 0xd08f4f, 0x5f9f8f, 0xe08a5a, 0xc85a5a, 0x5aa0a0, 0x4fb0a0, 0x4f8fd0, 0x8f8fa8, 0xd0a05a, 0x5a8fb0, 0xc07a7a, 0x7a9ac0, 0xc07ac0, 0xa07ac0, 0x8f6fc0, 0x9f8f6f, 0x6fbf9f };
@@ -265,19 +333,11 @@ void add_game_dir(const char *sysdir, const char *sys, const char *dname)
 }
 
 
-void add_game_ex(const char *sysdir, const char *sys, const char *fname, int check_size)
+static void add_game_commit(const char *sysdir, const char *sys, const char *fname)
 {
     LibraryState *z4s_lib = library_state();
-    {
-        char full[512];
-        struct stat st;
-        snprintf(full, sizeof(full), "%s/%s", sysdir, fname);
-        if (stat(full, &st) != 0) return;
-        /* 只对普通 ROM 做"跳过空占位"检查；.gdi/.cue/.ccd/.mds 这类光盘描述文件
-         * 本身就是几十字节的文本（GDI 只有 87 字节），不能按大小过滤 */
-        if (check_size && st.st_size < 4096) return;
-    }
     if (z4s_lib->ngames >= MAX_GAMES) return;
+    if (!library_games_ensure(z4s_lib->ngames + 1)) return;
     Game *g = &z4s_lib->games[z4s_lib->ngames];
     snprintf(g->rom, sizeof(g->rom), "%s/%s", sysdir, fname);
     snprintf(g->sys, sizeof(g->sys), "%s", sys);
@@ -289,35 +349,61 @@ void add_game_ex(const char *sysdir, const char *sys, const char *fname, int che
     utf8_display(base, g->name, sizeof(g->name));
     g->img[0] = 0;
 
-    for (int i = 0; i < z4s_lib->ngl; i++) {
-        if (strcasecmp(z4s_lib->glent[i].base, fname) == 0) {
-            if (z4s_lib->glent[i].name[0]) utf8_display(z4s_lib->glent[i].name, g->name, sizeof(g->name));
-            if (z4s_lib->glent[i].img[0]) {
-                if (z4s_lib->glent[i].img[0] == '/')
-                    ccpy(g->img, sizeof(g->img), z4s_lib->glent[i].img);
-                else
-                    snprintf(g->img, sizeof(g->img), "%s/%s", sysdir,
-                             z4s_lib->glent[i].img[0] == '.' ? z4s_lib->glent[i].img + 2 : z4s_lib->glent[i].img);
-            }
-            break;
+    int gi = glent_find(z4s_lib, fname);
+    if (gi >= 0) {
+        if (z4s_lib->glent[gi].name[0]) utf8_display(z4s_lib->glent[gi].name, g->name, sizeof(g->name));
+        if (z4s_lib->glent[gi].img[0]) {
+            if (z4s_lib->glent[gi].img[0] == '/')
+                ccpy(g->img, sizeof(g->img), z4s_lib->glent[gi].img);
+            else
+                snprintf(g->img, sizeof(g->img), "%s/%s", sysdir,
+                         z4s_lib->glent[gi].img[0] == '.' ? z4s_lib->glent[gi].img + 2 : z4s_lib->glent[gi].img);
         }
     }
     if (!g->img[0]) {
-        const char *dirs[] = { "media", "images", "covers", ".", NULL };
-        const char *e = strrchr(fname, '.');
-        char stem[128];
+        /* 封面兜底：走 cover_index（每目录一次 readdir，内存查表），
+         * 不再对 FAT 做 4 目录 × 4 扩展名 = 16 次 access()。 */
+        char stem[256];
         snprintf(stem, sizeof(stem), "%s", fname);
-        if (e) stem[e - fname] = 0;
-        for (int i = 0; dirs[i] && !g->img[0]; i++) {
-            const char *cand[4] = { ".png", ".jpg", ".PNG", ".JPG" };
-            for (int k = 0; k < 4 && !g->img[0]; k++) {
-                char p[300];
-                snprintf(p, sizeof(p), "%s/%s/%s%s", sysdir, dirs[i], stem, cand[k]);
-                if (access(p, R_OK) == 0) snprintf(g->img, sizeof(g->img), "%s", p);
-            }
-        }
+        char *dot = strrchr(stem, '.');
+        if (dot) *dot = 0;
+        cover_index_lookup(sysdir, stem, g->img, sizeof(g->img));
     }
     z4s_lib->ngames++;
+}
+
+void add_game_ex(const char *sysdir, const char *sys, const char *fname, int check_size)
+{
+    {
+        char full[512];
+        struct stat st;
+        snprintf(full, sizeof(full), "%s/%s", sysdir, fname);
+        if (stat(full, &st) != 0) return;
+        /* 只对普通 ROM 做"跳过空占位"检查；.gdi/.cue/.ccd/.mds 这类光盘描述文件
+         * 本身就是几十字节的文本（GDI 只有 87 字节），不能按大小过滤 */
+        if (check_size && st.st_size < 4096) return;
+    }
+    add_game_commit(sysdir, sys, fname);
+}
+
+/* scan_sys_dir 专用：FAT32 上每次 stat() 都要线性扫目录项，不能对每个 ROM 做。
+ * d_type 已知是普通文件时不带 size（have_size=0）：
+ *   - gamelist 匹配到的 ROM 直接加入（gamelist 就是权威列表，免 4KB 空占位检查）；
+ *   - 不在 gamelist 的 ROM 才 stat 一次做空占位过滤。
+ * d_type==DT_UNKNOWN/符号链接等回退路径已 stat 过，带 size 进来。 */
+void add_game_scan(const char *sysdir, const char *sys, const char *fname, int have_size, long long size)
+{
+    LibraryState *z4s_lib = library_state();
+    if (z4s_lib->ngames >= MAX_GAMES) return;
+    if (have_size) {
+        if (size < 4096) return;
+    } else if (glent_find(z4s_lib, fname) < 0) {
+        char full[512];
+        struct stat st;
+        snprintf(full, sizeof(full), "%s/%s", sysdir, fname);
+        if (stat(full, &st) != 0 || st.st_size < 4096) return;
+    }
+    add_game_commit(sysdir, sys, fname);
 }
 
 /* 光盘游戏常见"一个目录 = 一个游戏"（GDI/CUE 需要同目录的 track 文件）：
@@ -362,15 +448,8 @@ void add_disc_dir(const char *sysdir, const char *sys, const char *dname)
     Game *g = &z4s_lib->games[z4s_lib->ngames - 1];
     utf8_display(dname, g->name, sizeof(g->name));
     g->img[0] = 0;
-    const char *dirs[] = { "media", "images", ".", NULL };
-    const char *cand[4] = { ".png", ".jpg", ".PNG", ".JPG" };
-    for (int i = 0; dirs[i] && !g->img[0]; i++) {
-        for (int k = 0; k < 4 && !g->img[0]; k++) {
-            char p2[400];
-            snprintf(p2, sizeof(p2), "%s/%s/%s%s", sysdir, dirs[i], dname, cand[k]);
-            if (access(p2, R_OK) == 0) snprintf(g->img, sizeof(g->img), "%s", p2);
-        }
-    }
+    /* 封面兜底：走 cover_index 内存索引（不再逐个 access()） */
+    cover_index_lookup(sysdir, dname, g->img, sizeof(g->img));
 }
 
 /* ---------------- Ports / APPS（PortMaster 约定）----------------

@@ -1,5 +1,6 @@
 /* apps_scan —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
+#include "cover_index.h"
 
 void soft_add(const char *label, const char *sub, const char *script,
                      const char *needs)
@@ -118,9 +119,18 @@ void scan_sys_dir(const char *dir, const char *sys, int depth)
         if (se->d_name[0] == '.') continue;
         char path[400];
         snprintf(path, sizeof(path), "%s/%s", dir, se->d_name);
-        struct stat st;
-        if (stat(path, &st) != 0) continue;
-        if (S_ISDIR(st.st_mode)) {
+        /* 目录/普通文件用 d_type 判断（vfat 也返回 DT_DIR/DT_REG），
+         * 避免每个条目一次 FAT stat()；只有 DT_UNKNOWN/符号链接等才 stat。 */
+        int is_dir = (se->d_type == DT_DIR);
+        int have_size = 0;
+        long long fsize = 0;
+        if (!is_dir && se->d_type != DT_REG) {
+            struct stat st;
+            if (stat(path, &st) != 0) continue;
+            is_dir = S_ISDIR(st.st_mode);
+            if (!is_dir) { have_size = 1; fsize = (long long)st.st_size; }
+        }
+        if (is_dir) {
             /* 跳过元数据/资源目录：RPG Maker(NW.js) 的 www 里有 save.zip 等，
              * 递归进去会把存档当成 ROM 加进列表（曾出现一个叫 "save" 的卡片） */
             static const char *skipdirs[] = {
@@ -153,7 +163,9 @@ void scan_sys_dir(const char *dir, const char *sys, int depth)
             }
             scan_sys_dir(path, sys, depth + 1);
         } else if (has_rom_ext(se->d_name)) {
-            add_game(dir, sys, se->d_name);
+            /* 不再调 add_game()（它会再 stat 一次）：交给 add_game_scan；
+             * 普通文件 d_type 已知，gamelist 命中则完全免 stat。 */
+            add_game_scan(dir, sys, se->d_name, have_size, fsize);
         }
     }
     closedir(sd);
@@ -218,6 +230,7 @@ void scan_library(void)
     LibraryState *z4s_lib = library_state();
     Uint32 _t0 = SDL_GetTicks();
     Uint32 _gl_ms = 0, _scan_ms = 0;
+    cover_index_reset();
     z4s_lib->ngames = 0;
     DIR *d = opendir(P.rom_root);
     if (!d) return;

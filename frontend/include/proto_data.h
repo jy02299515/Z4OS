@@ -30,6 +30,7 @@ void add_disc_dir(const char *sysdir, const char *sys, const char *dname);
 void add_game(const char *sysdir, const char *sys, const char *fname);
 void add_game_dir(const char *sysdir, const char *sys, const char *dname);
 void add_game_ex(const char *sysdir, const char *sys, const char *fname, int check_size);
+void add_game_scan(const char *sysdir, const char *sys, const char *fname, int have_size, long long size);
 extern const unsigned short GBK_UNI[23940];
 int utf8_valid(const char *s);
 void utf8_display(const char *in, char *out, size_t n);

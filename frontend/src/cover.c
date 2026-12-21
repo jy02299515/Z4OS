@@ -1,5 +1,6 @@
 /* cover —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
+#include "cover_index.h"
 
 /* 封面缓存 + 占位图池（原 app.c 全局 → cover.c 私有；color_apply 调 cover_cache_reset） */
 static Cover covc[COV_CACHE];
@@ -52,7 +53,8 @@ const char *cover_pool_path(const char *key)
 /* 一次性预热：给所有游戏生成封面缩略图（Z4OS_WARM_COVERS=1 时调用） */
 
 
-/* 按需查找游戏自带封面：<目录>/media/<名字>.png|jpg、images/、同目录 */
+/* 按需查找游戏自带封面：<目录>/media|images|covers|同目录/<名字>.png|jpg。
+ * 走 cover_index 内存索引（目录只扫一次），不会每帧对 FAT 做 access()。 */
 int cover_find(const Game *g, char *out, size_t n)
 {
     if (!g || !out || n < 8) return 0;
@@ -64,16 +66,7 @@ int cover_find(const Game *g, char *out, size_t n)
     snprintf(base, sizeof(base), "%s", g->rom + (slash - dir) + 1);
     char *dot = strrchr(base, '.');
     if (dot) *dot = 0;
-    const char *subs[] = { "media", "images", "", NULL };
-    const char *exts[] = { ".png", ".jpg", NULL };
-    for (int i = 0; subs[i]; i++)
-        for (int k = 0; exts[k]; k++) {
-            if (subs[i][0])
-                snprintf(out, n, "%s/%s/%s%s", dir, subs[i], base, exts[k]);
-            else
-                snprintf(out, n, "%s/%s%s", dir, base, exts[k]);
-            if (access(out, R_OK) == 0) return 1;
-        }
+    if (cover_index_lookup(dir, base, out, n)) return 1;
     out[0] = 0;
     return 0;
 }
