@@ -1,0 +1,9 @@
+[Unit]
+Description=Z4OS late diagnostics snapshot (dmesg to /boot)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/z4os-latediag.sh
+
+[Install]
+WantedBy=multi-user.target

@@ -45,6 +45,7 @@ find_evdev() {
 }
 GAMEPAD=$(find_evdev joypad || echo "")
 [ -n "$GAMEPAD" ] || GAMEPAD=$(find_evdev gamepad || echo "")
+[ -n "$GAMEPAD" ] || GAMEPAD=$(find_evdev joystick || echo "")
 [ -n "$GAMEPAD" ] || GAMEPAD=/dev/input/event2
 POWER=$(find_evdev pwrkey || echo /dev/input/event0)
 VOLUME=$(find_evdev adc-keys || find_evdev keys || echo "")

@@ -1356,3 +1356,16 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **验证**：真 55 卡（NGP45H）：**19,413 games**，冷扫 **3,777ms**（gamelist 310ms/目录 3162ms），热扫 1,442ms，无截断；FC 4177 全扫到（SFC 4732/MD 3815/GBC 2122/街机 2120/GBA 2019/…）。合成 FAT32 3404 ROM+4500 条 1.27MB gamelist：旧版 >25s 未完成 → 最终 377–534ms；无 image 场景 115ms。`make test` + SAN 全过。
 - **产物**：`apps/frontend/z4os-ui` md5 `79f175d64fc814e23a92781806cd59bc`（470,200B）；已部署 NGP45H(.156) & AIS(.143)（旧版 `.bak.0322`/.bak.0325`）。未发版。
 - 详见 `其他工作区/Z4OS-XF55H-ROM扫描修复-20261222.md`。
+
+
+### 未发布（2026-12-22 04:35）— 系统侧 2026-12-22 交接包合入（v69–v71）+ 修复 system/build 未入库
+
+- 来源：`Z4OS-给前端-系统侧已就绪-2026-12-13.md` 末尾 04:20 新交接包 `z4os-system-20261222.tar.gz`（2,546,176B / 379 条目，sha256 `48b98522f70ca29392d119bced2caada6e0494ff516822d9c3427ee829288e73`；preflight 6/6 全过）。
+- 合入内容（v69–v71）：
+  - `system/board/z4os/src/z4os-inputnorm.c` + `.service`（AIS 输入归一化；v71 grab 后 unlink 物理 event/js、退出/重启 mknod 恢复；与系统侧 WSL 源 md5 `959be6e9…` 一致）；`z4os-platform.sh` 加 joystick 匹配（md5 `7a9df436…`）；`z4os-frontend.service` After/Wants inputnorm
+  - `z4os-dtbselect` + `dtbselect.ps1`；extlinux 三 LABEL（ngp45h / pocket-ais / xf55h）
+  - XF55H 支持：`10-z4os-zt9101.link`、`z4os-wifimod.sh`（按机型 USB/SDIO/zt9101）、wifi sleep hook 改 `nowait`
+  - `z4os-latediag`、`30-image.sh` data seed（frontend.cmd/frontend.mode）、`61-rootfs-inject.sh`、`88/89` 构建脚本、`env.sh` 等
+  - AIS 音频 DTS 修复已在系统侧源树（v69 起），本仓库 system/ 仅含板级脚本/文档（内核源在 sources.lock 固定）；无 99-z4os-inputnorm.rules（v71 已撤）
+- **修复 `.gitignore`**：根 `build/` 规则把 `system/build/` 整个吞了（旧仓库一直没有跟踪系统构建脚本，含 30-image/61/88/89 等；系统侧 preflight 也没发现）。加 `!system/build/` + `!system/build/**` → 包内文件 0 个被忽略；本次一并补入 `system/build/` 全部脚本（共 59 文件变更/新增，+4063/-13）。
+- 未改 frontend/；README/THIRD-PARTY/CONTRIBUTING/LICENSE/.github 与仓库一致（无 diff）。**未发版**（v0.3.3 tag 仍 `d2618f5`）。

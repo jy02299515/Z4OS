@@ -20,15 +20,14 @@ log() {
 case "$1" in
     pre)
         log "pre $2: 卸载 aic8800 驱动"
-        modprobe -r aic8800_fdrv_usb 2>/dev/null
-        modprobe -r aic_load_fw_usb 2>/dev/null
+        for m in aic8800_fdrv_usb aic_load_fw_usb aic8800_fdrv aic8800_bsp aic8800_btlpm; do
+            rmmod "$m" 2>/dev/null
+        done
         ;;
     post)
-        log "post $2: 重载 aic8800 驱动"
+        log "post $2: 按机型重载 aic8800 驱动 (z4os-wifimod nowait)"
         sleep 0.5
-        modprobe aic_load_fw_usb 2>/dev/null
-        sleep 0.3
-        modprobe aic8800_fdrv_usb 2>/dev/null
+        /usr/bin/z4os-wifimod.sh nowait
 
         # 等 wlan0 出现（最多 6 秒）
         i=0

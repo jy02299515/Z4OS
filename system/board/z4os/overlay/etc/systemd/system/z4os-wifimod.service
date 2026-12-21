@@ -1,0 +1,12 @@
+[Unit]
+Description=Z4OS WiFi module loader (AIC8800 SDIO/USB autodetect)
+After=systemd-modules-load.service
+Before=z4os-wifi.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/z4os-wifimod.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

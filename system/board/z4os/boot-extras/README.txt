@@ -26,3 +26,13 @@ Z4OS 启动卡说明
 4) 排障
    系统把启动报告写到本目录的 z4os-boot.log（每次启动覆盖）。
    起不来时把卡插电脑读这个文件即可。
+
+5) 换机型（DTB 选择）
+   同一张卡可以启动多个机型（NGP45H / Pocket AIS）。默认机型写在
+   extlinux/extlinux.conf 的 DEFAULT 行。设备树都在 /dtbs/ 里。
+
+   掌机上（SSH 或串口）：
+       /boot/dtbselect              （或 rootfs 里的 z4os-dtbselect）
+   Windows 电脑（插卡后）：
+       powershell -ExecutionPolicy Bypass -File .\dtbselect.ps1
+   按提示输入编号即可，重启生效。选择器只改 DEFAULT 一行。

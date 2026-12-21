@@ -62,3 +62,7 @@ frontend/tools/git.sh
 # 完整版仓库（v0.3.0 起）：apps/ 应用区随仓库分发（第三方二进制按各自许可见 legal/）
 !apps/
 !apps/**
+
+# 例外：system/build/ 是系统构建脚本（源码），不能被上面的 build/ 规则吞掉
+!system/build/
+!system/build/**

@@ -1,7 +1,7 @@
 [Unit]
 Description=Z4OS frontend supervisor (kiosk)
-After=local-fs.target sound.target z4os-audio.service
-Wants=z4os-audio.service
+After=local-fs.target sound.target z4os-audio.service z4os-inputnorm.service
+Wants=z4os-audio.service z4os-inputnorm.service
 [Service]
 Type=simple
 StandardOutput=journal

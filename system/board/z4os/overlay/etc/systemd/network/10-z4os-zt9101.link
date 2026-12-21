@@ -1,0 +1,9 @@
+# Z4OS: XF55H 的 ZT9101 USB WiFi 被 systemd predictable naming 改名成 wlu1
+# （wlan + USB path）→ z4os-wifi/z4wifi 找 wlan0 找不到。按驱动强制保持 wlan0。
+[Match]
+Driver=zt9101_ztopmac_usb
+OriginalName=wlan0
+
+[Link]
+Name=wlan0
+NamePolicy=keep
