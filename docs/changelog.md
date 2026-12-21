@@ -1209,6 +1209,15 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+## v0.3.4（2026-12-22）— 多机型 Pocket AIS + XF55H 基础支持 + 大 ROM 卡扫描修复 + 系统侧 v69–v71
+
+- **多机型 Pocket AIS**：z4run/z4os-volkeyd/eMMC 工具/4 个 z4vmouse launcher 改读 platform.json input.*（不再写死 eventN）；eMMC 工具兼容 V67 紧凑 3.77GiB TF GPT；AIS 音频 DTB 修复（rk817 声卡注册、双扬声器 stereo）；AIS 输入归一化 v71（隐藏物理 event/js → SDL 单手柄；17 键+4 轴实机验证）；data seed frontend.cmd/mode；dtbselect/三 LABEL；XF55H DTB/zt9101/wifimod。
+- **XF55H 大 ROM 卡扫描**：parse_gamelist 全量+动态 GLent+排序二分；cover_index 目录索引替代 16× FAT access；d_type 免 stat/gamelist 命中零 stat；xml_tag 有界；games 动态（上限 65536，BSS 2.19MB）→ 真 55 卡 19,413 games 冷 3.78s / 热 1.44s，无截断（旧 ~2m47s）。
+- **系统侧 2026-12-22 交接包（v69–v71）**：合入 system/（inputnorm、platform.sh joystick、dtbselect、xf55h、zt9101、wifimod、data seed、latediag、audio DTS 源等）；修复 .gitignore `build/` 误吞 `system/build/`，补回全部系统构建脚本。
+- **版本/产物**：`z4os-ui` md5 `8f6c92051d5a5ee8704f48b5405b5e6f`（470,200B）；`z4run` `ec2e25d7…`；`z4os-volkeyd` `98584780…`；eMMC 工具 `46e6740d…`；`make test`+SAN 全过。
+- **未实现/已知**：XF55H 旋转（竖屏横用，待定 Weston/labwc/SDL KMSDRM 方案）；全局音量 OSD 仅前端/z4run；AIS 虚拟手柄无 FF、WiFi MAC 随机/IP 每次变；PortMaster 无 ROM 卡报错；AIS 单卡槽无 ROM 卡（真游戏内按键待验）。
+- 详见 `docs/release-notes-v0.3.4-short.md`。
+
 ## v0.3.3（2026-12-20）— 音量键统一 + 显示/UTF-8 修复 + DC/Saturn 修复 + eMMC 工具 + V56 挂载修复
 
 - **新功能：ROM 卡 APPS「eMMC 工具」**（`apps/emmc-install/`，入口 label=eMMC 工具；纯 C + SDL2 KMSDRM；生产 md5 `8551f16a…`）：主界面三选项——写入系统到 EMMC（TF Z4OS 全量克隆 + 整盘回读 + GPT 重建；eMMC ≥3776MiB，大容量按实际 GPT 适配/多余空间不分区；真机写入 331,980ms + 冷启动成功）、备份 EMMC 系统到 ROM 卡（通用整盘 raw 镜像，任意原 EMMC 系统/布局，不解析 GPT；`/media/roms/EMMC-BACKUP/emmc-system.img` + `.info` v2；tmp→回读 SHA-256→元数据→成功才替换旧备份）、还原备份系统（先校验 SHA-256；要求容量==备份；整盘 raw 写回；回读整盘 SHA-256==备份）。保护：TF 身份/GPT 校验、eMMC 未占用 + O_EXCL、AC 三处检查+监控、双确认+按住 A 1.5s、锁、冻结/解冻、父子 PDEATHSIG、失败绝不报成功。实测：备份 PASS（445,824ms，sha `acdb4dd1…`）、还原 PASS（写 338,263ms，`RESTORE_SUCCESS`，独立 sha256 eMMC==备份，GPT 4 分区不变）。限制：单槽/同容量还原/不含 boot0,1/备份大小=eMMC 容量/须 TF 启动。
@@ -1330,7 +1339,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **未尽**：v0.3.3 未发版（等用户）；还原后未重复拔 TF 冷启动（SHA 一致，冷启动已 12-19 23:24 验证）。
 
 
-## 未发布（v0.3.3 之后，2026-12-22）— 多机型 Pocket AIS 对接（V67 输入归一化）
+## v0.3.4 内容明细（2026-12-22；原「未发布」段）
 
 - **系统侧 V67**（v64 起）：`z4os-inputnorm.service` 按 DT model 把 Pocket AIS 的 `rk3562-joystick` 归一化成规范虚拟手柄 `retrogame_joypad`（与 NGP45H 同键码/17 键/id/轴；AIS 上 event3）+ `z4os-keys`（KEY_ESC 返回键，event4）；ABS_Z/RZ→BTN_TL2/TR2（60%/40% 迟滞）；704→KEY_ESC；NGP45H 不匹配 profile → idle。`z4os-platform.sh` 已加 `joystick` 匹配；AIS `platform.json`：gamepad=event3、power=event0、volume=event1。**`z4os-ui` 无需改代码**（返回键经 SDL SDLK_ESCAPE→go_back；L2/R2 归一化为 312/313；路径读 platform.json）。
 - **前端侧适配**（按 `Z4OS-给前端-Pocket AIS与多机型-20261222.md` / 平台接口约定 §25 "直读 evdev 的工具也用 platform.json 路径，不要写死 eventN"）：
@@ -1342,7 +1351,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - 未做/注意：仓库 `system/` 仍是 V56（V67 的 inputnorm/platform.sh/wifi/dtbselect 等系统侧改动未同步进本仓库；待系统侧同步）；AIS 真机尚未实测本侧（当前只有 NGP45H V67）；SDL 同时枚举物理 grabbed + 虚拟手柄需 AIS 实测；AIS 虚拟手柄无 FF（震动缺失，已知缺口）。**未发版**（待后续 v0.3.4 / 系统侧一起）。
 
 
-### 未发布（2026-12-22 03:28）— XF55H 大 ROM 卡扫描修复（FAT32 / 19k games）
+### 2026-12-22 03:28）— XF55H 大 ROM 卡扫描修复（FAT32 / 19k games）
 
 - **现象**：55 的 EEROMS vfat(FAT32) 卡启动扫描 ~2m47s、FC 看似没扫完；`MAX_GAMES=16384` 时截断。
 - **根因**：`parse_gamelist` 256 条/1MB 上限；`add_game_ex` 每游戏 16 次 FAT `access()`；`GLent[256]`；`xml_tag` 对缺失 `<image>` 无界 `strstr`（O(N²)）；`scan_sys_dir`+`add_game_ex` 双 `stat`；`MAX_GAMES` 太小；`cover_index` 空索引缓存 bug。
@@ -1358,7 +1367,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - 详见 `其他工作区/Z4OS-XF55H-ROM扫描修复-20261222.md`。
 
 
-### 未发布（2026-12-22 04:35）— 系统侧 2026-12-22 交接包合入（v69–v71）+ 修复 system/build 未入库
+### 2026-12-22 04:35）— 系统侧 2026-12-22 交接包合入（v69–v71）+ 修复 system/build 未入库
 
 - 来源：`Z4OS-给前端-系统侧已就绪-2026-12-13.md` 末尾 04:20 新交接包 `z4os-system-20261222.tar.gz`（2,546,176B / 379 条目，sha256 `48b98522f70ca29392d119bced2caada6e0494ff516822d9c3427ee829288e73`；preflight 6/6 全过）。
 - 合入内容（v69–v71）：

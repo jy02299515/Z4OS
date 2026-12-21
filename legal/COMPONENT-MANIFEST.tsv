@@ -1,9 +1,12 @@
 component	path	version	license	upstream_or_source	notes
-Z4OS frontend	apps/frontend/z4os-ui	0.3.3	GPL-3.0	https://github.com/jy02299515/Z4OS	本项目代码；源码即本仓库根目录
-z4run	apps/frontend/z4run	0.3.3	GPL-3.0	https://github.com/jy02299515/Z4OS	本项目代码；libretro 宿主
-z4watch/z4inject/z4perf 等	apps/frontend/	0.3.3	GPL-3.0	https://github.com/jy02299515/Z4OS	本项目工具
-z4os-volkeyd	apps/frontend/z4os-volkeyd	0.3.3	GPL-3.0	https://github.com/jy02299515/Z4OS	全局音量键 daemon（唯一读 event2；连发；写 /data/config/volume）
-Z4OS eMMC 工具	apps/emmc-install/z4os-emmc-install	0.3.3	GPL-3.0	https://github.com/jy02299515/Z4OS	ROM 卡 APPS：写入系统到 eMMC / 备份原 EMMC 到 ROM 卡 / 还原备份（纯 C + SDL2 KMSDRM；已真机验收）
+Z4OS frontend	apps/frontend/z4os-ui	0.3.4	GPL-3.0	https://github.com/jy02299515/Z4OS	本项目代码；源码即本仓库根目录
+z4run	apps/frontend/z4run	0.3.4	GPL-3.0	https://github.com/jy02299515/Z4OS	本项目代码；libretro 宿主；读 platform.json input.gamepad
+z4watch/z4inject/z4perf 等	apps/frontend/	0.3.4	GPL-3.0	https://github.com/jy02299515/Z4OS	本项目工具
+z4os-volkeyd	apps/frontend/z4os-volkeyd	0.3.4	GPL-3.0	https://github.com/jy02299515/Z4OS	全局音量键 daemon（唯一读 platform.json input.volume；连发；写 /data/config/volume）
+Z4OS eMMC 工具	apps/emmc-install/z4os-emmc-install	0.3.4	GPL-3.0	https://github.com/jy02299515/Z4OS	ROM 卡 APPS：写入系统到 eMMC / 备份原 EMMC 到 ROM 卡 / 还原备份（纯 C + SDL2 KMSDRM；已真机验收；兼容 V67 紧凑 GPT；输入读 platform.json）
+z4os-inputnorm	system/board/z4os/src/z4os-inputnorm.c	0.3.4	GPL-3.0	https://github.com/jy02299515/Z4OS	Pocket AIS 输入归一化：rk3562-joystick → 虚拟 retrogame_joypad + z4os-keys（v71 隐藏物理 event/js，退出/重启 mknod 恢复）
+z4os-dtbselect	system/board/z4os/src/z4os-dtbselect.c	0.3.4	GPL-3.0	https://github.com/jy02299515/Z4OS	机型（DTB）选择器：改 extlinux DEFAULT（ngp45h / pocket-ais / xf55h）
+z4os-wifimod / platform / latediag	system/board/z4os/scripts/	0.3.4	GPL-3.0	https://github.com/jy02299515/Z4OS	按机型 WiFi 驱动(USB/SDIO/zt9101)、platform.json、启动诊断脚本
 PPSSPP	apps/emulators/psp/ppsspp-gles	随包（自编 SDL2/GLES）	GPL-2.0-or-later	https://github.com/hrydgard/ppsspp	本地构建；脚本 frontend/build-ppsspp-gles.sh；源码按 SOURCE-OFFER
 ARMSX2	apps/emulators/ps2/squashfs-root	3.0.3	GPL-3.0	https://github.com/ARMSX2/ARMSX2	ARMSX2（PCSX2 衍生）；AppImage 解包；Vulkan 稳定性处理见 docs/
 malisx2 Vulkan 驱动	apps/emulators/ps2/malisx2/0.7.0	0.7.0	见该目录 MANIFEST.json/SHA256SUMS	malisx2 上游（bmdhacks）	ARMSX2 3.0.3 所需；随 ARMSX2 分发
