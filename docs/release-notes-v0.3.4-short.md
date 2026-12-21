@@ -30,7 +30,7 @@ v0.3.3 之后的**跨机型 + 性能**版本（无破坏性接口变更）。
 
 - 源码/完整版仓库：main 到 **`v0.3.4`**；Release 资产 `z4os-v0.3.4.tar.gz` / `z4os-v0.3.4.zip`；系统镜像 `z4os-20261222-v71.img`（三 LABEL：ngp45h/pocket-ais/xf55h）。
 - 只升级现有设备：
-  1. `/apps/frontend/z4os-ui` → **`8f6c92051d5a5ee8704f48b5405b5e6f`**（470,200B，0.3.4）
+  1. `/apps/frontend/z4os-ui` → **`6b90e6f4eeee677fdd1594865ec1d9d9`**（470,200B，0.3.4）
   2. `/apps/frontend/z4run` → `ec2e25d71a1fd0a340c01bcc50851a2d`（185,584B）；`z4os-volkeyd` → `98584780b99e615e3940aaecbd253346`（18,576B）；eMMC 工具 → `46e6740dc10e1d78cbdef490edaee3c0`（116,136B）；4 个 z4vmouse launcher 同步
   3. `/apps/assets/legal/about.txt` → `Z4OS 0.3.4`；`systemctl restart z4os-frontend`
   4. 系统侧需 v69+（AIS 音频/输入归一化/XF55H/data seed）；v71 镜像已含；V67 紧凑 GPT 旧镜像也可用 eMMC 工具新二进制

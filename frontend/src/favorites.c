@@ -68,7 +68,7 @@ void fav_toggle_focused(void)
         nfav--;
         toast_set("已取消收藏");
     } else if (nfav < fav_cap()) {
-        snprintf(favs[nfav++], 300, "%s", z4s_lib->games[gi].rom);
+        ccpy(favs[nfav++], 300, z4s_lib->games[gi].rom);
         toast_set("已收藏");
     } else {
         char msg[64];

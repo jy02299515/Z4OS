@@ -355,9 +355,16 @@ static void add_game_commit(const char *sysdir, const char *sys, const char *fna
         if (z4s_lib->glent[gi].img[0]) {
             if (z4s_lib->glent[gi].img[0] == '/')
                 ccpy(g->img, sizeof(g->img), z4s_lib->glent[gi].img);
-            else
-                snprintf(g->img, sizeof(g->img), "%s/%s", sysdir,
-                         z4s_lib->glent[gi].img[0] == '.' ? z4s_lib->glent[gi].img + 2 : z4s_lib->glent[gi].img);
+            else {
+                const char *rel = z4s_lib->glent[gi].img[0] == '.' ? z4s_lib->glent[gi].img + 2
+                                                                 : z4s_lib->glent[gi].img;
+                size_t dl = strlen(sysdir);
+                if (dl + 1 < sizeof(g->img)) {
+                    memcpy(g->img, sysdir, dl);
+                    g->img[dl] = '/';
+                    ccpy(g->img + dl + 1, sizeof(g->img) - dl - 1, rel);
+                }
+            }
         }
     }
     if (!g->img[0]) {

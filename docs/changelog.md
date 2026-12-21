@@ -1214,7 +1214,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **多机型 Pocket AIS**：z4run/z4os-volkeyd/eMMC 工具/4 个 z4vmouse launcher 改读 platform.json input.*（不再写死 eventN）；eMMC 工具兼容 V67 紧凑 3.77GiB TF GPT；AIS 音频 DTB 修复（rk817 声卡注册、双扬声器 stereo）；AIS 输入归一化 v71（隐藏物理 event/js → SDL 单手柄；17 键+4 轴实机验证）；data seed frontend.cmd/mode；dtbselect/三 LABEL；XF55H DTB/zt9101/wifimod。
 - **XF55H 大 ROM 卡扫描**：parse_gamelist 全量+动态 GLent+排序二分；cover_index 目录索引替代 16× FAT access；d_type 免 stat/gamelist 命中零 stat；xml_tag 有界；games 动态（上限 65536，BSS 2.19MB）→ 真 55 卡 19,413 games 冷 3.78s / 热 1.44s，无截断（旧 ~2m47s）。
 - **系统侧 2026-12-22 交接包（v69–v71）**：合入 system/（inputnorm、platform.sh joystick、dtbselect、xf55h、zt9101、wifimod、data seed、latediag、audio DTS 源等）；修复 .gitignore `build/` 误吞 `system/build/`，补回全部系统构建脚本。
-- **版本/产物**：`z4os-ui` md5 `8f6c92051d5a5ee8704f48b5405b5e6f`（470,200B）；`z4run` `ec2e25d7…`；`z4os-volkeyd` `98584780…`；eMMC 工具 `46e6740d…`；`make test`+SAN 全过。
+- **版本/产物**：`z4os-ui` md5 `6b90e6f4eeee677fdd1594865ec1d9d9`（470,200B）；`z4run` `ec2e25d7…`；`z4os-volkeyd` `98584780…`；eMMC 工具 `46e6740d…`；`make test`+SAN 全过。
 - **未实现/已知**：XF55H 旋转（竖屏横用，待定 Weston/labwc/SDL KMSDRM 方案）；全局音量 OSD 仅前端/z4run；AIS 虚拟手柄无 FF、WiFi MAC 随机/IP 每次变；PortMaster 无 ROM 卡报错；AIS 单卡槽无 ROM 卡（真游戏内按键待验）。
 - 详见 `docs/release-notes-v0.3.4-short.md`。
 
