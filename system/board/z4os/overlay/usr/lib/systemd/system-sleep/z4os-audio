@@ -1,0 +1,22 @@
+#!/bin/sh
+# 2026-12-23: resume 后恢复音频
+# 现象：suspend 前在播的 PCM 在 resume 后仍 state=RUNNING（owner pipewire），
+#       pipewire 报 xrun 但无声；/proc/asound/cards、mixer Playback Path=SPK 都在。
+# 对策：resume 后重启 pipewire/wireplumber，重放 mixer/音量。
+LOG=/data/logs/sleep-hook.log
+log() { [ -d /data/logs ] && echo "$(date '+%F %T') $*" >> "$LOG" 2>/dev/null; }
+
+case "$1" in
+    post)
+        log "post $2: restart pipewire/wireplumber (audio resume fix)"
+        sleep 1
+        systemctl restart pipewire.service >/dev/null 2>&1
+        systemctl restart wireplumber.service >/dev/null 2>&1
+        sleep 1
+        systemctl restart z4os-audio.service >/dev/null 2>&1
+        /usr/bin/z4os-audio apply >/dev/null 2>&1
+        /usr/bin/z4os-volume apply >/dev/null 2>&1
+        log "post $2: audio restarted"
+        ;;
+esac
+exit 0

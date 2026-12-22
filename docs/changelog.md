@@ -1209,6 +1209,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+## v0.3.6（2026-12-23）— 统一 OSD（常驻 daemon + IPC）+ v0.3.6 UI + 系统 v82（AIS 待机漂移死区、恢复音频修复）
+
+- **统一 OSD**：一个常驻 `z4os-osd` daemon + Unix socket IPC，UI/z4run/z4watch 共用；自动监听音量、手动 `bright N`（自动亮度关联按用户要求暂移除）、即时存/读档 toast；300×58 紧凑卡、字号绝对像素+墨迹居中、flock 单实例、UI 动态回退、调试路径去双显。用户已实机按键确认 OSD（含 z4run 实体 SELECT+L2/R2 存/读档 toast）正常。
+- **系统 v82**：`z4os-idle` EV_ABS 死区 `|value|<=100`（hat 轴非0仍算、EV_KEY/REL语义保留）修 AIS 摇杆微漂移导致待机不关屏；新增 `z4os-audio` sleep hook，resume 后重启 PipeWire/WirePlumber/z4os-audio.service 并重放 audio/volume，修挂起恢复后无声。
+- **版本/验证**：0.3.6 UI/about/legal/manifest 全 bump；UI 470,488B MD5 `e05139de2adc441f21b7448199a80d8e`（aarch64，三台部署确认关于页显示0.3.6）；apps载荷421,963,606B（含z4os-osd49,896B、z4run186,176B、z4watch18,664B）；v82 clean镜像304,129,950B紧凑（raw sha `090e1f7f…`、boot无wpa.conf）。Docker host 0 warnings/普通+SAN全过；前台三机验证+用户按键实测通过；系统 preflight6/6。`v0.3.5` tag/Release未动。
+- 详见 `docs/release-notes-v0.3.6-short.md`；OSD/系统v82逐项明细见下文。
+
 ## v0.3.5（2026-12-23）— 全机型 sway + PPSSPP 2.0.2（SDL3/Wayland）+ 系统 v72–v78 + 源码/制品分离发行
 
 - **多机型显示栈**：v74–v78 合入 sway 三机支持（buildroot `sway`、supervisor sway 栈、platform.json 逻辑屏/native/rotation/video_modes、`z4os-sway` 按 DT rotation 设 transform、`z4os-splash` 启动图按 DT rotation 绘制）。XF55H 横屏 1280×720/transform 90；AIS、NGP45H 1024×768/normal，三台 UI 均 wayland/opengles2。
@@ -1457,7 +1464,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **状态**：未发下一版 tag/Release（等用户确认）；未改版本号；未上传附件。
 - **发布镜像修正（2026-12-23 05:04）**：开发期 v78 通用/hybrid 镜像的 boot 分区带入测试 `wpa.conf`（含 WiFi SSID/PSK），严禁发布；系统侧已删除两者并重打 clean `z4os-20261223-v79.img`（3,959,422,976B，SHA-256 `20f407894094a9f815db0fa9ed60db11698377b9cc246eab9430a865c9691436`，rootfs/initramfs/DTB不变，boot仅 `wpa.conf.example`、无 `wpa.conf`）。此前本地 v78 紧凑候选（2faa87f5…）已作废并从WSL/G artifacts彻底删除；v0.3.5只发布 clean v79 的紧凑镜像（`z4os-20261223-v79.img.zst` 304,128,210B，SHA-256 `bdc4fbd22856b45467968ee187a678dd11423997c70a43bda7294190d2df599e`）。v78交接包/源码仍有效，无需重交。
 
-### 未发布（v0.3.5 之后，2026-12-23）— 统一 OSD 最终版：常驻 daemon + IPC、紧凑字号/墨迹居中、flock 与动态回退（v0.3.6 候选）
+### v0.3.6 内容明细（2026-12-23）— 统一 OSD 最终版：常驻 daemon + IPC、紧凑字号/墨迹居中、flock 与动态回退
 
 - **统一方案/提交历史**：按用户要求把四套 OSD 收敛为一个全局 `z4os-osd` 守护。`ea6dee2` 是 per-session 初版（只作历史保留）；`2b02302` 重写为常驻 daemon + IPC（统一初稿）；本 follow-up 按用户实机反馈修正字号/排版，并完成仓库 review 的 flock 单实例、UI 动态回退、调试路径去双显。最终树无 per-session fork/kill，覆盖 UI 音量、z4run 音量与即时存/读档提示、z4watch 独立模拟器/Moonlight/Port 等会话；KMS 回退仍用 UI/z4run 原 OSD。
 - **`frontend/z4os-osd.c`（699行）**：`--daemon` 常驻，Unix SOCK_STREAM `/run/z4os/osd.sock`（0666）。`listen_open()` 先 `flock(/run/z4os/osd.lock, LOCK_EX|LOCK_NB)` 再检查旧 socket，持锁至进程退出；第二实例打印 `another instance is already running (lock)` 并 rc=0 退出，不破坏原 daemon。**只自动监听 `/data/config/volume`**（volkeyd仍是唯一按键处理者）；**亮度 OSD 自动关联按用户 2026-12-23 要求暂移除**：不再轮询背光 sysfs 或 `/data/config/brightness`，调节亮度/idle 息屏亮屏不再自动弹亮度卡；保留手动 IPC `bright N`（`--send "bright 70"`）与 `--render-png --kind bright`，需要时再恢复关联。IPC 一行 `toast save_ok|load_ok|no_state|save_fail|load_fail` / `vol N` / `bright N`，toast 与音量卡可同屏；sway 断开/切换每200–250ms重试并扫描 `wayland-*` 重连。全屏透明 overlay layer（四边 anchors、exclusive_zone0、空 input region、keyboard none），不抢焦点/不挡输入。
@@ -1467,7 +1474,16 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **z4run**：启动 ensure并记 `g_osd_daemon`；`vol_poll()` 在 daemon 可用时不再画旧PNG；`state_feedback()` 把五种状态发 `toast <name>`，发送失败回退原PNG；原PNG资源/KMS路径保留。`Z4RUN_VOL_TEST` 调试路径也改为仅 `!(g_osd_daemon && osd_available())` 才 `vol_osd_show()`，不再双显。
 - **z4watch**：在 v0.3.5 基线只加 `osd_ensure_daemon()`；无 per-session osd_start/osd_stop/信号回收/每游戏子进程。daemon 由 UI/游戏会话 ensure，跨切换存活或由新会话重新 ensure。
 - **构建/协议/环境**：`frontend/Makefile` 的 `osd`/`dev-osd`/`dev-z4watch` 加 `-Iinclude`（`osd` 仍不进`all`）；`frontend/osd/*` 7文件协议不变（wlr-layer-shell v1 / xdg-shell1.39，MIT，`.gitattributes` vendored）。CI apt 增 `libwayland-dev libcairo2-dev libpango1.0-dev` 并显式 `make -C frontend osd` 纳入同一0警告门禁；Dockerfile/默认run同依赖/构建，docker README/CONTRIBUTING同步；legal manifest 有协议来源行及本项目 `z4os-osd` 组件。
-- **载荷（ignored，最终已部署三台，均aarch64）**：`apps/frontend/z4os-ui` 470,488B MD5 `8def25f3b767c67b6e1502e5848548dd`；`z4run` 186,176B MD5 `dcba1a4104a678c5897dcc0a30b449e1`；`z4watch` 18,664B MD5 `5ffc3fbf5037a80080375451717918a7`（未变）；`z4os-osd` 49,896B MD5 `ba82254b6f08c6321bb6eefbeb8e1783`。`apps-payload.txt` 仅增 `apps/frontend/z4os-osd`（4,004项，missing0）；白名单无新备份泄漏；被取代的初版/旧字号二进制（e30d2e21/addf0641/fc2d9b3d/9fbeef11/ad385005…）不进入最终候选。
-- **验证**：前端 host make/make osd 0 warnings、普通+SAN单测通过；交叉 `make dev`/`dev-z4run`/`dev-z4watch`/`dev-osd` 0 warnings且md5与部署一致；三台第二daemon实例均lock退出0、原daemon存活ppid1。XF55H：UI音量58紧凑单卡300×58、字15px墨迹居中不压蓝条不碰动作条，`--send toast load_ok`顶部正常；PSP z4watch toast/vol正常；GBA z4run音量58仅统一卡且toast save_ok正常、旧PNG不双显。AIS/NGP1024×768 UI紧凑单卡正常（NGP无卡未跑游戏）。仓库侧独立Docker重建最终版0编译警告/普通+SAN全过、host `--render-png`音量58与save_ok成功；移除自动亮度后前端三台背光变化osd.log不变、手动`--send "bright 70"`仍显示亮度卡、音量自动58正常，仓库再次独立Docker编译/单测通过。移除自动亮度后的前端最终候选421,963,612B/4,004成员，解包四aarch64二进制与共享apps逐一相同。
-- **已知限制/未验**：未实际按硬件音量键（用 `z4os-volume set` 写同一volume文件，volkeyd未改）；**z4run实体SELECT+L2/R2即时存/读档热键未自动注入**（`--send`已验daemon渲染、state_feedback已接osd_send，需用户实机按键确认）；NGP45H无卡未跑游戏会话；KMS/非sway保留UI/z4run旧OSD、z4watch无OSD；UI其它内嵌toast未统一；无淡入淡出/静音图标；亮度 OSD 自动关联暂移除，保留手动 `bright N`/预览；音量自动监听正常。代码review的flock竞态、UI动态回退、调试路径双显均已解决。
-- **状态**：最终统一 OSD follow-up（v0.3.6候选），未bump版本号/未打tag/未上传OSD制品；v0.3.5 tag/Release不动。正式v0.3.6需用户确认后做版本号bump/重建UI与release notes/tag上传。
+- **载荷（v0.3.6发布apps，ignored，三台已部署，均aarch64）**：`apps/frontend/z4os-ui` 470,488B MD5 `e05139de2adc441f21b7448199a80d8e`（0.3.6重建版）；`z4run` 186,176B MD5 `dcba1a4104a678c5897dcc0a30b449e1`；`z4watch` 18,664B MD5 `5ffc3fbf5037a80080375451717918a7`；`z4os-osd` 49,896B MD5 `ba82254b6f08c6321bb6eefbeb8e1783`；about MD5 `3a7c4146de9980a5bc5a3a94556be88a`。`apps-payload.txt` 仅增 `apps/frontend/z4os-osd`（4,004项，missing0）；白名单无新备份泄漏；被取代的初版/旧字号二进制（e30d2e21/addf0641/fc2d9b3d/9fbeef11/ad385005…）不进入最终候选。
+- **验证**：前端 host make/make osd 0 warnings、普通+SAN单测通过；交叉 `make dev`/`dev-z4run`/`dev-z4watch`/`dev-osd` 0 warnings且md5与部署一致；三台第二daemon实例均lock退出0、原daemon存活ppid1。XF55H：UI音量58紧凑单卡300×58、字15px墨迹居中不压蓝条不碰动作条，`--send toast load_ok`顶部正常；PSP z4watch toast/vol正常；GBA z4run音量58仅统一卡且toast save_ok正常、旧PNG不双显。AIS/NGP1024×768 UI紧凑单卡正常（NGP无卡未跑游戏）。仓库侧独立Docker重建最终版0编译警告/普通+SAN全过、host `--render-png`音量58与save_ok成功；移除自动亮度后前端三台背光变化osd.log不变、手动`--send "bright 70"`仍显示亮度卡、音量自动58正常，仓库再次独立Docker编译/单测通过。移除自动亮度后前端候选已核；v0.3.6正式apps为421,963,606B/4,004成员（含重建0.3.6 UI/about），预打包解包核验四aarch64二进制与共享apps一致。
+- **已知限制/未验**：用户2026-12-23反馈“OSD我按键实测过了，没问题”：音量/亮度 OSD 与 **z4run 实体 SELECT+L2/R2 即时存/读档 toast** 已经用户实机按键确认通过（自动测试未注入实体按键；此前 `--send` 已验 daemon 渲染、state_feedback 已接 osd_send；volkeyd未改）；NGP45H无卡未跑游戏会话；KMS/非sway保留UI/z4run旧OSD、z4watch无OSD；UI其它内嵌toast未统一；无淡入淡出/静音图标；亮度 OSD 自动关联暂移除，保留手动 `bright N`/预览；音量自动监听正常。代码review的flock竞态、UI动态回退、调试路径双显均已解决。
+- **发布**：统一 OSD 已作为 **v0.3.6** 的正式内容发布（UI/about/legal已 bump0.3.6，三台确认）；v0.3.5 tag/Release 保持不动。
+
+
+### v0.3.6 内容明细（2026-12-23）— 系统侧 v82 交接包（AIS 待机 EV_ABS 死区 + resume 音频恢复）
+
+- **包核验**：`z4os-system-20261223-v82.tar.gz` **2,553,304B / 384条目（291普通文件+93目录）**，SHA-256 `517f6f6379c497640153f606b3fb610fc72be5b5e382f7ee3adec043c4e8d8f9`，sidecar一致、无链接/越界。归档含 README/CONTRIBUTING/LICENSE/.github 等元数据副本，逐文件与 main 相同；真实变化仅：M `system/tools/z4os-idle.c`（100755→100644，+14/−1）、A `system/board/z4os/overlay/usr/lib/systemd/system-sleep/z4os-audio`（888B mode755）。v80/v81是中间态不发布。
+- **AIS 待机修复**：`z4os-idle` 仅对 `EV_ABS` 加摇杆死区 `|value|<=100`（值>100或<-100才active）；`ABS_HAT0X/Y` 非0仍算活动；EV_KEY算活动、EV_REL非0算、EV_SYN/MSC不算。修复 retrogame_joypad 偶发 ABS_RY=-108 等微小漂移被当 activity → AIS 待机不关屏/不挂起；用户实测漂移0~30最大50，死区100有裕量。
+- **待机恢复音频**：新增 `/usr/lib/systemd/system-sleep/z4os-audio`（/bin/sh）仅在 post 阶段：sleep1→`systemctl restart pipewire.service`→`restart wireplumber.service`→sleep1→`restart z4os-audio.service`→`/usr/bin/z4os-audio apply`→`/usr/bin/z4os-volume apply`；日志 `/data/logs/sleep-hook.log`；修 suspend 恢复后 PCM 仍 RUNNING、pipewire xrun 但无声。
+- **验证**：仓库侧 `preflight.sh` 6/6、sh -n/bash -n通过；host gcc旧/新仅原有两个告警（system返回/format-truncation，仅行号变化无新增），抑制旧告警后-Werror通过；`check-private --strict`/diff check通过。`system/scripts/preflight.sh`确认all。v82 raw3,959,422,976B SHA `090e1f7f24351d849da54140925edf8237d699c58f471a9c1db6be841dea882d`（WSL out）；rootfs MD5 f0880522cc6bbb2fa7e8dc37fab8ce6a、initramfs967e3580…、splashcc174a57…、DTB xf55h ef463711…/AIS f13bb973…/NGP805ea542…均与交接一致。独立mdir boot仅有wpa.conf.example，无wpa.conf。打包紧凑 `z4os-20261223-v82.img.zst` **304,129,950B SHA `5e06b08950731677fec20ff03327436ecc4ecc762ea7591676ec4cf4cd67059e`**，回读SHA与raw一致。仅发布通用v82，无hybrid/XF55H专属。
+- **已知**：充电时默认不挂起（suspend_on_ac=0设计）；XF55H按键归一化（摇杆±32767、L2/R2）是用户新交代后续项，不在本包。系统侧称v82正SSH推三台（AIS此前疑似挂起，唤醒后补推）；此部署动态不写入公开发布说明。

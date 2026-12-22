@@ -1,5 +1,5 @@
 /*
- * z4os-shell v0.3.5 — 前端骨架
+ * z4os-shell v0.3.6 — 前端骨架
  *
  * 契约要点（docs/平台接口约定.md v2）:
  *   - 读 /run/z4os/platform.json

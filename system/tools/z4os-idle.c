@@ -145,6 +145,7 @@ int main(void)
     long last = now_s();
     int suspended = 0;
 
+
     for (;;) {
         struct pollfd pfd[MAXFD];
         for (int i = 0; i < nifd; i++) {
@@ -159,7 +160,19 @@ int main(void)
                 if (!(pfd[i].revents & POLLIN)) continue;
                 struct input_event ev;
                 while (read(ifd[i], &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
-                    active = 1;   /* 任何输入事件都算活动 */
+                    if (ev.type == EV_KEY) {
+                        active = 1;
+                    } else if (ev.type == EV_REL) {
+                        if (ev.value != 0) active = 1;
+                    } else if (ev.type == EV_ABS) {
+                        /* 2026-12-23 摇杆死区：|value|<=100 视为中位噪声（AIS 的 ABS_RY 会偶发 -108 之类漂移）。
+                         * ABS_HAT0X/Y 是 ±1 的 d-pad，值为非 0 仍算活动。 */
+                        if (ev.code == ABS_HAT0X || ev.code == ABS_HAT0Y) {
+                            if (ev.value) active = 1;
+                        } else if (ev.value > 100 || ev.value < -100) {
+                            active = 1;
+                        }
+                    }
                 }
             }
         } else if (r < 0 && errno != EINTR) {
