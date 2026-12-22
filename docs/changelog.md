@@ -1419,5 +1419,5 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 - **根因**：旧设备二进制 `apps/frontend/z4watch` 写死 `/dev/input/event3`；AIS 的 gamepad 是 `event5`（event3 为音量键），导致走 z4watch 的独立模拟器收不到 SELECT(314)+START(315)；NGP45H gamepad=event3 不受影响。
 - **源码**：新增 tracked `frontend/z4watch.c`（从本地备份恢复并修改）；`frontend/Makefile` 的 `all` 加入 `z4watch`，新增 `z4watch` host 目标与 `dev-z4watch`（`-Werror`）。读 `/run/z4os/platform.json input.gamepad`，`Z4WATCH_DEVICE`/`Z4WATCH_PLATFORM_JSON` 可覆盖调试，失败回退 event3；314+315 → SIGTERM 子进程，3s 后 SIGKILL，并透传退出码。
-- **验证**：Docker host 干净重编译 `z4watch` 且 **0 warnings**，`make test` 与 `make test SAN=1` 全过；前端侧 host 合成 `input_event` 314 down+315 down 触发退出、平台路径解析选 event5、缺失回退 event3；AIS 部署后 `/proc/pid/fd` 确认监听 event5，合成事件验证 SIGTERM、frontend active 无残留；Entity Select+Start 实体按键待用户确认。GBA 走 z4run 自己的 combo，本次不改。
+- **验证**：Docker host 干净重编译 `z4watch` 且 **0 warnings**，`make test` 与 `make test SAN=1` 全过；前端侧 host 合成 `input_event` 314 down+315 down 触发退出、平台路径解析选 event5、缺失回退 event3；AIS 部署后 `/proc/pid/fd` 确认监听 event5，合成事件验证 SIGTERM、frontend active 无残留；用户已实测确认实体 Select+Start 退出恢复（GBA 等走 z4run 的路径本来就正常，未受影响）。NGP45H 当前离线未部署新 z4watch，旧 event3 版本本来可退，新二进制兼容待上线补部署。
 - **apps 产物（ignored，独立制品）**：`apps/frontend/z4watch` 新二进制 MD5 `e199b5abe71319f9bc9d918ca0d1cd02`（14,168B；旧 `a2adf1bf…` 备份 `.bak.0135`）；随下一次 `pack-apps` 发行制品携带，不提交进 Git。未发版。
