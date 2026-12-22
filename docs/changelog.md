@@ -1413,3 +1413,11 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **仓库验证**：`preflight.sh` 6/6；`bash -n z4os-wifi.sh` 通过；`.gitignore` 与仓库一致（`/apps/` 忽略、`system/build` 例外保留、44 个构建脚本仍跟踪）；无未跟踪非忽略文件；仅预期脚本+changelog，不改前端二进制/版本号/tag。
 - **v73 镜像/rootfs 独立复核**：v73 raw 镜像 3,959,422,976B / SHA-256 `a00f5dfccf821d20fc4d43b832d383a8170b6d471924d227983dab0d6c173f70`，与旁置 sha 一致；rootfs 313,368,576B / MD5 `03996a2d706fc0d74d7191b9a0b24f56`；DTB 仍 pocket-ais `f13bb973…` / xf55h `3d02d8d1…` / ngp45h `805ea542…`。系统侧报告 AIS 重启后固定 MAC 生效、IP 稳定；TF/eMMC p2 均 v73 rootfs。具体设备硬件地址、IP 与构建机绝对路径不入库。
 - **状态**：尚未发下一版 tag/Release（等用户确认）；仓库治理后的新制品流程仍适用，未上传任何新附件。
+
+
+### 未发布（v0.3.4 之后，2026-12-23）— fix(z4watch)：动态读 platform.json gamepad，修复多机型 Select+Start 退出
+
+- **根因**：旧设备二进制 `apps/frontend/z4watch` 写死 `/dev/input/event3`；AIS 的 gamepad 是 `event5`（event3 为音量键），导致走 z4watch 的独立模拟器收不到 SELECT(314)+START(315)；NGP45H gamepad=event3 不受影响。
+- **源码**：新增 tracked `frontend/z4watch.c`（从本地备份恢复并修改）；`frontend/Makefile` 的 `all` 加入 `z4watch`，新增 `z4watch` host 目标与 `dev-z4watch`（`-Werror`）。读 `/run/z4os/platform.json input.gamepad`，`Z4WATCH_DEVICE`/`Z4WATCH_PLATFORM_JSON` 可覆盖调试，失败回退 event3；314+315 → SIGTERM 子进程，3s 后 SIGKILL，并透传退出码。
+- **验证**：Docker host 干净重编译 `z4watch` 且 **0 warnings**，`make test` 与 `make test SAN=1` 全过；前端侧 host 合成 `input_event` 314 down+315 down 触发退出、平台路径解析选 event5、缺失回退 event3；AIS 部署后 `/proc/pid/fd` 确认监听 event5，合成事件验证 SIGTERM、frontend active 无残留；Entity Select+Start 实体按键待用户确认。GBA 走 z4run 自己的 combo，本次不改。
+- **apps 产物（ignored，独立制品）**：`apps/frontend/z4watch` 新二进制 MD5 `e199b5abe71319f9bc9d918ca0d1cd02`（14,168B；旧 `a2adf1bf…` 备份 `.bak.0135`）；随下一次 `pack-apps` 发行制品携带，不提交进 Git。未发版。

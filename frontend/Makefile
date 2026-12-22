@@ -16,7 +16,7 @@ OBJ := $(SRC:src/%.c=build/%.o)
 CFLAGS += -MMD -MP
 DEPS   := $(OBJ:.o=.d)
 
-all: app volkeyd
+all: app volkeyd z4watch
 app: $(OBJ)
 	$(CC) $(OBJ) -o $@ $(LDLIBS)
 build/%.o: src/%.c | build
@@ -26,6 +26,9 @@ build:
 volkeyd: build/z4os-volkeyd
 build/z4os-volkeyd: z4os-volkeyd.c | build
 	$(CC) $(CFLAGS) -o $@ z4os-volkeyd.c
+z4watch: build/z4watch
+build/z4watch: z4watch.c | build
+	$(CC) $(CFLAGS) -o $@ z4watch.c
 
 # ---- 设备交叉编译 ----
 Z4OS_BUILDROOT ?= $(HOME)/z4os/src/buildroot/output
@@ -43,6 +46,11 @@ dev:
 	@wc -c < build-dev/z4os-volkeyd | awk '{print "  build-dev/z4os-volkeyd", $$1, "字节"}'
 
 Z4RUN_SRC := $(wildcard z4run*.c)
+
+dev-z4watch:
+	mkdir -p build-dev
+	$(DEV_CC) -O2 -Wall -Wextra -Werror z4watch.c -o build-dev/z4watch
+	@wc -c < build-dev/z4watch | awk '{print "  build-dev/z4watch", $$1, "字节"}'
 
 dev-z4run:
 	mkdir -p build-dev
@@ -91,4 +99,4 @@ test: $(TEST_BINS)
 
 clean:
 	rm -rf build build-dev app
-.PHONY: all app volkeyd dev dev-z4run test clean
+.PHONY: all app volkeyd z4watch dev dev-z4watch dev-z4run test clean
