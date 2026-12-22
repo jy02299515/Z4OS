@@ -16,7 +16,7 @@ Open-source handheld system for **RK3562** devices (dev unit: Xifan NGP45H, 1024
 > - **构建设备镜像 / Build a device image**：需要带 SDL2/SDL2_ttf/libdrm 的 buildroot sysroot，以及从自有设备或厂商固件提取的 blobs；见 [`docs/build-and-deploy.md`](docs/build-and-deploy.md) 与 [`system/docs/building.md`](system/docs/building.md)。
 > - **仅主机编译 / Host-only**：需要本机 SDL2、SDL2_ttf、libdrm 开发包，运行 `make -C frontend && make -C frontend test SAN=1`。
 >
-> 公开可刷写镜像尚未发布。自 **2026-12-23** 起，`main` 只跟踪源码与文档；编译后的设备 `apps/` 载荷改由带 SHA-256 的发行制品交付。v0.3.4 及更早标签保留历史完整树；迁移说明见 [`docs/repository-migration.md`](docs/repository-migration.md)，打包工具见 [`tools/release/README.md`](tools/release/README.md)。
+> **最新发布：[v0.3.5](https://github.com/jy02299515/Z4OS/releases/tag/v0.3.5)** 首次提供通用 v79 紧凑镜像与独立 apps 载荷（全机型 sway + PPSSPP 2.0.2/SDL3）；详见 [发布说明](docs/release-notes-v0.3.5-short.md)。自 **2026-12-23** 起，`main` 只跟踪源码与文档；编译后的设备 `apps/` 载荷改由带 SHA-256 的发行制品交付。v0.3.4 及更早标签保留历史完整树；迁移说明见 [`docs/repository-migration.md`](docs/repository-migration.md)，打包工具见 [`tools/release/README.md`](tools/release/README.md)。
 >
 > **目录提示**：`frontend/`、`system/` 等是源码；设备 `/apps` 是发行制品，不再由 `main` 跟踪。维护者本地构建可保留 `apps/` 目录用于打包，但不要提交回 Git；第三方许可/源码说明见 `legal/`。
 >
@@ -109,7 +109,7 @@ sh frontend/tools/gate.sh baseline out
 
 ### Source and release artifacts
 
-Starting 2026-12-23, `main` tracks source code, build scripts, docs, and notices only. The compiled device `/apps` payload (third-party emulators, libretro cores, runtime libraries, and assets) is delivered as checksummed release artifacts such as `z4os-apps-<version>.tar.zst`, outside Git history. Tags through `v0.3.4` remain historical full-snapshot trees, and the existing v0.3.4 assets are unchanged. Vendor blobs for system images are not in this repository and need a separate redistribution check. See [`docs/repository-migration.md`](docs/repository-migration.md) and [`tools/release/README.md`](tools/release/README.md).
+Starting with **v0.3.5**, `main` tracks source code, build scripts, docs, and notices only. The compiled device `/apps` payload and compact system image are checksummed GitHub Release assets, respectively `z4os-apps-v0.3.5.tar.zst` and `z4os-20261223-v79.img.zst` (zstd-compressed raw image). Tags through `v0.3.4` remain historical full-snapshot trees and their existing assets are unchanged. The release uses the cleaned v79 image; development v78 images and the `v78-xf55h-frontend.img` hybrid are not release assets. The hybrid also has an old `/apps`/`/data` snapshot. System images include vendor blobs; review `legal/` and `system/docs/blobs.md`. See [`docs/release-notes-v0.3.5-short.md`](docs/release-notes-v0.3.5-short.md), [`docs/repository-migration.md`](docs/repository-migration.md) and [`tools/release/README.md`](tools/release/README.md).
 
 ### License
 
@@ -161,7 +161,7 @@ LICENSES/   GPL-3.0、GPL-2.0（内核补丁）、OFL-1.1（字体）
 
 ### 设备载荷与发行版（源码 / 制品分离）
 
-自 **2026-12-23** 起，`main` 只跟踪源码、构建脚本、文档与许可声明；编译后的设备 `/apps` 载荷（PPSSPP、ARMSX2 3.0.3、Dolphin、DSperate、Ruffle、Ren'Py、KrKr2、ONScripter、PortMaster、Azahar/Flycast/Ymir AppImages、libretro 核心、libs/assets/fonts/tools 等）以独立发行制品交付，不再写入源码历史。**v0.3.4 及更早的 tag 仍是历史完整快照**，旧 Release 归档保持不动；新制品的打包说明见 [`tools/release/README.md`](tools/release/README.md)。
+自 **2026-12-23** 起，`main` 只跟踪源码、构建脚本、文档与许可声明；编译后的设备 `/apps` 载荷（PPSSPP、ARMSX2 3.0.3、Dolphin、DSperate、Ruffle、Ren'Py、KrKr2、ONScripter、PortMaster、Azahar/Flycast/Ymir AppImages、libretro 核心、libs/assets/fonts/tools 等）以独立发行制品交付，不再写入源码历史。**v0.3.4 及更早的 tag 仍是历史完整快照**，旧 Release 归档保持不动；新制品的打包说明见 [`tools/release/README.md`](tools/release/README.md)。 **v0.3.5** 是首个采用该布局的发布：GitHub Release 附件为 `z4os-apps-v0.3.5.tar.zst`（独立 `/apps` 载荷）与 `z4os-20261223-v79.img.zst`（clean v79 通用镜像的 zstd 紧凑形式；与 v78 的源码/rootfs/DTB相同，仅去掉开发期 boot 中的 `wpa.conf`）。开发期 v78 镜像与 `v78-xf55h-frontend.img` 均不发布；后者还含旧 `/apps`+`/data` 快照。刷机/升级步骤与校验值见发布说明。
 
 **请先读 `legal/`**：`THIRD-PARTY-NOTICES.md`（逐组件许可）、`COMPONENT-MANIFEST.tsv`（版本/来源/许可/源码说明）、`licenses/`（许可证全文）、`SOURCE-OFFER.md`（对应源码获取方式）。
 

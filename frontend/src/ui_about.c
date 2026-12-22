@@ -51,7 +51,7 @@ void about_load(void)
     }
     if (z4s_ui->about_n == 0) {
         static const char *def[] = {
-            "Z4OS 0.3.4",
+            "Z4OS 0.3.5",
             "================================================",
             "",
             "本前端是 Z4OS 的图形界面，负责启动游戏、模拟器与软件。",
@@ -65,10 +65,10 @@ void about_load(void)
             "  stb_image_write（MIT / Public Domain）、libdrm（MIT）、",
             "  文泉驿正黑（GPLv2 + 字体嵌入例外）、DejaVu（Bitstream Vera）",
             "· 完整第三方清单、许可证全文与对应源码/补丁：",
-            "  见完整版仓库 legal/THIRD-PARTY-NOTICES.md 与",
+            "  见源码仓库 legal/THIRD-PARTY-NOTICES.md 与",
             "  legal/SOURCE-OFFER.md",
             "",
-            "模拟器与核心（完整版仓库随附，各自遵循其许可）",
+            "模拟器与核心（随发行载荷提供，各自遵循其许可）",
             "------------------------------------------------",
             "· 模拟器：PPSSPP、ARMSX2（GPL-3.0）、Dolphin、DSperate、",
             "  Ruffle、Ren'Py、KrKr2、ONScripter、PortMaster、",
@@ -77,7 +77,7 @@ void about_load(void)
             "  mGBA、mkxp-z、Mupen64Plus-Next、PCSX-ReARMed、Snes9x 等",
             "· 注意：FBNeo、Genesis Plus GX、Snes9x 等采用 non-commercial",
             "  许可，仅限非商业使用",
-            "· 全部模拟器二进制随完整版仓库 /apps/emulators 提供；",
+            "· 全部模拟器二进制随发行载荷 /apps/emulators 提供；",
             "  无需额外自备 AppImage（wiliwili 等 Ports 应用除外）",
             "· 每个组件的版本、许可与源码来源见 legal/COMPONENT-MANIFEST.tsv",
             "",

@@ -1,4 +1,4 @@
-# 许可证全文（v0.3.4）
+# 许可证全文（v0.3.5）
 
 - `GPL-3.0.txt` / `GPL-2.0.txt` / `LGPL-2.1.txt` / `LGPL-3.0.txt` / `MPL-2.0.txt` / `Apache-2.0.txt` / `BSD.txt` / `OFL-1.1.txt`
 - `DSperate-GPL-3.0.txt`：`apps/emulators/nds2/LICENSE` 原文

@@ -109,7 +109,7 @@ void page_settings(void)
         if (z4s_wifi->net_ssh_on) ssh_key_draw(cx, p.y + px(322), cwid);
     } else {
         text("系统", cx, p.y + px(58), 16, C_TXT);
-        text("Z4OS 0.3.4 · 前端 z4os-shell", cx, p.y + px(90), 13, C_DIM);
+        text("Z4OS 0.3.5 · 前端 z4os-shell", cx, p.y + px(90), 13, C_DIM);
         char gs[64];
         snprintf(gs, sizeof(gs), "游戏库 %d 个 · 收藏 %d 个", z4s_lib->ngames, fav_count());
         text(gs, cx, p.y + px(112), 13, C_DIM);

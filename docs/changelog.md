@@ -1209,6 +1209,15 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+## v0.3.5（2026-12-23）— 全机型 sway + PPSSPP 2.0.2（SDL3/Wayland）+ 系统 v72–v78 + 源码/制品分离发行
+
+- **多机型显示栈**：v74–v78 合入 sway 三机支持（buildroot `sway`、supervisor sway 栈、platform.json 逻辑屏/native/rotation/video_modes、`z4os-sway` 按 DT rotation 设 transform、`z4os-splash` 启动图按 DT rotation 绘制）。XF55H 横屏 1280×720/transform 90；AIS、NGP45H 1024×768/normal，三台 UI 均 wayland/opengles2。
+- **系统修复**：AIS/XF55H CPU/GPU OPP 档位对齐；cpu-oc 运行期切档首切修复；idle 配置热加载与游戏/工具不关屏；WiFi MAC 持久化；XF55H rk817 音频 DTB 修复；新版启动图旋转。
+- **前端/应用**：PPSSPP 升至 2.0.2（自编 SDL3 3.4.22 Wayland-only + SDL3_ttf 3.2.2，GLES+Vulkan），修复 wayland-egl 加载与文泉驿中文 fallback；KMS 组 7 个 launcher 按 `Z4OS_STACK=sway` 条件用 wayland；Moonlight sway 修复（XF55H配置1280×720、AIS/NGP1024×768）；z4watch 改读 platform.json gamepad，修复 AIS Select+Start 退出；三台实机验证（GBA 59.1–59.6fps/drop0/underrun0、PSP 2.0.2、KMS组、Moonlight 等，详见 release notes）。
+- **发行方式**：`main` 改为纯源码跟踪；首次以独立载荷附件 `z4os-apps-v0.3.5.tar.zst` + 紧凑通用镜像 `z4os-20261223-v78.img.zst` 发布；新增 Docker 主机开发入口、复现构建脚本/补丁与仓库迁移说明。v0.3.4 及更早 tag 仍为历史完整快照。
+- **已知限制**：AIS/NGP45H Moonlight 软入口尚未实测；NGP45H 本轮无 ROM 卡/插卡游戏待验；AIS 无 PS2 大屏配置；全局 layer-shell 音量/亮度 OSD 未实现；KrKr2 商业加密/DLL 插件、DC 斑鸠 CDI REIOS、Wii 日文字体等已知兼容限制详见 release notes；`v78-xf55h-frontend.img` hybrid 含旧 apps/data，不作为发布资产。
+- 详见 `docs/release-notes-v0.3.5-short.md`。
+
 ## v0.3.4（2026-12-22）— 多机型 Pocket AIS + XF55H 基础支持 + 大 ROM 卡扫描修复 + 系统侧 v69–v71
 
 - **多机型 Pocket AIS**：z4run/z4os-volkeyd/eMMC 工具/4 个 z4vmouse launcher 改读 platform.json input.*（不再写死 eventN）；eMMC 工具兼容 V67 紧凑 3.77GiB TF GPT；AIS 音频 DTB 修复（rk817 声卡注册、双扬声器 stereo）；AIS 输入归一化 v71（隐藏物理 event/js → SDL 单手柄；17 键+4 轴实机验证）；data seed frontend.cmd/mode；dtbselect/三 LABEL；XF55H DTB/zt9101/wifimod。
@@ -1380,7 +1389,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - 未改 frontend/；README/THIRD-PARTY/CONTRIBUTING/LICENSE/.github 与仓库一致（无 diff）。**未发版**（v0.3.3 tag 仍 `d2618f5`）。
 
 
-### 未发布（v0.3.4 之后，2026-12-22 04:50）— z4os-idle 配置热加载 + 游戏/工具运行时不关屏
+### v0.3.5 内容明细（2026-12-22 04:50）— z4os-idle 配置热加载 + 游戏/工具运行时不关屏
 
 - **现象**：AIS 设置待机 30 分钟（`/data/config/idle_screen=1800`）后仍 5 分钟关背光；eMMC 写盘中途黑屏（写入其实正常）。
 - **根因**：`system/tools/z4os-idle.c` 只在 main 启动时读一次 `idle_screen/idle_suspend/suspend_on_ac`（AIS 开机时是旧 300/600，改设置未重启 idle）；且关背光分支未判断"游戏/工具运行时前端不在跑"，5 分钟无输入直接关屏（`game_pending` 只保护 suspend）。
@@ -1388,7 +1397,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - host 编译通过（既有 warning 未动）、`sh -n` 通过；**需系统侧 rebuild rootfs/镜像后生效**；当前 v0.3.4 镜像未含。临时 workaround：改待机后 `systemctl restart z4os-idle`。
 
 
-### 未发布（v0.3.4 之后，2026-12-23）— 系统侧 v72 交接包合入（AIS/XF55H OPP 修正 + cpu-oc do_mode toggle）
+### v0.3.5 内容明细（2026-12-23）— 系统侧 v72 交接包合入（AIS/XF55H OPP 修正 + cpu-oc do_mode toggle）
 
 - **来源与验包**：`z4os-system-20261223.tar.gz`，2,545,116 B / 379 条目（288 个常规文件），SHA-256 `72721dadfcfcc8e6c1461f4be5c8775325d5add968b60447bff341845961c444`，与本交接值及旁置 `.sha256` 一致。归档无链接/特殊文件、无绝对或 `..` 路径，不含 `frontend/`、`apps/`。
 - **合入范围**：在 `6b68eba`（含 v0.3.4 文档勘误）上解包；与合入前逐文件比较，287 个文件相同，唯一差异为 `system/board/z4os/scripts/z4os-cpu-oc.sh`（+4/−2）。`do_mode stock/oc` 两处由单步 `set_max` 改为 `set_high_toggle`（1800→2016 两步），修运行期切档首切掉频；`set_high_toggle` 标记由 3 处增至 6 处。新脚本 MD5 `d4c5dd57e67100fa404af0b433bb0cd9`。
@@ -1397,7 +1406,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **状态**：仅合入系统交接包并记录；前端二进制/镜像未由仓库会话改动；尚未发下一版 tag/Release（等用户确认）。
 
 
-### 未发布（v0.3.4 之后，2026-12-23）— 仓库治理：main 切换为纯源码，设备载荷改走发行制品
+### v0.3.5 内容明细（2026-12-23）— 仓库治理：main 切换为纯源码，设备载荷改走发行制品
 
 - `.gitattributes` 修正 GitHub 语言统计：`apps/**`、`frontend/vendor/**` = vendored；`frontend/src/*_table.c` = generated。`.gitignore` 忽略 `__pycache__/`、`*.py[cod]`，从索引移除 412 个可再生缓存，保留 1,396 个无源码运行时/有意字节码。
 - 新增 `docker/dev/` 主机开发容器，`./docker/dev/run.sh` 实测构建 0 warnings、普通与 ASan/UBSan 单测全过；README/CONTRIBUTING 修正过时的 MAX_GAMES、扫描时间与模块数描述，并补快速入口。
@@ -1406,7 +1415,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - 实测：v72 raw 逻辑 3,959,422,976B（含空白块）→ `img.zst` 297,496,397B（283.7MiB，7.5%），回读 SHA-256 与 raw `97036d63…132f` 相等；apps 归档 430,623,111B。`main` 主历史体积清理/旧 tag 迁移留待专门维护窗口，当前正常 clone 仍包含旧对象。未发新版本。
 
 
-### 未发布（v0.3.4 之后，2026-12-23）— 系统侧 v73 交接包合入（AIS WiFi MAC 固定）
+### v0.3.5 内容明细（2026-12-23）— 系统侧 v73 交接包合入（AIS WiFi MAC 固定）
 
 - **来源与验包**：`z4os-system-20261223-v73.tar.gz`，2,547,687 B / 379 条目（288 个常规文件），SHA-256 `50382127a54f8c1f6e1865d89ced064f894eff9f24464899c32e8de3b5d453c4`，与系统侧交接及旁置 `.sha256` 一致；无链接/特殊文件、无绝对或 `..` 路径，不含 frontend/apps/docker/tools。
 - **合入范围**：在当前 `8f45601` 上隔离逐文件比较，287 个文件一致，唯一差异 `system/board/z4os/scripts/z4os-wifi.sh`（+22 行，4,137→5,242B；MD5 `c2d6ba0d01725386782fec58e6b49842`）。在 wpa 前新增 `/data/config/wifi_mac`：首次保存当前 MAC，后续用 `ip link set wlan0 address` 恢复；若网卡 up 导致 busy 则 down→设 MAC→up。解决 AIS aic8800 MAC 每次开机随机、IP 变化。
@@ -1415,7 +1424,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **状态**：尚未发下一版 tag/Release（等用户确认）；仓库治理后的新制品流程仍适用，未上传任何新附件。
 
 
-### 未发布（v0.3.4 之后，2026-12-23）— fix(z4watch)：动态读 platform.json gamepad，修复多机型 Select+Start 退出
+### v0.3.5 内容明细（2026-12-23）— fix(z4watch)：动态读 platform.json gamepad，修复多机型 Select+Start 退出
 
 - **根因**：旧设备二进制 `apps/frontend/z4watch` 写死 `/dev/input/event3`；AIS 的 gamepad 是 `event5`（event3 为音量键），导致走 z4watch 的独立模拟器收不到 SELECT(314)+START(315)；NGP45H gamepad=event3 不受影响。
 - **源码**：新增 tracked `frontend/z4watch.c`（从本地备份恢复并修改）；`frontend/Makefile` 的 `all` 加入 `z4watch`，新增 `z4watch` host 目标与 `dev-z4watch`（`-Werror`）。读 `/run/z4os/platform.json input.gamepad`，`Z4WATCH_DEVICE`/`Z4WATCH_PLATFORM_JSON` 可覆盖调试，失败回退 event3；314+315 → SIGTERM 子进程，3s 后 SIGKILL，并透传退出码。
@@ -1423,7 +1432,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **apps 产物（ignored，独立制品）**：`apps/frontend/z4watch` 新二进制 MD5 `e199b5abe71319f9bc9d918ca0d1cd02`（14,168B；旧 `a2adf1bf…` 备份 `.bak.0135`）；随下一次 `pack-apps` 发行制品携带，不提交进 Git。未发版。
 
 
-### 未发布（v0.3.4 之后，2026-12-23）— PPSSPP 2.0.2（SDL3/Wayland）可复现构建 + sway 全量设备载荷
+### v0.3.5 内容明细（2026-12-23）— PPSSPP 2.0.2（SDL3/Wayland）可复现构建 + sway 全量设备载荷
 
 - **源码**：新增 `frontend/build-ppsspp2-gles.sh`（默认输出/工具链路径使用 `$HOME`，支持参数覆盖）：固定 SDL3 `release-3.4.22` Wayland-only、SDL3_ttf `release-3.2.2`、PPSSPP `v2.0.2`（GLES+Vulkan/no-X11）；内嵌 SDL3 wayland-egl 动态库名修复（用真 `libwayland-egl.so.1` 而非 sysroot 中指向 libmali 的软链）与 TextDrawerSDL 文泉驿 fallback/去 weight-slant 过滤修复。新增参考补丁 `frontend/patches/ppsspp2-sdl3-wayland-egl.patch`、`frontend/patches/ppsspp2-wqy-font.patch`，与缓存上游源码实际差异一致；构建产物 `PPSSPPSDL.v2.0.2.gles` MD5 `91510f55e68d064be2e7041b7560a3c1`（23,118,096B）。
 - **sway 适配**：KMS 组 7 个 launcher（`apps/emulators/{ons/run.sh,ons.sh,krkr2/run.sh,nds2/run.sh,moonlight/run.sh,moonlight/z4os-app/run.sh,renpy/run.sh}`，apps 载荷内）在 `Z4OS_STACK=sway` 时使用 `SDL_VIDEODRIVER=wayland`，否则维持 kmsdrm；renpy 保留 `Z4OS_RENPY_VIDEO` 调试覆盖。PPSSPP `run.sh` 切至 `/apps/libs/sdl3/lib` 与 SDL3 wayland/alsa 环境。旧 1.20.4/SDL2 备份与 `.bak.kms-sway`、`z4watch.bak*` 不入载荷。
@@ -1432,7 +1441,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **状态**：仅源码/清单/文档入库；apps 二进制走独立制品，未发版，未改版本号/tag/Release。
 
 
-### 未发布（v0.3.4 之后，2026-12-23）— 系统侧 v78 交接包合入（sway 全三机 + 启动图旋转 + 音频）
+### v0.3.5 内容明细（2026-12-23）— 系统侧 v78 交接包合入（sway 全三机 + 启动图旋转 + 音频）
 
 - **来源与验包**：`z4os-system-20261223-v78.tar.gz`，2,553,891 B / 383 条目（290 个常规文件），SHA-256 `d38b7e411f4b9142f6c714114dbe98c9bd2149bbaa02959ff2d6e87793dedc18`，与系统侧交接及旁置 `.sha256` 一致；无链接/特殊文件、无绝对或 `..` 路径，不含 frontend/apps/docker/tools。与合入前 `2abd304` 逐文件比较：284 相同、2 新增、4 修改，无其它差异；`.gitignore` 与仓库一致。
 - **合入范围（6 个 system 文件）**：
@@ -1446,3 +1455,4 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **v78 镜像/rootfs 独立复核**：通用 `z4os-20261223-v78.img` 3,959,422,976 B / SHA-256 `91e838005bd304bbff62111bd27456b115f39b09bfaa01b5b27e60cba13a2493`；XF55H hybrid `v78-xf55h-frontend.img` 3,959,422,976 B / SHA-256 `327ca458db319d178f953b9ef82301ce416c33288fca5c9ae9f5bfc100d9d594`；两者与旁置sha一致。rootfs 318,853,120 B / MD5 `dd8e30017baf8929a0a5b4d5818ea71c`；initramfs 6,032,421 B / MD5 `967e358054b808c0241cbddd522eabba`；XF55H DTB MD5 `ef4637116bb1e1f66cdc5945b6c5d6a9`（AIS/NGP45H DTB未变）。
 - **重要限制**：`v78-xf55h-frontend.img` 内 `/apps`+`/data` 是旧快照（含旧UI/z4watch/PPSSPP等），**不要直接拿该 hybrid 再刷**；XF55H 已由前端重部署当前 apps。新 apps 独立制品 `z4os-apps-20261223-2abd304.tar.zst`（421,954,890B）为当前源码/载荷记录。未来若需新 hybrid 必须重新取设备当前 apps/data；v78 镜像附件尚未公开发布。
 - **状态**：未发下一版 tag/Release（等用户确认）；未改版本号；未上传附件。
+- **发布镜像修正（2026-12-23 05:04）**：开发期 v78 通用/hybrid 镜像的 boot 分区带入测试 `wpa.conf`（含 WiFi SSID/PSK），严禁发布；系统侧已删除两者并重打 clean `z4os-20261223-v79.img`（3,959,422,976B，SHA-256 `20f407894094a9f815db0fa9ed60db11698377b9cc246eab9430a865c9691436`，rootfs/initramfs/DTB不变，boot仅 `wpa.conf.example`、无 `wpa.conf`）。此前本地 v78 紧凑候选（2faa87f5…）已作废并从WSL/G artifacts彻底删除；v0.3.5只发布 clean v79 的紧凑镜像（`z4os-20261223-v79.img.zst` 304,128,210B，SHA-256 `bdc4fbd22856b45467968ee187a678dd11423997c70a43bda7294190d2df599e`）。v78交接包/源码仍有效，无需重交。

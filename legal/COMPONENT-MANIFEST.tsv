@@ -1,13 +1,14 @@
 component	path	version	license	upstream_or_source	notes
-Z4OS frontend	apps/frontend/z4os-ui	0.3.4	GPL-3.0	https://github.com/jy02299515/Z4OS	本项目代码；源码即本仓库根目录
-z4run	apps/frontend/z4run	0.3.4	GPL-3.0	https://github.com/jy02299515/Z4OS	本项目代码；libretro 宿主；读 platform.json input.gamepad
-z4watch/z4inject/z4perf 等	apps/frontend/	0.3.4	GPL-3.0	https://github.com/jy02299515/Z4OS	本项目工具
-z4os-volkeyd	apps/frontend/z4os-volkeyd	0.3.4	GPL-3.0	https://github.com/jy02299515/Z4OS	全局音量键 daemon（唯一读 platform.json input.volume；连发；写 /data/config/volume）
-Z4OS eMMC 工具	apps/emmc-install/z4os-emmc-install	0.3.4	GPL-3.0	https://github.com/jy02299515/Z4OS	ROM 卡 APPS：写入系统到 eMMC / 备份原 EMMC 到 ROM 卡 / 还原备份（纯 C + SDL2 KMSDRM；已真机验收；兼容 V67 紧凑 GPT；输入读 platform.json）
-z4os-inputnorm	system/board/z4os/src/z4os-inputnorm.c	0.3.4	GPL-3.0	https://github.com/jy02299515/Z4OS	Pocket AIS 输入归一化：rk3562-joystick → 虚拟 retrogame_joypad + z4os-keys（v71 隐藏物理 event/js，退出/重启 mknod 恢复）
-z4os-dtbselect	system/board/z4os/src/z4os-dtbselect.c	0.3.4	GPL-3.0	https://github.com/jy02299515/Z4OS	机型（DTB）选择器：改 extlinux DEFAULT（ngp45h / pocket-ais / xf55h）
-z4os-wifimod / platform / latediag	system/board/z4os/scripts/	0.3.4	GPL-3.0	https://github.com/jy02299515/Z4OS	按机型 WiFi 驱动(USB/SDIO/zt9101)、platform.json、启动诊断脚本
-PPSSPP	apps/emulators/psp/ppsspp-gles	随包（自编 SDL2/GLES）	GPL-2.0-or-later	https://github.com/hrydgard/ppsspp	本地构建；脚本 frontend/build-ppsspp-gles.sh；源码按 SOURCE-OFFER
+Z4OS frontend	apps/frontend/z4os-ui	0.3.5	GPL-3.0	https://github.com/jy02299515/Z4OS	本项目代码；源码即本仓库根目录
+z4run	apps/frontend/z4run	0.3.5	GPL-3.0	https://github.com/jy02299515/Z4OS	本项目代码；libretro 宿主；读 platform.json input.gamepad
+z4watch/z4inject/z4perf 等	apps/frontend/	0.3.5	GPL-3.0	https://github.com/jy02299515/Z4OS	本项目工具
+z4os-volkeyd	apps/frontend/z4os-volkeyd	0.3.5	GPL-3.0	https://github.com/jy02299515/Z4OS	全局音量键 daemon（唯一读 platform.json input.volume；连发；写 /data/config/volume）
+Z4OS eMMC 工具	apps/emmc-install/z4os-emmc-install	0.3.5	GPL-3.0	https://github.com/jy02299515/Z4OS	ROM 卡 APPS：写入系统到 eMMC / 备份原 EMMC 到 ROM 卡 / 还原备份（纯 C + SDL2 KMSDRM；已真机验收；兼容 V67 紧凑 GPT；输入读 platform.json）
+z4os-inputnorm	system/board/z4os/src/z4os-inputnorm.c	0.3.5	GPL-3.0	https://github.com/jy02299515/Z4OS	Pocket AIS 输入归一化：rk3562-joystick → 虚拟 retrogame_joypad + z4os-keys（v71 隐藏物理 event/js，退出/重启 mknod 恢复）
+z4os-dtbselect	system/board/z4os/src/z4os-dtbselect.c	0.3.5	GPL-3.0	https://github.com/jy02299515/Z4OS	机型（DTB）选择器：改 extlinux DEFAULT（ngp45h / pocket-ais / xf55h）
+z4os-wifimod / platform / latediag	system/board/z4os/scripts/	0.3.5	GPL-3.0	https://github.com/jy02299515/Z4OS	按机型 WiFi 驱动(USB/SDIO/zt9101)、platform.json、启动诊断脚本
+z4os-sway / z4os-splash	system/board/z4os/overlay/usr/bin/z4os-sway; system/tools/z4os-splash.c	0.3.5	GPL-3.0	https://github.com/jy02299515/Z4OS	sway kiosk wrapper 按 DT rotation 设置 transform；启动图按 DT rotation 旋转
+PPSSPP	apps/emulators/psp/ppsspp-gles	2.0.2（自编 SDL3/GLES+Vulkan）	GPL-2.0-or-later	https://github.com/hrydgard/ppsspp	本地构建；脚本 frontend/build-ppsspp2-gles.sh（SDL3 3.4.22 Wayland-only + SDL3_ttf 3.2.2）；参考补丁 frontend/patches/ppsspp2-*；源码按 SOURCE-OFFER
 ARMSX2	apps/emulators/ps2/squashfs-root	3.0.3	GPL-3.0	https://github.com/ARMSX2/ARMSX2	ARMSX2（PCSX2 衍生）；AppImage 解包；Vulkan 稳定性处理见 docs/
 malisx2 Vulkan 驱动	apps/emulators/ps2/malisx2/0.7.0	0.7.0	见该目录 MANIFEST.json/SHA256SUMS	malisx2 上游（bmdhacks）	ARMSX2 3.0.3 所需；随 ARMSX2 分发
 Vulkan loader 1.3.274	apps/emulators/ps2/vulkan	1.3.274	Apache-2.0（Khronos loader）	KhronosGroup/Vulkan-Loader	覆盖系统 1.3.262 以避 GS 崩溃
@@ -35,6 +36,9 @@ libretro Flycast (disabled)	apps/cores/flycast_libretro.so.disabled	随包（未
 libretro mednafen_saturn (disabled)	apps/cores/mednafen_saturn_libretro.so.disabled	随包（未启用）	GPL-2.0	https://github.com/libretro/beetle-saturn-libretro	保留但不启用
 SDL2	apps/libs/sdl2	自编 2.30.12	zlib	https://github.com/libsdl-org/SDL	前端/模拟器依赖
 SDL2_ttf / SDL2 extra	apps/libs/sdl2extra	随包	zlib / 各组件	https://github.com/libsdl-org/SDL_ttf	见包内
+SDL3	apps/libs/sdl3/lib	3.4.22（Wayland-only 自编）	zlib	https://github.com/libsdl-org/SDL	PPSSPP 2.0.2 依赖；自编构建脚本 frontend/build-ppsspp2-gles.sh；含 wayland-egl 动态库名修复
+SDL3_ttf	apps/libs/sdl3/lib	3.2.2（自编）	zlib	https://github.com/libsdl-org/SDL_ttf	PPSSPP 2.0.2 UI 字体依赖；构建见 frontend/build-ppsspp2-gles.sh
+libwayland-egl	apps/libs/sdl3/lib	1.23.1（系统库复制）	MIT	https://gitlab.freedesktop.org/wayland/wayland	真库随 apps 携带；避免 sysroot libmali 软链缺 wl_egl_window_*；MD5 f1b5531981c9189a58432c3169746956
 OpenSSL	apps/libs/openssl	3.x	Apache-2.0	https://github.com/openssl/openssl	libcrypto/libssl（krkr2 等使用）
 xkbcommon	apps/libs/xkb	随包	MIT	https://github.com/xkbcommon/libxkbcommon	-
 wiliwili 库	apps/libs/wiliwili	随包	GPL-3.0	https://github.com/xfangfang/wiliwili	libs/ 内为启动/依赖；wiliwili 本体在 ROM 卡 /media/roms/apps
