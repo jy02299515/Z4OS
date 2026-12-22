@@ -5,3 +5,5 @@ apps/** linguist-vendored
 frontend/vendor/** linguist-vendored
 # 由字符集/拼音数据生成的查表 C 代码
 frontend/src/*_table.c linguist-generated
+# 参考补丁保留上游 unified-diff 上下文空白，不做 Git whitespace 检查
+frontend/patches/*.patch -whitespace

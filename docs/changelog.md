@@ -1421,3 +1421,12 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **源码**：新增 tracked `frontend/z4watch.c`（从本地备份恢复并修改）；`frontend/Makefile` 的 `all` 加入 `z4watch`，新增 `z4watch` host 目标与 `dev-z4watch`（`-Werror`）。读 `/run/z4os/platform.json input.gamepad`，`Z4WATCH_DEVICE`/`Z4WATCH_PLATFORM_JSON` 可覆盖调试，失败回退 event3；314+315 → SIGTERM 子进程，3s 后 SIGKILL，并透传退出码。
 - **验证**：Docker host 干净重编译 `z4watch` 且 **0 warnings**，`make test` 与 `make test SAN=1` 全过；前端侧 host 合成 `input_event` 314 down+315 down 触发退出、平台路径解析选 event5、缺失回退 event3；AIS 部署后 `/proc/pid/fd` 确认监听 event5，合成事件验证 SIGTERM、frontend active 无残留；用户已实测确认实体 Select+Start 退出恢复（GBA 等走 z4run 的路径本来就正常，未受影响）。NGP45H 当前离线未部署新 z4watch，旧 event3 版本本来可退，新二进制兼容待上线补部署。
 - **apps 产物（ignored，独立制品）**：`apps/frontend/z4watch` 新二进制 MD5 `e199b5abe71319f9bc9d918ca0d1cd02`（14,168B；旧 `a2adf1bf…` 备份 `.bak.0135`）；随下一次 `pack-apps` 发行制品携带，不提交进 Git。未发版。
+
+
+### 未发布（v0.3.4 之后，2026-12-23）— PPSSPP 2.0.2（SDL3/Wayland）可复现构建 + sway 全量设备载荷
+
+- **源码**：新增 `frontend/build-ppsspp2-gles.sh`（默认输出/工具链路径使用 `$HOME`，支持参数覆盖）：固定 SDL3 `release-3.4.22` Wayland-only、SDL3_ttf `release-3.2.2`、PPSSPP `v2.0.2`（GLES+Vulkan/no-X11）；内嵌 SDL3 wayland-egl 动态库名修复（用真 `libwayland-egl.so.1` 而非 sysroot 中指向 libmali 的软链）与 TextDrawerSDL 文泉驿 fallback/去 weight-slant 过滤修复。新增参考补丁 `frontend/patches/ppsspp2-sdl3-wayland-egl.patch`、`frontend/patches/ppsspp2-wqy-font.patch`，与缓存上游源码实际差异一致；构建产物 `PPSSPPSDL.v2.0.2.gles` MD5 `91510f55e68d064be2e7041b7560a3c1`（23,118,096B）。
+- **sway 适配**：KMS 组 7 个 launcher（`apps/emulators/{ons/run.sh,ons.sh,krkr2/run.sh,nds2/run.sh,moonlight/run.sh,moonlight/z4os-app/run.sh,renpy/run.sh}`，apps 载荷内）在 `Z4OS_STACK=sway` 时使用 `SDL_VIDEODRIVER=wayland`，否则维持 kmsdrm；renpy 保留 `Z4OS_RENPY_VIDEO` 调试覆盖。PPSSPP `run.sh` 切至 `/apps/libs/sdl3/lib` 与 SDL3 wayland/alsa 环境。旧 1.20.4/SDL2 备份与 `.bak.kms-sway`、`z4watch.bak*` 不入载荷。
+- **白名单**：`tools/release/apps-payload.txt` 4,010→4,003 项（移除 21 个已不存在的旧 PPSSPP assets；新增 14 = 7 个 2.0.2 assets + 7 个 SDL3 库/软链条目）；排序、无重复、无缺失。载荷关键 MD5：`ppsspp-gles=91510f55…`（23,118,096B）、`psp/run.sh=a66b2d20…`、`libSDL3.so.0.4.22=3a6935e4…`、`libSDL3_ttf.so.0.2.2=04ffdbd5…`、`libwayland-egl.so.1=f1b55319…`（真库8,128B）。本地 `moonlight.conf` 为 1024×768（AIS/NGP45H）；XF55H 设备按机型单独调 1280×720，不将此全局值覆盖到其它机型。
+- **验证**：`bash -n`/`check-private --strict`/diff check通过；候选制品由工具验证过哈希/成员/无备份泄漏，提交后以新 HEAD 重打正式命名的本地候选（见队列回执）。前端报告三台设备（XF55H/AIS/NGP45H）均已部署 sway 全套并完成/确认 GBA、PSP 2.0.2、KMS 组、Moonlight等实测（前端口述，仓库侧未直接操作设备）；仍待补 AIS/NGP Moonlight 软入口、AIS PS2 config、NGP 插卡等。
+- **状态**：仅源码/清单/文档入库；apps 二进制走独立制品，未发版，未改版本号/tag/Release。

@@ -1,0 +1,26 @@
+diff --git a/Common/Render/Text/draw_text_sdl.cpp b/Common/Render/Text/draw_text_sdl.cpp
+index 5e95e6d..c88f88a 100644
+--- a/Common/Render/Text/draw_text_sdl.cpp
++++ b/Common/Render/Text/draw_text_sdl.cpp
+@@ -240,6 +240,8 @@ void TextDrawerSDL::PrepareFallbackFonts(std::string_view locale) {
+ 		"Droid Sans Fallback",
+ 		"Source Han Sans",
+ 		"Noto Sans CJK",
++		"WenQuanYi Zen Hei",
++		"WenQuanYi Micro Hei",
+ 		"Noto Sans Hebrew",
+ 		"Noto Sans Lao",
+ 		"Noto Sans Thai",
+@@ -278,8 +280,10 @@ void TextDrawerSDL::PrepareFallbackFonts(std::string_view locale) {
+ 
+ 	for (size_t i = 0; i < names.size(); i++) {
+ 		FcPattern *name = FcNameParse((const FcChar8 *)names[i]);
+-		FcPatternAddInteger(name, FC_WEIGHT, FC_WEIGHT_NORMAL);
+-		FcPatternAddInteger(name, FC_SLANT, FC_SLANT_ROMAN);
++		// Z4OS: do NOT filter by weight/slant here. WenQuanYi Zen Hei reports
++		// weight=100 (FC_WEIGHT_MEDIUM) with style "Regular"; adding
++		// FC_WEIGHT_NORMAL (80) makes FcFontList drop it entirely.
++		// (fcprobe: wqy style=1 count=0, style=0 count=1 on XF55H v78.)
+ 		FcFontSet *foundFonts = FcFontList(config, name, os);
+ 
+ 		std::vector<std::pair<std::string, int>> preferredFonts;
