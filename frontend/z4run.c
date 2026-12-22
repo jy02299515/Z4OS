@@ -33,6 +33,7 @@
 /* ---------------- libretro 头（最小子集） ---------------- */
 #include "z4run_min.h"
 #include "z4run.h"
+#include "osd_client.h"
 
 
 #define MAX_CORE_OPTS 160
@@ -92,6 +93,7 @@ unsigned g_frames;
 const char *g_rom_path;
 char g_save_path[640];
 char g_state_path[640];      /* 即时存档路径 <stem>.state */
+static int g_osd_daemon;     /* 统一 OSD 守护可用（v0.3.6；sway） */
 Uint32 g_flash_until;        /* 存档/读档反馈闪烁截止 */
 char g_toast_name[64];       /* 提示条资源名 */
 Uint32 g_toast_until;        /* 提示条显示截止 */
@@ -409,7 +411,8 @@ static void vol_poll(void)
     int v = -1;
     if (fscanf(f, "%d", &v) == 1 && v >= 0 && v <= 100 && v != g_vol_state) {
         g_vol_state = v;
-        vol_osd_show();
+        /* 统一 OSD：daemon 自己监听 /data/config/volume 并显示；不可用时回退原 PNG OSD（KMS/降级） */
+        if (!(g_osd_daemon && osd_available())) vol_osd_show();
         fprintf(stderr, "z4run: 音量 -> %d%%（/data/config/volume）\n", g_vol_state);
     }
     fclose(f);
@@ -1032,7 +1035,14 @@ static void load_sram(void)
 static void state_feedback(Uint32 rgb, const char *toast)
 {
     (void)rgb;              /* 不再整屏闪光，用顶部标签提示 */
-    if (toast) toast_show(toast, 1500);
+    if (!toast) return;
+    /* 统一 OSD：把即时存档/读档反馈交给全局 z4os-osd（文案/样式统一）；失败回退原 PNG toast */
+    if (g_osd_daemon) {
+        char cmd[80];
+        snprintf(cmd, sizeof(cmd), "toast %s", toast);
+        if (osd_send(cmd) == 0) return;
+    }
+    toast_show(toast, 1500);
 }
 
 static void save_state(void)
@@ -1082,6 +1092,7 @@ static void load_state(void)
 int main(int argc, char **argv)
 {
     setvbuf(stderr, NULL, _IONBF, 0);   /* 无缓冲：崩溃/被 kill 也不丢日志 */
+    g_osd_daemon = osd_ensure_daemon();   /* v0.3.6 统一 OSD：sway 下确保全局守护 */
     {
         const char *ev = env_str("Z4RUN_VOLUME");
         if (ev && ev[0]) {

@@ -328,6 +328,7 @@ int main(int argc, char **argv)
     }
     power_open_dev();
     vol_daemon_spawn();
+    osd_daemon_start();
 
     fprintf(stderr, "z4os-shell: %dx%d mode=%s driver=%s renderer=%s pad=%s font=%s games=%d\n",
             P.w, P.h, P.video_mode, SDL_GetCurrentVideoDriver(), info.name,

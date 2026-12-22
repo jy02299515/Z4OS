@@ -57,18 +57,18 @@ OSD_PKG   := $(shell pkg-config --exists wayland-client pangocairo 2>/dev/null &
 OSD_CFLAGS := $(shell pkg-config --cflags wayland-client pangocairo 2>/dev/null)
 OSD_LIBS  := $(shell pkg-config --libs wayland-client pangocairo 2>/dev/null) -lm
 osd: build $(OSD_SRC)
-	$(CC) -O2 -g -Wall -Wextra -Wmissing-prototypes -Wstrict-prototypes -Wno-unused-parameter -Wno-sign-compare -Iosd $(OSD_CFLAGS) $(OSD_SRC) -o build/z4os-osd $(OSD_LIBS)
+	$(CC) -O2 -g -Wall -Wextra -Wmissing-prototypes -Wstrict-prototypes -Wno-unused-parameter -Wno-sign-compare -Iinclude -Iosd $(OSD_CFLAGS) $(OSD_SRC) -o build/z4os-osd $(OSD_LIBS)
 
 # 交叉编译 OSD（aarch64；DEV_SYSROOT 的 wayland-client/pangocairo .pc）
 DEV_PKG_ENV = PKG_CONFIG_SYSROOT_DIR="$(DEV_SYSROOT)" PKG_CONFIG_LIBDIR="$(DEV_SYSROOT)/usr/lib/pkgconfig:$(DEV_SYSROOT)/usr/share/pkgconfig" pkg-config
 build-dev:
 	mkdir -p build-dev
 dev-osd: build-dev $(OSD_SRC)
-	$(DEV_CC) $(DEV_CFLAGS) -Iosd $$($(DEV_PKG_ENV) --cflags wayland-client pangocairo) $(OSD_SRC) -o build-dev/z4os-osd $$($(DEV_PKG_ENV) --libs wayland-client pangocairo) -lm
+	$(DEV_CC) $(DEV_CFLAGS) -Iinclude -Iosd $$($(DEV_PKG_ENV) --cflags wayland-client pangocairo) $(OSD_SRC) -o build-dev/z4os-osd $$($(DEV_PKG_ENV) --libs wayland-client pangocairo) -lm
 
 dev-z4watch:
 	mkdir -p build-dev
-	$(DEV_CC) -O2 -Wall -Wextra -Werror z4watch.c -o build-dev/z4watch
+	$(DEV_CC) -O2 -Wall -Wextra -Werror -Iinclude z4watch.c -o build-dev/z4watch
 	@wc -c < build-dev/z4watch | awk '{print "  build-dev/z4watch", $$1, "字节"}'
 
 dev-z4run:

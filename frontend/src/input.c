@@ -1,5 +1,6 @@
 /* input —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
+#include "osd_client.h"
 
 /* 输入设备状态（原 app.c 全局 → input.c 私有）：
  * pad/power/volume 的 evdev fd、原始按键/摇杆状态、电源长按起点、音量 OSD 截止时间。
@@ -10,6 +11,7 @@ static int  pad_raw[KEY_MAX + 1];      /* 原始按键状态（按键测试页�
 static int  pad_ax[4];                 /* ABS_X/Y/RX/RY */
 static Uint32 pwr_down_at;
 static Uint32 vol_osd_until;
+static int g_osd_global;   /* 统一 OSD 守护可用（v0.3.6；sway） */
 
 static int h_code, h_dx, h_dy, h_count;
 static Uint32 h_start, h_next;
@@ -196,6 +198,15 @@ void power_read(void)
 }
 
 
+/* 统一 OSD：确保全局 z4os-osd 守护在跑（sway 栈；KMS 回退时返回 0，保留内嵌 OSD）。 */
+void osd_daemon_start(void)
+{
+    const char *st = getenv("Z4OS_STACK");
+    if (!st || strcmp(st, "sway") != 0) { g_osd_global = 0; return; }
+    g_osd_global = osd_ensure_daemon();
+    if (g_osd_global) fprintf(stderr, "z4os-shell: 统一 OSD 守护就绪\n");
+}
+
 /* 音量键由全局 daemon（/apps/frontend/z4os-volkeyd）唯一处理并写 /data/config/volume；
  * 前端只观察文件变化：更新 set_volume、保存设置、弹 OSD（不再自己读音量键 evdev）。 */
 void vol_read(void)
@@ -225,6 +236,7 @@ void vol_read(void)
 void draw_volume_osd(void)
 {
     SettingsState *z4s_set = settings_state();
+    if (g_osd_global) return;   /* 统一 OSD：守护在 layer-shell 上画，UI 不再自绘（KMS 回退保留） */
     if (!vol_osd_until || SDL_GetTicks() > vol_osd_until) return;
     int w = px(300), h = px(72);
     R p = { (P.w - w) / 2, P.h - px(150), w, h };

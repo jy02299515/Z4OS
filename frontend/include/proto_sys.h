@@ -39,6 +39,7 @@ void toast_set(const char *s);
 void toast_set_ms(const char *s, Uint32 ms);
 void vol_read(void);
 void vol_daemon_spawn(void);
+void osd_daemon_start(void);
 void volume_apply(void);
 void audio_out_apply(void);
 void audio_out_load(void);
