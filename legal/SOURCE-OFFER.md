@@ -1,12 +1,12 @@
 # 对应源码获取说明（Written Offer）
 
-> 生效：2026-12-22（v0.3.4 完整版仓库发布日）｜ 有效期：3 年
+> 生效：2026-12-22（v0.3.4 完整版仓库发布日）｜更新：2026-12-23（源码/制品分离）｜有效期：3 年
 
-本仓库（本仓库）在 `apps/` 下分发若干 **GPL / LGPL / MPL** 组件的二进制（模拟器、核心、库）。我们按各自许可证提供**对应源码**与**修改/构建脚本**：
+本仓库的历史完整版（`v0.3.0`–`v0.3.4` 的标签/归档）以及 Z4OS Release 发行制品在 `apps/` 下分发若干 **GPL / LGPL / MPL** 组件的二进制（模拟器、核心、库）。自 2026-12-23 起 `main` 只跟踪源码与许可文档，编译后的设备载荷以独立 Release 制品（如 `z4os-apps-<version>.tar.zst`）交付。无论二进制来自历史 tag 还是发行制品，我们均按各自许可证提供对应源码、修改与构建脚本；交付形式变化不影响已作出的源码提供承诺。
 
 ## 1. 项目自身代码（GPL-3.0）
 
-- 完整源码就是本仓库根目录（与 <https://github.com/jy02299515/Z4OS> 同版本，tag `v0.3.4`）：`frontend/`、`system/`、`docs/`。
+- 项目自身完整源码在当前 `main` 与历史 v0.3.4 标签中：`frontend/`、`system/`、`docs/`（历史标签另含 `apps/` 完整载荷）。当前源码仓库：<https://github.com/jy02299515/Z4OS>。
 - 自编工具/脚本：`frontend/build-ppsspp-gles.sh`、`frontend/apply-3ds-integration.sh`、`frontend/build-z4os-ui.sh`、`system/device/launchers/`、`docs/` 里的构建/集成记录。
 
 ## 2. 第三方模拟器 / 核心（GPL / LGPL / MPL 等）
@@ -16,13 +16,12 @@
 - **本地构建 / 有补丁的组件**（包括但不限于）：
   - PPSSPP（SDL2 / GLES 自编版）：上游 ppsspp + 本地构建脚本 `frontend/build-ppsspp-gles.sh`、相关补丁/配置；
   - ARMSX2 3.0.3（含 malisx2 0.7.0 Vulkan 驱动与 Vulkan loader 1.3.274）：上游 ARMSX2/ARMSX2（PCSX2 衍生，GPL-3.0）与 malisx2 上游；本地集成脚本/记录在 `docs/`；
-  - libretro 核心（mkxp-z、mupen64plus_next、pcsx_rearmed、fbn neo 等）与 KrKr2 依赖库（dav1d 1.5.5 / speex 1.2.1-3）：对应上游版本 + 本地构建/补丁说明见 `docs/`。
-- 若需要**完整对应源码树 / 具体补丁 / 构建脚本**：请在本仓库或 <https://github.com/jy02299515/Z4OS> 提 Issue（注明组件名 + v0.3.4），我们会在合理时间内提供（可提供归档下载或补丁）。
+  - libretro 核心（mkxp-z、mupen64plus_next、pcsx_rearmed、fbneo 等）与 KrKr2 依赖库（dav1d 1.5.5 / speex 1.2.1-3）：对应上游版本 + 本地构建/补丁说明见 `docs/`。
+- 若需要**完整对应源码树 / 具体补丁 / 构建脚本**：请在本仓库或 <https://github.com/jy02299515/Z4OS> 提 Issue（注明组件名 + 版本/制品名），我们会在合理时间内提供（可提供归档下载或补丁）。
 
 ## 3. 说明与边界
 
-- 本仓库**不含** ROM、BIOS、游戏封面、存档/金手指、用户数据，也不含 Mali 用户态驱动等厂商专有二进制（在系统镜像中，不在本仓库）。
+- 本仓库与发行载荷**不含** ROM、BIOS、游戏封面、存档/金手指、用户数据，也不含 Mali 用户态驱动等厂商专有二进制（在系统镜像中，不在源码仓库）。
 - 第三方组件版权归各自作者所有；本仓库仅按各自许可证再分发。
 - 如你是权利人并认为某项使用/分发不当，请通过 Issue 联系，我们会核实并及时处理。
-
-- Moonlight：`apps/emulators/moonlight/README.md`/`BUILD.md`/`patches/`（上游源码 + 补丁 + 构建步骤；如需完整对应源码可 Issue 索取）。
+- Moonlight：`apps/emulators/moonlight/README.md`、`BUILD.md`、`patches/`（在历史完整版与发行载荷中；上游源码 + 补丁 + 构建步骤，如需完整对应源码可 Issue 索取）。

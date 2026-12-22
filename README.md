@@ -15,12 +15,11 @@ Open-source handheld system for **RK3562** devices (dev unit: Xifan NGP45H, 1024
 > - **构建设备镜像 / Build a device image**：需要带 SDL2/SDL2_ttf/libdrm 的 buildroot sysroot，以及从自有设备或厂商固件提取的 blobs；见 [`docs/build-and-deploy.md`](docs/build-and-deploy.md) 与 [`system/docs/building.md`](system/docs/building.md)。
 > - **仅主机编译 / Host-only**：需要本机 SDL2、SDL2_ttf、libdrm 开发包，运行 `make -C frontend && make -C frontend test SAN=1`。
 >
-> 公开可刷写镜像尚在准备（打包与许可审核）；当前 Release 提供的是源码与设备载荷归档，不是可直接烧录的镜像。
-> 仓库正在推进**源码与设备制品分离**：打包辅助脚本见 [`tools/release/README.md`](tools/release/README.md)，迁移边界与步骤见 [`docs/repository-migration.md`](docs/repository-migration.md)。当前请勿再向 Git 添加新的编译产物。
-
-> **目录提示**：`frontend/` 是**源码**（改代码、构建、单测）；**`apps/frontend/`** 是编译后的**设备二进制**（设备上的 `/apps/frontend`，**别改错**）。整个 `apps/` 是设备 `/apps` 应用区的镜像；第三方许可/源码说明在 `legal/`。
+> 公开可刷写镜像尚未发布。自 **2026-12-23** 起，`main` 只跟踪源码与文档；编译后的设备 `apps/` 载荷改由带 SHA-256 的发行制品交付。v0.3.4 及更早标签保留历史完整树；迁移说明见 [`docs/repository-migration.md`](docs/repository-migration.md)，打包工具见 [`tools/release/README.md`](tools/release/README.md)。
 >
-> **Layout tip**: `frontend/` = **source code** (edit/build/test); **`apps/frontend/`** = **built device binaries** (device `/apps/frontend` — don't edit the wrong one). `apps/` mirrors the device `/apps` payload; third-party notices/source info live in `legal/`.
+> **目录提示**：`frontend/`、`system/` 等是源码；设备 `/apps` 是发行制品，不再由 `main` 跟踪。维护者本地构建可保留 `apps/` 目录用于打包，但不要提交回 Git；第三方许可/源码说明见 `legal/`。
+>
+> **Layout tip**: `frontend/`, `system/`, etc. are source. The built device `/apps` payload is a release artifact and is no longer tracked on `main`. Local builders may keep `apps/` for packaging, but must not commit it back; third-party notices and source information remain in `legal/`.
 
 ![Home](docs/images/home.png)
 ![Games](docs/images/games.png)
@@ -55,8 +54,8 @@ Open-source handheld system for **RK3562** devices (dev unit: Xifan NGP45H, 1024
 
 ```
 frontend/   z4os-ui C sources (src/, include/) + z4run + assets + tools + tests
-apps/       current complete-edition device /apps payload (see legal/ for third-party terms)
 docker/     host developer container (no device required)
+tools/release/  device payload and compact image packaging helpers
 system/     buildroot-external / board / patches / overlay / device / scripts
 docs/       architecture, UI spec, build & deploy, ROM card, z4run, PS2 Vulkan, roadmap
 LICENSES/   GPL-3.0, GPL-2.0 (kernel patches), OFL-1.1 (fonts)
@@ -107,6 +106,10 @@ Z4OS_HOST=root@<ip> Z4OS_KEY=~/.ssh/id_ed25519 sh frontend/tools/shots.sh baseli
 sh frontend/tools/gate.sh baseline out
 ```
 
+### Source and release artifacts
+
+Starting 2026-12-23, `main` tracks source code, build scripts, docs, and notices only. The compiled device `/apps` payload (third-party emulators, libretro cores, runtime libraries, and assets) is delivered as checksummed release artifacts such as `z4os-apps-<version>.tar.zst`, outside Git history. Tags through `v0.3.4` remain historical full-snapshot trees, and the existing v0.3.4 assets are unchanged. Vendor blobs for system images are not in this repository and need a separate redistribution check. See [`docs/repository-migration.md`](docs/repository-migration.md) and [`tools/release/README.md`](tools/release/README.md).
+
 ### License
 
 - Project code and original assets: **GPL-3.0** ([LICENSE](LICENSE))
@@ -148,21 +151,21 @@ sh frontend/tools/gate.sh baseline out
 
 ```
 frontend/   z4os-ui C 源码（src/、include/）+ z4run + 素材/工具/测试
-apps/       当前完整版的设备 /apps 载荷（第三方条款见 legal/）
 docker/     主机开发容器（不需要真机）
+tools/release/  设备载荷与紧凑镜像打包工具
 system/     buildroot-external / board / patches / overlay / device / scripts
 docs/       架构、UI 规格、构建部署、ROM 卡、z4run、PS2 Vulkan、路线图
 LICENSES/   GPL-3.0、GPL-2.0（内核补丁）、OFL-1.1（字体）
 ```
 
-### 完整版发行仓库（含模拟器）
+### 设备载荷与发行版（源码 / 制品分离）
 
-**v0.3.0 起本仓库即完整版发行仓库**：根目录是源码，`apps/` 是设备 `/apps` 应用区（含第三方模拟器/核心二进制），`legal/` 是完整许可/源码说明。随附：PPSSPP、ARMSX2 3.0.3、Dolphin、DSperate、Ruffle、Ren'Py、KrKr2、ONScripter、PortMaster、Azahar/Flycast/Ymir AppImages、libretro 核心、libs/assets/fonts/tools。
+自 **2026-12-23** 起，`main` 只跟踪源码、构建脚本、文档与许可声明；编译后的设备 `/apps` 载荷（PPSSPP、ARMSX2 3.0.3、Dolphin、DSperate、Ruffle、Ren'Py、KrKr2、ONScripter、PortMaster、Azahar/Flycast/Ymir AppImages、libretro 核心、libs/assets/fonts/tools 等）以独立发行制品交付，不再写入源码历史。**v0.3.4 及更早的 tag 仍是历史完整快照**，旧 Release 归档保持不动；新制品的打包说明见 [`tools/release/README.md`](tools/release/README.md)。
 
 **请先读 `legal/`**：`THIRD-PARTY-NOTICES.md`（逐组件许可）、`COMPONENT-MANIFEST.tsv`（版本/来源/许可/源码说明）、`licenses/`（许可证全文）、`SOURCE-OFFER.md`（对应源码获取方式）。
 
-- 完整版不含 ROM / BIOS / 游戏封面 / 用户存档；Mali 用户态驱动、厂商固件等专有二进制不在仓库内（随系统镜像提供）。
-- 完整版含 GPL 系组件（PPSSPP、Dolphin、ARMSX2、Azahar、Flycast、Ymir、DSperate 等）→ 按各自许可随附声明与源码获取方式。
+- 发行制品不含 ROM / BIOS / 商业游戏封面 / 用户存档；Mali 用户态驱动、ATF/OP-TEE 等厂商专有二进制属于系统镜像，不在源码仓库，也不在项目开源许可范围内。
+- 发行制品含 GPL 系组件（PPSSPP、Dolphin、ARMSX2、Azahar、Flycast、Ymir、DSperate 等）→ 按各自许可随附声明与源码获取方式。
 - **FBNeo / Genesis Plus GX / Snes9x 等核心为 non-commercial 许可，仅限非商业使用**。
 
 ### 构建

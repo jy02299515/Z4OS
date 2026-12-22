@@ -22,23 +22,27 @@ manifest=$out.manifest.txt
 [ ! -e "$manifest" ] || { echo "refusing to overwrite existing manifest: $manifest" >&2; exit 1; }
 mkdir -p "$(dirname -- "$out")"
 
-# Use the index as the payload allowlist; take bytes from the working tree so
-# freshly built tracked outputs are included, but ignored/untracked local files
-# (and regenerable Python caches) are never silently swept into the artifact.
-file_list=$(mktemp)
-trap 'rm -f "$file_list"' EXIT
-git -C "$repo_root" ls-files -z -- apps > "$file_list"
-[ -s "$file_list" ] || { echo "no tracked files under apps/ (unexpected before migration)" >&2; exit 1; }
+# The payload allowlist is tracked separately from the binaries. This keeps
+# artifact assembly independent of Git tracking of apps/ (which is retired),
+# takes freshly built tracked outputs from the working tree, and never sweeps
+# ignored/untracked local files or regenerable caches into the release.
+payload_list="$repo_root/tools/release/apps-payload.txt"
+[ -f "$payload_list" ] || { echo "payload allowlist not found: $payload_list" >&2; exit 1; }
+while IFS= read -r rel; do
+    [ -n "$rel" ] || continue
+    [ -e "$repo_root/$rel" ] || [ -L "$repo_root/$rel" ] || { echo "payload member missing: $rel" >&2; exit 1; }
+done < "$payload_list"
+
 tar --sort=name --format=posix \
     --pax-option=delete=atime,delete=ctime \
     --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner \
-    -C "$repo_root" --null --files-from="$file_list" -cf - \
+    -C "$repo_root" --files-from="$payload_list" -cf - \
   | zstd -T0 -10 -q -f -o "$out"
 
 bytes=$(stat -c %s "$out")
 sha=$(sha256sum "$out" | awk '{print $1}')
 ( cd "$(dirname -- "$out")" && sha256sum "$(basename -- "$out")" > "$(basename -- "$out").sha256" )
-files=$(tr -cd '\0' < "$file_list" | wc -c)
+files=$(awk 'END{print NR}' "$payload_list")
 head=$(git -C "$repo_root" rev-parse HEAD 2>/dev/null || echo unknown)
 built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 cat > "$manifest" <<EOF
@@ -49,7 +53,7 @@ sha256=$sha
 files=$files
 git_head=$head
 created_utc=$built_at
-contents=apps/ (index-tracked paths; working-tree bytes)
+contents=apps/ (tools/release/apps-payload.txt allowlist; working-tree bytes)
 tar=$((tar --version | head -1) 2>/dev/null || echo unknown)
 zstd=$((zstd --version) 2>/dev/null || echo unknown)
 EOF

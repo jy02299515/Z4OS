@@ -9,11 +9,13 @@ not publish or upload anything and never modify a tagged release.
 tools/release/pack-apps.sh ../artifacts/z4os-apps-$(date +%Y%m%d).tar.zst
 ```
 
-- Packages the `apps/` working tree with normalized ownership, mtime, and
+- Packages the working-tree bytes of the paths frozen in
+  `tools/release/apps-payload.txt`, with normalized ownership, mtime, and
   deterministic member ordering; writes sibling `.sha256` and `.manifest.txt`.
 - Requires GNU tar and zstd.
-- Excludes only regenerable `__pycache__/` and `*.pyo`. Intentional sourceless
-  Python runtime `.pyc` files are retained.
+- Unlisted or ignored/untracked local files are never included. After
+  `apps/` is retired from Git tracking, update the allowlist explicitly if a
+  release intentionally adds or removes payload paths.
 - Use after builds/tests complete and before publishing a release. Store the
   archive as a GitHub Release asset or external object-storage artifact, not
   as a commit on `main`.
@@ -35,6 +37,8 @@ tools/release/pack-image.sh /path/to/z4os-YYYYMMDD-vNN.img
 
 ## Policy
 
-Do not add new compiled binaries to Git. The current `apps/` tree is retained
-while the repository migration is being prepared; its future updates belong in
-release artifacts. See `docs/repository-migration.md` for the migration plan.
+`main` no longer tracks `apps/` (2026-12-23). Keep local build outputs in an
+ignored `apps/` directory for packaging, but do not commit them back. Publish
+the verified archives as checksummed release attachments. Historical tags
+through v0.3.4 remain full snapshots; history slimming is tracked separately
+in `docs/repository-migration.md`.

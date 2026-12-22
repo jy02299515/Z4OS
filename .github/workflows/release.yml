@@ -1,6 +1,7 @@
 name: release
 
-# 打 v* tag 时自动建 Release，并附源码包（tar.gz / zip）。
+# 打 v* tag 时自动建 Release。源码归档由 GitHub 自动生成；
+# 设备载荷/系统镜像从已验证的本地制品单独上传，不再提交进源码历史。
 # 若存在 docs/release-notes-<tag>-short.md，则用它作为发布说明；否则用自动 changelog。
 on:
   push:
@@ -16,25 +17,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 打包源码
-        run: |
-          git archive --format=tar.gz -o "z4os-${GITHUB_REF_NAME}.tar.gz" HEAD
-          git archive --format=zip    -o "z4os-${GITHUB_REF_NAME}.zip" HEAD
-
       - name: 使用仓库内发布说明（如有）
         if: hashFiles(format('docs/release-notes-{0}-short.md', github.ref_name)) != ''
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            z4os-*.tar.gz
-            z4os-*.zip
           body_path: docs/release-notes-${{ github.ref_name }}-short.md
 
       - name: 自动生成发布说明
         if: hashFiles(format('docs/release-notes-{0}-short.md', github.ref_name)) == ''
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            z4os-*.tar.gz
-            z4os-*.zip
           generate_release_notes: true

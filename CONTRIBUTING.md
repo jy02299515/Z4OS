@@ -6,7 +6,7 @@
 frontend/   前端源码（UI、z4run、素材）
 system/     系统侧（构建、内核、板级、镜像）
 docker/     主机开发容器（构建前端 + 单测，无需真机）
-apps/       当前完整版的设备 /apps 载荷（第三方二进制/资源，非前端源码）
+apps/       本地/发行制品构建出的设备载荷（自 2026-12-23 不从 main 跟踪；不要提交）
 docs/       共用文档（架构 / 接口 / ROM 卡）
 ```
 
@@ -42,7 +42,7 @@ system/build.sh check
 - 私钥、Wi-Fi 凭据、设备序列号/MAC
 - ROM/BIOS 文件
 - 可再生的 Python 缓存（`__pycache__/`、`*.pyc`）；PortMaster 运行时有意保留的无源码 `.pyc` 除外
-- 不要随意新增编译产物/大二进制到 Git；设备制品应从源码构建或作为带校验的发布附件交付
+- 不要提交 `apps/` 或新增其他编译产物/大二进制到 Git；设备载荷作为带校验的 Release 附件交付
 
 `.gitignore` 已覆盖上述内容；`check-private.sh` 会兜底检查。
 

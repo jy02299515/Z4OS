@@ -1,46 +1,39 @@
-# 仓库瘦身与制品分离计划（2026-12-23）
+# 仓库瘦身与制品分离（2026-12-23）
 
-> 状态：**已启动，尚未重写历史**。主分支 `apps/` 暂时保留，以免在替代
-> 制品流水线完成前破坏现有构建/发布；但不再向其追加新的编译器产物。
+> 当前状态：**`main` 已切换为纯源码跟踪；历史对象清理尚未执行。**
+> 已发布的 `v0.3.4` 标签/Release 资产保持未动；历史 tag `v0.3.0`–`v0.3.4` 仍含当时的完整 `apps/` 快照。
 
-## 目标布局
+## 当前边界
 
-- **Z4OS 源码仓库**： `frontend/`、`system/`、`docker/`、`tools/`、`legal/`、
-  `docs/`，以及构建脚本、补丁、第三方版本/校验清单。自研 C 代码占绝对主体。
-- **设备制品**（不入 Git `main` 历史）：
-  - `z4os-apps-<version>.tar.zst`：完整 `/apps` 载荷（第三方模拟器/核心、资源）；
-  - `z4os-<date>-vNN.img.zst`：系统镜像（压缩后发布；单文件须 <2 GiB）；
-  - 每个制品附 SHA-256 与 manifest（版本、构建提交、构建环境、测试记录）。
-- GitHub Releases 或外部对象存储负责大文件；不使用 Git LFS 和第二个大 Git
-  仓库来掩盖体积增长。可选的小型 `Z4OS-releases` 仓只放发布脚本和清单。
+- **`main` 跟踪**：`frontend/`、`system/`、`docker/`、`tools/`、`legal/`、`docs/`、构建脚本、补丁、第三方版本/校验清单。`apps/` 已从索引移除并加入 `.gitignore`；新的编译产物不再进入 main。
+- **本地工作目录**：维护者的共享工作树仍保留 `apps/` 作为被忽略的构建/打包目录；不要 `git clean -fdX`，也不要提交它。新克隆不包含该目录；开发前端只需 Docker，不依赖它。
+- **发行制品**（绝不提交进 Git 历史）：
+  - `z4os-apps-<date>-<commit>.tar.zst`：按 `tools/release/apps-payload.txt` 白名单打包的设备 `/apps` 载荷；清单含版本、字节数、SHA-256、构建提交与工具版本。
+  - `z4os-<date>-vNN.img.zst`：系统紧凑镜像，必须经 zstd 完整性与解压回读 SHA-256 校验。
+- **发布方式**：打 tag 后的 Release workflow 只生成/更新 GitHub Release 与自动源码归档（源码由 GitHub 提供 tar.gz/zip），不再上传自制重复源码包。设备载荷和可刷镜像在各平台构建/验证完成后，用 `gh release upload` 作为独立附件上传并核对校验值。
+- GitHub Releases 或外部对象存储承载大文件；不使用 Git LFS 或第二个大 Git 仓库来掩盖体积增长。可选的小型 `Z4OS-releases` 仓只放发布脚本和清单。
 
-## 执行顺序
+## 已完成
 
-1. **已完成（低风险）**：`.gitattributes` 排除 `apps/` 和 vendored 头的语言
-   统计、生成表标记 `linguist-generated`；忽略 `__pycache__` 并清理可再生缓存；
-   Docker host 开发容器；README/贡献指南。
-2. **当前阶段**：用 `tools/release/pack-apps.sh` 生成设备载荷制品并验证；
-   自研 `z4os-ui`/`z4run` 等从源码构建，第三方组件作为带校验的固定输入，
-   不要求短期内从上游重建所有模拟器。停止扩展 `.gitignore` 的二进制白名单。
-3. **切换发布流水线**：未来 Release 不再用 `git archive` 从 fat tree 同时
-   生成 tar.gz+zip。源码归档用 GitHub 自动生成；设备载荷/镜像作为独立附件
-   上传并核验 SHA-256。此前需更新 README/legal/SOURCE-OFFER 的交付物说明。
-4. **一次性历史清理（需专门维护窗口+用户确认执行方式）**：先做 git bundle
-   备份、保存标签/Release 资产清单，再二选一：
-   - 在原仓库以 `git filter-repo` 清理 `apps/` 并重写（会改变提交哈希/标签）；
-   - 将旧仓归档为只读完整发行历史，新干净源码仓作为 canonical。
-   不能只 `git rm apps` 就宣称 clone 变小；历史对象仍在。
+1. `.gitattributes`：`apps/**`、`frontend/vendor/**` 为 `linguist-vendored`，`frontend/src/*_table.c` 为 `linguist-generated`；`.gitignore` 忽略 `__pycache__/`、`*.py[cod]`。仅移除 412 个有源码可再生的缓存，保留 1,396 个运行时所需的字节码。GitHub Languages 统计由平台异步刷新。
+2. `docker/dev/run.sh`：Ubuntu 24.04 固定 digest 的 host 开发容器；已实测容器内编译 0 warnings、普通与 ASan/UBSan 单测全过。不能替代系统交叉构建/刷机环境。
+3. `tools/release/pack-apps.sh`：按白名单取工作树当前字节打包 `apps`，不误带 ignored/untracked 文件；`apps-payload.txt` 冻结 4,010 个成员路径。`pack-image.sh`：zstd 压缩镜像并做 SHA-256 回读验证。
+4. `main` 停止跟踪 `apps/`（工作树文件保留本地、历史标签保留旧树）；Release workflow 改为只管理源码/说明。
 
-## 首轮验证（2026-12-23）
+## 首轮实测基线
 
-- **镜像**：`z4os-20261223-v72.img` 的逻辑大小 3,959,422,976B（3.76GiB），但含大量空白/零块，不能当作实际发布传输体积。`tools/release/pack-image.sh` 用 zstd level 12 压成 `z4os-20261223-v72.img.zst`：**297,496,397B（283.7MiB，7.5%）**，解压回读 SHA-256 与原镜像 `97036d63…132f` 一致，单文件 <2GiB，满足 GitHub Release 限制。
-- **设备载荷**：用 `tools/release/pack-apps.sh` 对 `apps/` 的 4,010 个索引内文件打包，得到 `z4os-apps-20261223-b62f494.tar.zst`：**430,623,111B（约410.7MiB）**，SHA-256 `17b19765…43167`；归档只含 tracked 路径（工作树当前字节），不含 `__pycache__`，保留 1,396 个无源码运行时 `.pyc`，避免误带本地未跟踪字体/调试文件。
-- 两份制品均生成 `.sha256` 和 `.manifest.txt`，**仅为本地候选制品，尚未上传到任何公开 Release**。
+- **v72 镜像**：原始逻辑 3,959,422,976B（含大量空白/零块，不能作为传输大小）；zstd level 12 → **297,496,397B（283.7MiB，7.5%）**，SHA-256 `665f2c56…edc3a`，解压回读 SHA-256 与原 raw `97036d63…132f` 相等，<2GiB。
+- **apps 载荷**：4,010 个索引内/白名单路径 → **430,623,111B（约410.7MiB）**，SHA-256 `17b19765…43167`；不含 `__pycache__`，保留运行时字节码，不包含被本机忽略的未跟踪字体或调试文件。该归档仅本地候选，尚未上传 Release。
+
+## 历史清理仍待执行
+
+- `git-filter-repo` 隔离演练（原对象库约 464MiB）：去掉 `apps/` 后对象库 **9.45MiB**、纯源码检出 27MiB、HEAD 568 个文件/16.64MB；Docker host 构建/两套单测与 preflight 6/6 全过。
+- 真正切换历史需一次维护窗口：先做全量 `git bundle`、refs/Release 资产清单备份并协调贡献者；旧提交哈希与 annotated tag 对象会改变，或改为“旧仓归档 + 新干净 canonical 仓”。不执行历史重写时，正常 clone 仍会下载旧对象；`git rm` 不会立即缩小 clone。**在正式历史迁移前，v0.3.4 的已发布 tag/资产不动。**
 
 ## 验收指标
 
-- 新源码 `main` 的对象库从约 450 MB 降到几十 MB；正常 clone 不再下载模拟器二进制。
-- GitHub Languages 主语言为 C（vendored/generated 排除后）。
-- 新克隆只装 Docker 即可跑 `./docker/dev/run.sh`（host 构建+单测）。
+- 新源码 `main` 的普通 clone 不再下载模拟器二进制；对象库从约 450MiB 降到几十 MiB 以下。
+- GitHub Languages 显示项目自有源码（C）为主，而非 vendored Python/Ren'Py。
+- 新克隆只装 Docker 即可跑 `./docker/dev/run.sh`。
 - 每个 Release 的二进制附件有独立 SHA-256、manifest，且单个 <2 GiB。
-- v0.3.4 的既有 tag/资产在正式迁移前保持不变；迁移后旧来源可追溯。
+- 旧版本来源可追溯，许可/源码提供承诺持续有效。

@@ -1,5 +1,0 @@
-# 世嘉土星：mednafen_saturn 核心
-KIND=libretro
-CORE=mednafen_saturn
-NEEDS=kms
-EXTRACT=none

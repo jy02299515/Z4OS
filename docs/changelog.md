@@ -1395,3 +1395,12 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **仓库预检**：`preflight.sh` 6/6 全过；`bash -n z4os-cpu-oc.sh` 通过；包内 `.gitignore` 与仓库一致，`!system/build/`、`!system/build/**` 例外仍在，`system/build/30-image.sh` 未被忽略，44 个构建脚本仍被跟踪；无未跟踪/被忽略新文件，无 frontend/apps 改动。
 - **v72 镜像与基线（系统侧产物，独立复核哈希）**：`z4os-20261223-v72.img` 3,959,422,976 B / SHA-256 `97036d63601608e9840a203681e5d08a543def4008c113d5f24a88a99fe5132f`；`rootfs.squashfs` 313,368,576 B / MD5 `10953e08b4096f8d61569393f363be80`（含已提交的 `9197d58` idle 修复及本次 cpu-oc 修正）；DTB MD5：pocket-ais `f13bb973e2b222bc7d675f4058835d33`、xf55h `3d02d8d14bbf4d498a2263ea069b92af`、ngp45h `805ea542e4aa3edec8c37e1a499825ff`。`docs/镜像基线说明.md`、`docs/平台接口约定.md` §25 已由系统侧更新。
 - **状态**：仅合入系统交接包并记录；前端二进制/镜像未由仓库会话改动；尚未发下一版 tag/Release（等用户确认）。
+
+
+### 未发布（v0.3.4 之后，2026-12-23）— 仓库治理：main 切换为纯源码，设备载荷改走发行制品
+
+- `.gitattributes` 修正 GitHub 语言统计：`apps/**`、`frontend/vendor/**` = vendored；`frontend/src/*_table.c` = generated。`.gitignore` 忽略 `__pycache__/`、`*.py[cod]`，从索引移除 412 个可再生缓存，保留 1,396 个无源码运行时/有意字节码。
+- 新增 `docker/dev/` 主机开发容器，`./docker/dev/run.sh` 实测构建 0 warnings、普通与 ASan/UBSan 单测全过；README/CONTRIBUTING 修正过时的 MAX_GAMES、扫描时间与模块数描述，并补快速入口。
+- `main` 不再跟踪 `apps/`：设备 `/apps` 载荷（第三方模拟器/核心/运行库/资源）改由带 SHA-256/manifest 的 Release 制品交付；维护者共享工作树保留 ignored 的 `apps/` 供前端继续构建、部署和打包。历史 tag `v0.3.0`–`v0.3.4` 暂保留旧完整树，v0.3.4 tag/资产未动。
+- 新增 `tools/release/pack-apps.sh`（按 `tools/release/apps-payload.txt` 4,010 路径白名单打包）、`pack-image.sh`（zstd + 回读 SHA-256）与 `docs/repository-migration.md`。
+- 实测：v72 raw 逻辑 3,959,422,976B（含空白块）→ `img.zst` 297,496,397B（283.7MiB，7.5%），回读 SHA-256 与 raw `97036d63…132f` 相等；apps 归档 430,623,111B。`main` 主历史体积清理/旧 tag 迁移留待专门维护窗口，当前正常 clone 仍包含旧对象。未发新版本。
