@@ -38,6 +38,28 @@ echo "=== $(date -u +%Y-%m-%dT%H:%M:%SZ) wifi start ==="
 echo "--- 网卡"
 ls /sys/class/net/ 2>/dev/null
 [ -e "/sys/class/net/$IFACE" ] || { echo "!! 没有 $IFACE，退出"; exit 0; }
+
+# 2026-12-23 AIS: aic8800 SDIO 驱动默认 MAC 随机（每次开机变 → IP 变）
+# 用 /data/config/wifi_mac 固定：首次把当前 MAC 存下来，之后每次开机在 wpa 前设回。
+MACFILE=/data/config/wifi_mac
+if [ -d /data/config ]; then
+    if [ ! -s "$MACFILE" ]; then
+        cat "/sys/class/net/$IFACE/address" > "$MACFILE" 2>/dev/null
+        echo "--- 首次保存 MAC: $(cat "$MACFILE" 2>/dev/null)"
+    fi
+    if [ -s "$MACFILE" ]; then
+        MACFIX=$(tr -d ' \r\n' < "$MACFILE")
+        if [ -n "$MACFIX" ] && [ "$(cat "/sys/class/net/$IFACE/address" 2>/dev/null)" != "$MACFIX" ]; then
+            # up 状态设 MAC 会 Device or resource busy → 失败就先 down 再设，然后 up
+            ip link set "$IFACE" address "$MACFIX" 2>/dev/null || {
+                ip link set "$IFACE" down 2>/dev/null
+                ip link set "$IFACE" address "$MACFIX" 2>/dev/null
+                ip link set "$IFACE" up 2>/dev/null
+            }
+            [ "$(cat "/sys/class/net/$IFACE/address" 2>/dev/null)" = "$MACFIX" ] && echo "--- MAC 固定: $MACFIX"
+        fi
+    fi
+fi
 echo "--- 驱动/固件"
 dmesg | grep -iE "aic|firmware" | tail -10
 
