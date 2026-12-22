@@ -3,12 +3,26 @@
 ## 仓库结构
 
 ```
-frontend/   前端（UI、z4run、素材）
-system/     系统侧（构建、内核、板级、镜像）← 你在这里
+frontend/   前端源码（UI、z4run、素材）
+system/     系统侧（构建、内核、板级、镜像）
+docker/     主机开发容器（构建前端 + 单测，无需真机）
+apps/       当前完整版的设备 /apps 载荷（第三方二进制/资源，非前端源码）
 docs/       共用文档（架构 / 接口 / ROM 卡）
 ```
 
 ## 提交前必须跑
+
+### 前端（不需要真机或 buildroot sysroot）
+
+只要有 Docker Engine，在仓库根目录运行：
+
+```sh
+./docker/dev/run.sh
+```
+
+它构建 `z4os-ui`、`z4os-volkeyd`，并跑普通单测与 ASan/UBSan 单测；详见 `docker/dev/README.md`。要求 `-Wall -Wextra` **零警告**，普通/消毒器单测全过。需要上机时再由设备侧跑 smoke/gate。
+
+### 系统 / 脚本
 
 ```sh
 # 1) 脚本语法
@@ -27,6 +41,8 @@ system/build.sh check
 - 源码树（`system/sources/`）、镜像（`*.img`）、blobs（`system/blobs/`）
 - 私钥、Wi-Fi 凭据、设备序列号/MAC
 - ROM/BIOS 文件
+- 可再生的 Python 缓存（`__pycache__/`、`*.pyc`）；PortMaster 运行时有意保留的无源码 `.pyc` 除外
+- 不要随意新增编译产物/大二进制到 Git；设备制品应从源码构建或作为带校验的发布附件交付
 
 `.gitignore` 已覆盖上述内容；`check-private.sh` 会兜底检查。
 

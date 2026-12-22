@@ -9,6 +9,13 @@ Open-source handheld system for **RK3562** devices (dev unit: Xifan NGP45H, 1024
 **image + frontend + libretro host + device scripts**.
 
 > Status: **early public release**. Interfaces and layout may still change.
+>
+> **快速开始 / Quick start**
+> - **改前端 / Frontend development**：只需要 Docker Engine，不需要真机或 buildroot sysroot。在仓库根目录运行 `./docker/dev/run.sh`，即构建 host 前端并跑普通单测和 ASan/UBSan 单测；详见 [`docker/dev/README.md`](docker/dev/README.md)。
+> - **构建设备镜像 / Build a device image**：需要带 SDL2/SDL2_ttf/libdrm 的 buildroot sysroot，以及从自有设备或厂商固件提取的 blobs；见 [`docs/build-and-deploy.md`](docs/build-and-deploy.md) 与 [`system/docs/building.md`](system/docs/building.md)。
+> - **仅主机编译 / Host-only**：需要本机 SDL2、SDL2_ttf、libdrm 开发包，运行 `make -C frontend && make -C frontend test SAN=1`。
+>
+> 公开可刷写镜像尚在准备（打包与许可审核）；当前 Release 提供的是源码与设备载荷归档，不是可直接烧录的镜像。
 
 > **目录提示**：`frontend/` 是**源码**（改代码、构建、单测）；**`apps/frontend/`** 是编译后的**设备二进制**（设备上的 `/apps/frontend`，**别改错**）。整个 `apps/` 是设备 `/apps` 应用区的镜像；第三方许可/源码说明在 `legal/`。
 >
@@ -35,7 +42,7 @@ Open-source handheld system for **RK3562** devices (dev unit: Xifan NGP45H, 1024
 ### Features
 
 - Five-tab kiosk UI: Home / Games / Apps / Emulators / Other; gamepad-first
-- Handles large libraries: `MAX_GAMES=8192`, 5800+ ROMs scanned in ~0.8 s
+- Handles large libraries: dynamic game storage up to `MAX_GAMES=65536`; a 19,413-game XF55H card was measured at 3.78 s cold / 1.44 s warm scan
 - Covers from `media/`, `images/` or ROM directory; hash-based original placeholder pool when missing
 - 24 systems with ROCKNIX / EmuELEC / Batocera directory aliases (`snes→sfc`, `megadrive→md`, …)
 - Auto-mounted ROM cards: Z4OS / ROCKNIX (`STORAGE`) / EmuELEC (`EEROMS`), projected to `/media/roms`
@@ -46,13 +53,27 @@ Open-source handheld system for **RK3562** devices (dev unit: Xifan NGP45H, 1024
 ### Layout
 
 ```
-frontend/   z4os-ui (43 modules) + z4run (5 files) + assets + tools + tests
+frontend/   z4os-ui C sources (src/, include/) + z4run + assets + tools + tests
+apps/       current complete-edition device /apps payload (see legal/ for third-party terms)
+docker/     host developer container (no device required)
 system/     buildroot-external / board / patches / overlay / device / scripts
 docs/       architecture, UI spec, build & deploy, ROM card, z4run, PS2 Vulkan, roadmap
 LICENSES/   GPL-3.0, GPL-2.0 (kernel patches), OFL-1.1 (fonts)
 ```
 
 ### Build
+
+#### Host frontend and unit tests (no device)
+
+With Docker Engine installed, from the repository root:
+
+```bash
+./docker/dev/run.sh
+```
+
+This builds `z4os-ui` and `z4os-volkeyd` inside an Ubuntu 24.04 container and runs both host test variants. It does not build a kernel, rootfs, or flashable image. See [`docker/dev/README.md`](docker/dev/README.md) for custom commands.
+
+#### Cross-compile for a device
 
 Requires a buildroot sysroot with SDL2, SDL2_ttf, libdrm and GLESv2:
 
@@ -62,7 +83,7 @@ make z4run    Z4OS_BUILDROOT=/path/to/buildroot/output   # -> frontend/build-dev
 make image    Z4OS_BUILDROOT=/path/to/buildroot/output   # -> calls system/build.sh
 ```
 
-Host-only syntax build (needs host SDL2 + SDL2_ttf): `cd frontend && make`
+Host-only build without Docker needs host SDL2, SDL2_ttf and libdrm development packages: `make -C frontend && make -C frontend test SAN=1`.
 
 ### Deploy
 
@@ -96,7 +117,7 @@ sh frontend/tools/gate.sh baseline out
 
 ### Contributing
 
-- Before submitting: run `frontend/tests/smoke-test.sh` and `frontend/tools/gate.sh`; code must build with `-Wall -Wextra` and **zero warnings**
+- Before submitting a frontend change: run `./docker/dev/run.sh` (host build, unit tests and ASan/UBSan); device changes also need `frontend/tests/smoke-test.sh` and `frontend/tools/gate.sh`. Code must build with `-Wall -Wextra` and **zero warnings**
 - `system/` is maintained by the system team; board/driver changes should include dmesg and test results
 - Large changes: attach a screenshot (`Z4OS_SHOT=/tmp/x.png Z4OS_SHOT_EXIT=1`)
 
@@ -114,7 +135,7 @@ sh frontend/tools/gate.sh baseline out
 ### 特性
 
 - 五页 kiosk 界面：首页 / 游戏 / 软件 / 模拟器 / 其他，纯手柄操作
-- 大库支持：`MAX_GAMES=8192`，5800+ ROM 实测约 0.8s 扫完
+- 大库支持：动态存储上限 `MAX_GAMES=65536`；XF55H 真 55 卡 19,413 个游戏实测冷扫 3.78s / 热扫 1.44s
 - 封面：`media/`、`images/`、同目录查找；缺失时按 ROM 路径哈希分配原创占位池
 - 24 机种，兼容 ROCKNIX / EmuELEC / Batocera 目录别名（`snes→sfc`、`megadrive→md`…）
 - ROM 卡自动挂载：Z4OS / ROCKNIX（`STORAGE`）/ EmuELEC（`EEROMS`），统一投影到 `/media/roms`
@@ -125,7 +146,9 @@ sh frontend/tools/gate.sh baseline out
 ### 目录
 
 ```
-frontend/   z4os-ui（51 模块）+ z4run（5 文件）+ 素材/工具/测试
+frontend/   z4os-ui C 源码（src/、include/）+ z4run + 素材/工具/测试
+apps/       当前完整版的设备 /apps 载荷（第三方条款见 legal/）
+docker/     主机开发容器（不需要真机）
 system/     buildroot-external / board / patches / overlay / device / scripts
 docs/       架构、UI 规格、构建部署、ROM 卡、z4run、PS2 Vulkan、路线图
 LICENSES/   GPL-3.0、GPL-2.0（内核补丁）、OFL-1.1（字体）
@@ -143,6 +166,18 @@ LICENSES/   GPL-3.0、GPL-2.0（内核补丁）、OFL-1.1（字体）
 
 ### 构建
 
+#### 主机开发环境（Docker，无需真机或 sysroot）
+
+只需 Docker Engine。在仓库根目录运行：
+
+```bash
+./docker/dev/run.sh
+```
+
+它会在 Ubuntu 24.04 容器里构建 `z4os-ui`、`z4os-volkeyd`，并运行普通单测与 ASan/UBSan 单测；不会构建内核、rootfs 或可刷写镜像。自定义命令见 [`docker/dev/README.md`](docker/dev/README.md)。
+
+#### 交叉编译设备目标
+
 需要带 SDL2 / SDL2_ttf / libdrm / GLESv2 的 buildroot sysroot：
 
 ```bash
@@ -151,7 +186,7 @@ make z4run    Z4OS_BUILDROOT=/path/to/buildroot/output   # 产物 frontend/build
 make image    Z4OS_BUILDROOT=/path/to/buildroot/output   # 调用 system/build.sh
 ```
 
-只做主机语法构建（需主机 SDL2 + SDL2_ttf）：`cd frontend && make`
+不用 Docker 的主机构建需要本机 SDL2、SDL2_ttf、libdrm 开发包：`make -C frontend && make -C frontend test SAN=1`。
 
 ### 部署
 
@@ -194,6 +229,6 @@ CI（`.github/workflows/frontend.yml`）会构建 host 前端、**警告数 >0 �
 
 ### 参与
 
-- 提交前：跑 `make -C frontend test SAN=1`、`frontend/tests/smoke-test.sh` 与 `frontend/tools/gate.sh`；代码要求 `-Wall -Wextra` **0 警告**（CI 门禁）
+- 提交前：前端运行 `./docker/dev/run.sh`（host 构建、普通单测、ASan/UBSan）；涉及设备改动时再跑 `frontend/tests/smoke-test.sh` 与 `frontend/tools/gate.sh`；代码要求 `-Wall -Wextra` **0 警告**（CI 门禁）
 - `system/` 由系统侧维护；板级/驱动改动请附 dmesg 与测试记录
 - 大改动请附截图（`Z4OS_SHOT=/tmp/x.png Z4OS_SHOT_EXIT=1`）

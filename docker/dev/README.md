@@ -1,0 +1,46 @@
+# Z4OS host developer container
+
+This container is for local frontend builds and host unit tests. It needs only
+Docker Engine, an x86_64 host, and this checkout. It does not need an RK3562
+device, SSH, a buildroot sysroot, or vendor blobs. It **does not build the
+kernel, rootfs, or a flashable image**.
+
+## One command
+
+From the repository root (Linux/macOS, or WSL where Docker Engine is installed):
+
+```sh
+./docker/dev/run.sh
+```
+
+It builds `z4os-ui` and `z4os-volkeyd`, then runs `make -C frontend test` and
+`make -C frontend test SAN=1`. Build outputs land in the git-ignored
+`frontend/build/` directory and are owned by the calling user.
+
+Run one step or an arbitrary command inside the prepared image:
+
+```sh
+./docker/dev/run.sh make -C frontend test SAN=1
+./docker/dev/run.sh make -C frontend clean
+./docker/dev/run.sh bash
+```
+
+Without the helper:
+
+```sh
+docker build -t z4os-dev:local -f docker/dev/Dockerfile docker/dev
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -v "$PWD:/src" -w /src z4os-dev:local
+```
+
+## Scope and reproducibility
+
+- Base image `ubuntu:24.04` is pinned to a digest in `Dockerfile`.
+- Packages come from Ubuntu 24.04 (`build-essential`, `pkg-config`, SDL2,
+  SDL2_ttf, libdrm). The installed set mirrors the `frontend-build` CI job.
+- Ubuntu apt repositories are not snapshot-pinned. For a fully archive-stable
+  environment, publish a prebuilt SDK image built from this file.
+- Cross-compilation (`make dev`, `make dev-z4run`) additionally requires an
+  aarch64 buildroot sysroot via `Z4OS_BUILDROOT`; that is not bundled here.
+- Full system images also require non-redistributable vendor blobs; see
+  `system/docs/building.md` and `system/docs/blobs.md`.
