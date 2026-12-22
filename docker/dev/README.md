@@ -13,9 +13,16 @@ From the repository root (Linux/macOS, or WSL where Docker Engine is installed):
 ./docker/dev/run.sh
 ```
 
-It builds `z4os-ui` and `z4os-volkeyd`, then runs `make -C frontend test` and
-`make -C frontend test SAN=1`. Build outputs land in the git-ignored
-`frontend/build/` directory and are owned by the calling user.
+It builds `z4os-ui`, `z4os-volkeyd`, `z4watch` via `make`, plus the explicitly
+requested `z4os-osd` target (`make -C frontend osd`), then runs
+`make -C frontend test` and `make -C frontend test SAN=1`. Build outputs land in
+the git-ignored `frontend/build/` directory and are owned by the calling user.
+
+The OSD target is intentionally not part of `all`. You can rebuild it alone with:
+
+```sh
+./docker/dev/run.sh make -C frontend osd
+```
 
 Run one step or an arbitrary command inside the prepared image:
 
@@ -37,10 +44,13 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
 
 - Base image `ubuntu:24.04` is pinned to a digest in `Dockerfile`.
 - Packages come from Ubuntu 24.04 (`build-essential`, `pkg-config`, SDL2,
-  SDL2_ttf, libdrm). The installed set mirrors the `frontend-build` CI job.
+  SDL2_ttf, libdrm, libwayland-dev, libcairo2-dev, libpango1.0-dev). The
+  installed set mirrors the `frontend-build` CI job.
 - Ubuntu apt repositories are not snapshot-pinned. For a fully archive-stable
   environment, publish a prebuilt SDK image built from this file.
-- Cross-compilation (`make dev`, `make dev-z4run`) additionally requires an
-  aarch64 buildroot sysroot via `Z4OS_BUILDROOT`; that is not bundled here.
+- Cross-compilation (`make dev`, `make dev-z4run`, `make dev-z4watch`,
+  `make dev-osd`) additionally requires an aarch64 buildroot sysroot via
+  `Z4OS_BUILDROOT`; that is not bundled here. `dev-osd` also needs the sysroot
+  pkg-config metadata for wayland-client and pangocairo.
 - Full system images also require non-redistributable vendor blobs; see
   `system/docs/building.md` and `system/docs/blobs.md`.

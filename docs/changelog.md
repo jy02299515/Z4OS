@@ -1456,3 +1456,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **重要限制**：`v78-xf55h-frontend.img` 内 `/apps`+`/data` 是旧快照（含旧UI/z4watch/PPSSPP等），**不要直接拿该 hybrid 再刷**；XF55H 已由前端重部署当前 apps。新 apps 独立制品 `z4os-apps-20261223-2abd304.tar.zst`（421,954,890B）为当前源码/载荷记录。未来若需新 hybrid 必须重新取设备当前 apps/data；v78 镜像附件尚未公开发布。
 - **状态**：未发下一版 tag/Release（等用户确认）；未改版本号；未上传附件。
 - **发布镜像修正（2026-12-23 05:04）**：开发期 v78 通用/hybrid 镜像的 boot 分区带入测试 `wpa.conf`（含 WiFi SSID/PSK），严禁发布；系统侧已删除两者并重打 clean `z4os-20261223-v79.img`（3,959,422,976B，SHA-256 `20f407894094a9f815db0fa9ed60db11698377b9cc246eab9430a865c9691436`，rootfs/initramfs/DTB不变，boot仅 `wpa.conf.example`、无 `wpa.conf`）。此前本地 v78 紧凑候选（2faa87f5…）已作废并从WSL/G artifacts彻底删除；v0.3.5只发布 clean v79 的紧凑镜像（`z4os-20261223-v79.img.zst` 304,128,210B，SHA-256 `bdc4fbd22856b45467968ee187a678dd11423997c70a43bda7294190d2df599e`）。v78交接包/源码仍有效，无需重交。
+
+
+### 未发布（v0.3.5 之后，2026-12-23）— OSD：sway z4watch 会话全局音量/亮度 layer-shell（v0.3.6 候选）
+
+- **新源码**：`frontend/z4os-osd.c`（552 行）实现 `zwlr_layer_shell_v1` overlay：贴底全宽透明面、300×72 圆角卡片、PangoCairo 音量/亮度百分比+进度条、2s 后自动隐藏；空 input region + keyboard none，不抢焦点/不挡输入；音量监听 `/data/config/volume`（volkeyd仍唯一按键处理者）、亮度读背光 sysfs（`brightness` 配置兜底）。`--test/--seconds/--value` 与 `--render-png` 调试。
+- **z4watch**：仅 sway 会话 fork `/apps/frontend/z4os-osd`，`XDG_CACHE_HOME=/run/z4os/cache` 消 Fontconfig 只读缓存警告，`PR_SET_PDEATHSIG`，游戏/信号退出时先 SIGTERM，最多等待300ms（30×10ms）后 SIGKILL 回收；日志 `/data/logs/osd.log`；失败不影响游戏。UI/z4run 保留原 OSD、KMS 不启用，覆盖16类z4watch会话。
+- **构建/协议**：`frontend/Makefile` 新增 `osd`（host→build/z4os-osd，故意不进`all`）与`dev-osd`（aarch64，sysroot pkg-config wayland-client/pangocairo），`clean` 清 build-dev；`frontend/osd/` 7文件：wlr-layer-shell-unstable-v1（swaybg1.2.1协议v1）与xdg-shell（wayland-protocols1.39）xml/生成源码（MIT，文件名版权头保留）。`.gitattributes` 标 `frontend/osd/**` vendored；`legal/COMPONENT-MANIFEST.tsv` 新增协议来源/许可行。
+- **CI/开发环境**：`frontend.yml` apt 加 `libwayland-dev libcairo2-dev libpango1.0-dev`，构建跑 `make -C frontend osd` 并纳入同一0警告门禁；`docker/dev/Dockerfile`/默认`run.sh`同步依赖并构建/测试osd；文档同步。`osd`保持显式目标不进`all`。
+- **载荷**：`tools/release/apps-payload.txt` 加 `apps/frontend/z4os-osd`（4,003→4,004项，missing0）。`apps/frontend/z4os-osd` 44,912B MD5 `addf06417910c2159c0c1ef98e53f307`（aarch64）；`apps/frontend/z4watch` 18,680B MD5 `e30d2e2107a7a010d177af1a5f6d8a5f`（aarch64，旧e199b5ab备份.bak.v035）；其余保持v0.3.5基线（UI8cf912b1…/PPSSPP91510f55…）。旧backup不入白名单。
+- **验证**：仓库侧 Docker 重建相同依赖，host `make`+`make osd` 0编译警告、普通+SAN单测全过；`z4os-osd --render-png --kind bright --value 70 --size 1024x768`成功；候选归档内新osd/z4watch架构与MD5正确，4,004成员。前端报告三台真机：XF55H1280×720/AIS1024×768游戏会话中音量55/亮度70截图正确、2s隐藏无残留、TERM回收回UI；NGP45H无卡用UI上`--test --value 66`验layer-shell。已知：未实际按硬件音量键（经同一volume文件路径）、NGP无卡游戏会话未测、亮度仅数值变化显示、无淡入淡出/静音图标、UI/z4run原OSD保留、KMS无OSD。
+- **状态**：v0.3.6候选源码/制品，尚未bump版本号/打tag/发Release；不触碰已发布v0.3.5 tag/资产。完整细节/截图见工作区 `Z4OS-OSD/README.md`。

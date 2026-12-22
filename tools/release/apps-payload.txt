@@ -3943,6 +3943,7 @@ apps/frontend/ui/vol_85.png
 apps/frontend/ui/vol_90.png
 apps/frontend/ui/vol_95.png
 apps/frontend/z4inject
+apps/frontend/z4os-osd
 apps/frontend/z4os-ui
 apps/frontend/z4os-volkeyd
 apps/frontend/z4os-zram.sh

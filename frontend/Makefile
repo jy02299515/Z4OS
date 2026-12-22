@@ -47,6 +47,25 @@ dev:
 
 Z4RUN_SRC := $(wildcard z4run*.c)
 
+# ---- z4os-osd：sway layer-shell 全局音量/亮度 OSD（独立 target，不进 all）----
+# 依赖：wayland-client + pangocairo（host: libwayland-dev libcairo2-dev libpango1.0-dev；
+#       设备 rootfs 已有 libwayland-client + cairo/pango/gdk-pixbuf，sysroot 有 dev 头/库）。
+# 协议代码在 frontend/osd/（wlr-layer-shell v1 + xdg-shell，已生成，无需构建时 scanner）。
+OSD_PROTO := osd/wlr-layer-shell-unstable-v1-protocol.c osd/xdg-shell-protocol.c
+OSD_SRC   := z4os-osd.c $(OSD_PROTO)
+OSD_PKG   := $(shell pkg-config --exists wayland-client pangocairo 2>/dev/null && echo 1)
+OSD_CFLAGS := $(shell pkg-config --cflags wayland-client pangocairo 2>/dev/null)
+OSD_LIBS  := $(shell pkg-config --libs wayland-client pangocairo 2>/dev/null) -lm
+osd: build $(OSD_SRC)
+	$(CC) -O2 -g -Wall -Wextra -Wmissing-prototypes -Wstrict-prototypes -Wno-unused-parameter -Wno-sign-compare -Iosd $(OSD_CFLAGS) $(OSD_SRC) -o build/z4os-osd $(OSD_LIBS)
+
+# 交叉编译 OSD（aarch64；DEV_SYSROOT 的 wayland-client/pangocairo .pc）
+DEV_PKG_ENV = PKG_CONFIG_SYSROOT_DIR="$(DEV_SYSROOT)" PKG_CONFIG_LIBDIR="$(DEV_SYSROOT)/usr/lib/pkgconfig:$(DEV_SYSROOT)/usr/share/pkgconfig" pkg-config
+build-dev:
+	mkdir -p build-dev
+dev-osd: build-dev $(OSD_SRC)
+	$(DEV_CC) $(DEV_CFLAGS) -Iosd $$($(DEV_PKG_ENV) --cflags wayland-client pangocairo) $(OSD_SRC) -o build-dev/z4os-osd $$($(DEV_PKG_ENV) --libs wayland-client pangocairo) -lm
+
 dev-z4watch:
 	mkdir -p build-dev
 	$(DEV_CC) -O2 -Wall -Wextra -Werror z4watch.c -o build-dev/z4watch
@@ -99,4 +118,4 @@ test: $(TEST_BINS)
 
 clean:
 	rm -rf build build-dev app
-.PHONY: all app volkeyd z4watch dev dev-z4watch dev-z4run test clean
+.PHONY: all app volkeyd z4watch dev dev-z4watch dev-z4run osd dev-osd test clean

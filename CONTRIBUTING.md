@@ -32,7 +32,7 @@ docs/       共用文档（架构 / 接口 / ROM 卡）
 ./docker/dev/run.sh
 ```
 
-它构建 `z4os-ui`、`z4os-volkeyd`，并跑普通单测与 ASan/UBSan 单测；详见 `docker/dev/README.md`。要求 `-Wall -Wextra` **零警告**，普通/消毒器单测全过。需要上机时再由设备侧跑 smoke/gate。
+它构建 `z4os-ui`、`z4os-volkeyd`、`z4watch` 与独立目标 `z4os-osd`，并跑普通单测与 ASan/UBSan 单测；详见 `docker/dev/README.md`。要求 `-Wall -Wextra` **零警告**，普通/消毒器单测全过。需要上机时再由设备侧跑 smoke/gate。
 
 ### 系统 / 脚本
 

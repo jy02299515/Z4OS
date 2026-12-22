@@ -39,6 +39,8 @@ SDL2_ttf / SDL2 extra	apps/libs/sdl2extra	随包	zlib / 各组件	https://github
 SDL3	apps/libs/sdl3/lib	3.4.22（Wayland-only 自编）	zlib	https://github.com/libsdl-org/SDL	PPSSPP 2.0.2 依赖；自编构建脚本 frontend/build-ppsspp2-gles.sh；含 wayland-egl 动态库名修复
 SDL3_ttf	apps/libs/sdl3/lib	3.2.2（自编）	zlib	https://github.com/libsdl-org/SDL_ttf	PPSSPP 2.0.2 UI 字体依赖；构建见 frontend/build-ppsspp2-gles.sh
 libwayland-egl	apps/libs/sdl3/lib	1.23.1（系统库复制）	MIT	https://gitlab.freedesktop.org/wayland/wayland	真库随 apps 携带；避免 sysroot libmali 软链缺 wl_egl_window_*；MD5 f1b5531981c9189a58432c3169746956
+wlr-layer-shell-unstable-v1 协议绑定	frontend/osd/wlr-layer-shell-unstable-v1.*	v1（swaybg 1.2.1 随附）	MIT	https://gitlab.freedesktop.org/wlroots/wlr-protocols	随源码携带；wayland-scanner 1.23.1 生成；MIT 许可与版权见文件头；z4os-osd overlay 使用
+xdg-shell 协议绑定	frontend/osd/xdg-shell.*	wayland-protocols 1.39	MIT	https://gitlab.freedesktop.org/wayland/wayland-protocols	随源码携带；wayland-scanner 1.23.1 生成；MIT 许可与版权见文件头；提供 xdg_popup_interface 符号
 OpenSSL	apps/libs/openssl	3.x	Apache-2.0	https://github.com/openssl/openssl	libcrypto/libssl（krkr2 等使用）
 xkbcommon	apps/libs/xkb	随包	MIT	https://github.com/xkbcommon/libxkbcommon	-
 wiliwili 库	apps/libs/wiliwili	随包	GPL-3.0	https://github.com/xfangfang/wiliwili	libs/ 内为启动/依赖；wiliwili 本体在 ROM 卡 /media/roms/apps

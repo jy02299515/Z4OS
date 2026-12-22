@@ -1,6 +1,6 @@
 name: frontend-build
 
-# 主机构建：用 Ubuntu 的 SDL2/SDL2_ttf/libdrm 编译前端，抓语法/链接错误。
+# 主机构建：用 Ubuntu 的 SDL2/SDL2_ttf/libdrm + Wayland/Cairo/Pango 编译前端与 z4os-osd，抓语法/链接错误。
 # 交叉构建需要 buildroot sysroot（约 20G），不放在 CI。
 on:
   push:
@@ -21,13 +21,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libsdl2-dev libsdl2-ttf-dev libdrm-dev
+            build-essential pkg-config libsdl2-dev libsdl2-ttf-dev libdrm-dev \
+            libwayland-dev libcairo2-dev libpango1.0-dev
 
       - name: 构建（-Wall -Wextra，0 警告） 
         run: |
           make -C frontend clean
           make -C frontend -j"$(nproc)" 2>&1 | tee build.log
+          make -C frontend osd 2>&1 | tee -a build.log
           test -x frontend/app
+          test -x frontend/build/z4os-osd
 
       - name: 警告门禁（必须 0 警告）
         run: |

@@ -14,6 +14,9 @@ RUN apt-get update \
       libsdl2-dev \
       libsdl2-ttf-dev \
       libdrm-dev \
+      libwayland-dev \
+      libcairo2-dev \
+      libpango1.0-dev \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
@@ -21,4 +24,4 @@ WORKDIR /src
 # Override the command for a single step, e.g.:
 #   docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
 #     -v "$PWD:/src" -w /src z4os-dev:local make -C frontend test SAN=1
-CMD ["bash", "-lc", "set -e; make -C frontend clean; make -C frontend; make -C frontend test; make -C frontend test SAN=1"]
+CMD ["bash", "-lc", "set -e; make -C frontend clean; make -C frontend; make -C frontend osd; make -C frontend test; make -C frontend test SAN=1"]

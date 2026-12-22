@@ -5,5 +5,9 @@ apps/** linguist-vendored
 frontend/vendor/** linguist-vendored
 # 由字符集/拼音数据生成的查表 C 代码
 frontend/src/*_table.c linguist-generated
+# wlr-layer-shell / xdg-shell 的随源码 Wayland 协议描述与 wayland-scanner 生成代码
+frontend/osd/** linguist-vendored
 # 参考补丁保留上游 unified-diff 上下文空白，不做 Git whitespace 检查
 frontend/patches/*.patch -whitespace
+# wayland-scanner 生成文件保留上游末尾空行，不做 whitespace 检查
+frontend/osd/** -whitespace
