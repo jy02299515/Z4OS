@@ -7,9 +7,24 @@ on:
     paths:
       - 'system/**'
       - '.github/workflows/**'
+      - 'docs/**'
+      - 'legal/**'
+      - 'README.md'
+      - 'CONTRIBUTING.md'
+      - 'THIRD-PARTY-NOTICES.md'
+      - '.gitignore'
+      - '.gitattributes'
   pull_request:
     paths:
       - 'system/**'
+      - '.github/workflows/**'
+      - 'docs/**'
+      - 'legal/**'
+      - 'README.md'
+      - 'CONTRIBUTING.md'
+      - 'THIRD-PARTY-NOTICES.md'
+      - '.gitignore'
+      - '.gitattributes'
 
 jobs:
   lint:
