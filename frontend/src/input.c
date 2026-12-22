@@ -236,7 +236,8 @@ void vol_read(void)
 void draw_volume_osd(void)
 {
     SettingsState *z4s_set = settings_state();
-    if (g_osd_global) return;   /* 统一 OSD：守护在 layer-shell 上画，UI 不再自绘（KMS 回退保留） */
+    /* 统一 OSD：守护在 layer-shell 上画，UI 不再自绘；若 daemon 中途退出则动态回退内嵌 OSD（KMS 回退同样保留） */
+    if (g_osd_global && osd_available()) return;
     if (!vol_osd_until || SDL_GetTicks() > vol_osd_until) return;
     int w = px(300), h = px(72);
     R p = { (P.w - w) / 2, P.h - px(150), w, h };

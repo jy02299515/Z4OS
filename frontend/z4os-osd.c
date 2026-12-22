@@ -37,6 +37,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/socket.h>
+#include <sys/file.h>
 #include <sys/un.h>
 #include <wayland-client.h>
 #include <cairo/cairo.h>
@@ -45,8 +46,8 @@
 #include "osd_client.h"
 
 #define OSD_W 300
-#define OSD_H 72
-#define OSD_RADIUS 16
+#define OSD_H 58
+#define OSD_RADIUS 14
 #define OSD_MARGIN_BOTTOM 78
 #define TOAST_W 420
 #define TOAST_H 84
@@ -67,6 +68,7 @@
 enum { OSD_VOL = 1, OSD_BRIGHT = 2 };
 
 static int listen_fd = -1;
+static int lock_fd = -1;
 static struct wl_display *display;
 static struct wl_compositor *compositor;
 static struct wl_shm *shm;
@@ -215,15 +217,21 @@ static void draw_text(cairo_t *cr, const char *text, double x, double y,
     PangoFontDescription *fd = pango_font_description_new();
     pango_font_description_set_family(fd,
         "WenQuanYi Zen Hei, Droid Sans Fallback, Noto Sans CJK SC, DejaVu Sans, sans-serif");
-    pango_font_description_set_size(fd, (int)(size * PANGO_SCALE));
+    /* 注意：Pango set_size 是“点”(pt)，会按 96dpi 放大 1.333 倍；UI 原 OSD 的 TTF 用 15px。
+     * 用 absolute size（像素）才能和 UI 字形大小一致，避免字偏大偏下压到进度条。 */
+    pango_font_description_set_absolute_size(fd, (int)(size * PANGO_SCALE));
     pango_font_description_set_weight(fd, PANGO_WEIGHT_NORMAL);
     pango_layout_set_font_description(layout, fd);
     pango_layout_set_text(layout, text, -1);
-    int tw = 0, th = 0;
-    pango_layout_get_pixel_size(layout, &tw, &th);
-    double tx = center ? (x - tw / 2.0) : x;
+    /* 用“墨迹”extents 定位：Pango 的 line box 有额外上下留白，按 line box 居中会让字实际偏低 */
+    PangoRectangle ink;
+    memset(&ink, 0, sizeof(ink));
+    pango_layout_get_pixel_extents(layout, &ink, NULL);
+    int tw = ink.width, th = ink.height;
+    double tx = center ? (x - (ink.x + ink.width / 2.0)) : (x - ink.x);
+    double ty = center ? (y - (ink.y + ink.height / 2.0)) : (y - ink.y);
     set_hex(cr, COL_TXT, 1.0);
-    cairo_move_to(cr, tx, y + (center ? -th / 2.0 : 0.0));
+    cairo_move_to(cr, tx, ty);
     pango_cairo_show_layout(cr, layout);
     g_object_unref(layout);
     pango_font_description_free(fd);
@@ -238,9 +246,9 @@ static void draw_card(cairo_t *cr, double x, double y, int kind, int value)
     draw_panel(cr, x, y, OSD_W, OSD_H, OSD_RADIUS);
     char label[48];
     snprintf(label, sizeof(label), "%s %d%%", kind == OSD_BRIGHT ? "亮度" : "音量", value);
-    draw_text(cr, label, x + 20.0, y + 24.0, 15.0, 0, NULL, NULL);
+    draw_text(cr, label, x + 20.0, y + 10.0, 15.0, 0, NULL, NULL);
 
-    double tx = x + 20.0, ty = y + 44.0, twbar = OSD_W - 40.0, thbar = 8.0;
+    double tx = x + 20.0, ty = y + 36.0, twbar = OSD_W - 40.0, thbar = 8.0;
     rrect(cr, tx, ty, twbar, thbar, thbar / 2.0);
     set_hex(cr, COL_CARD2, 1.0);
     cairo_fill(cr);
@@ -518,8 +526,16 @@ static void accept_clients(void)
 
 static int listen_open(void)
 {
-    if (osd_available()) { logmsg("another instance is already running"); return -2; }
     mkdir("/run/z4os", 0755);
+    /* 单实例用 flock 锁（connect+bind 有竞态）；锁随进程退出自动释放 */
+    lock_fd = open("/run/z4os/osd.lock", O_RDWR | O_CREAT | O_CLOEXEC, 0666);
+    if (lock_fd < 0) { logmsg("lock open failed: %s", strerror(errno)); return -1; }
+    if (flock(lock_fd, LOCK_EX | LOCK_NB) != 0) {
+        logmsg("another instance is already running (lock)");
+        close(lock_fd); lock_fd = -1;
+        return -2;
+    }
+    if (osd_available()) { logmsg("another instance is already running"); close(lock_fd); lock_fd = -1; return -2; }
     unlink(Z4OS_OSD_SOCK_PATH);
     int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
     if (fd < 0) { logmsg("socket failed: %s", strerror(errno)); return -1; }
@@ -711,6 +727,7 @@ int main(int argc, char **argv)
     osd_wl_teardown();
     if (listen_fd >= 0) close(listen_fd);
     unlink(Z4OS_OSD_SOCK_PATH);
+    if (lock_fd >= 0) close(lock_fd);
     logmsg("daemon exit");
     return 0;
 }

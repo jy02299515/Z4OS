@@ -1489,7 +1489,7 @@ int main(int argc, char **argv)
                 char vcmd[96];
                 snprintf(vcmd, sizeof(vcmd), "z4os-volume set %d >/dev/null 2>&1 &", g_vol_state);
                 if (system(vcmd) != 0) {}
-                vol_osd_show();
+                if (!(g_osd_daemon && osd_available())) vol_osd_show();
             }
         }
         /* 调试：Z4RUN_TEST_STATE=save 在第 N 帧存档、N+60 帧读档（默认 N=150） */
