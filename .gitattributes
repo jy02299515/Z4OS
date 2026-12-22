@@ -1,0 +1,7 @@
+# ── GitHub Linguist：项目自有源码 vs 第三方/生成的设备载荷 ──
+# apps/ 是完整版设备应用区（上游程序、二进制、运行库、资源），不是 Z4OS 原创源码。
+apps/** linguist-vendored
+# 上游随源码提供的头文件（stb / drm 等）
+frontend/vendor/** linguist-vendored
+# 由字符集/拼音数据生成的查表 C 代码
+frontend/src/*_table.c linguist-generated

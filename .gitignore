@@ -66,3 +66,7 @@ frontend/tools/git.sh
 # 例外：system/build/ 是系统构建脚本（源码），不能被上面的 build/ 规则吞掉
 !system/build/
 !system/build/**
+
+# Python 字节码缓存（无可再生源码的运行时 .pyc 仍按需保留）
+__pycache__/
+*.py[cod]
