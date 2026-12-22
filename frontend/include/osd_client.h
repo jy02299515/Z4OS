@@ -2,10 +2,10 @@
  * osd_client.h — z4os 全局 OSD 守护（z4os-osd）的轻量客户端
  *
  * 守护进程：`z4os-osd --daemon`（常驻；由 UI / z4watch / z4run 用 osd_ensure_daemon() 拉起，
- * 单实例；监听 /run/z4os/osd.sock；自己监听 /data/config/volume、背光 sysfs，并跨 sway 会话重连）。
+ * 单实例；监听 /run/z4os/osd.sock；自动监听 /data/config/volume；亮度 OSD 自动关联暂移除、bright 仅手动，并跨 sway 会话重连）。
  * 命令（一行一条，Unix SOCK_STREAM）：
  *   toast <save_ok|load_ok|no_state|save_fail|load_fail>   z4run 即时存档/读档反馈
- *   vol <0-100> | bright <0-100>                            显式显示（一般由守护自己看文件，不需要发）
+ *   vol <0-100> | bright <0-100>                            显式显示（vol 平时看文件即可；bright 仅手动调用）
  *
  * 本头文件只含 static inline：z4os-ui / z4run / z4watch / z4os-osd 共用，避免重复实现。
  * 2026-12-23 v0.3.6（统一 OSD）。

@@ -8,7 +8,7 @@ z4os-inputnorm	system/board/z4os/src/z4os-inputnorm.c	0.3.5	GPL-3.0	https://gith
 z4os-dtbselect	system/board/z4os/src/z4os-dtbselect.c	0.3.5	GPL-3.0	https://github.com/jy02299515/Z4OS	机型（DTB）选择器：改 extlinux DEFAULT（ngp45h / pocket-ais / xf55h）
 z4os-wifimod / platform / latediag	system/board/z4os/scripts/	0.3.5	GPL-3.0	https://github.com/jy02299515/Z4OS	按机型 WiFi 驱动(USB/SDIO/zt9101)、platform.json、启动诊断脚本
 z4os-sway / z4os-splash	system/board/z4os/overlay/usr/bin/z4os-sway; system/tools/z4os-splash.c	0.3.5	GPL-3.0	https://github.com/jy02299515/Z4OS	sway kiosk wrapper 按 DT rotation 设置 transform；启动图按 DT rotation 旋转
-z4os-osd	frontend/z4os-osd.c; frontend/include/osd_client.h	0.3.6 候选（未发布）	GPL-3.0	https://github.com/jy02299515/Z4OS	sway 全局唯一 OSD 守护：layer-shell overlay 音量/亮度与即时存读档 toast；Unix socket IPC；客户端 static inline 共用；依赖 wayland-client+pangocairo；协议绑定见下
+z4os-osd	frontend/z4os-osd.c; frontend/include/osd_client.h	0.3.6 候选（未发布）	GPL-3.0	https://github.com/jy02299515/Z4OS	sway 全局唯一 OSD 守护：layer-shell overlay 自动监听音量、手动IPC亮度（自动关联暂移除）、即时存读档 toast；Unix socket IPC；客户端 static inline 共用；依赖 wayland-client+pangocairo；协议绑定见下
 PPSSPP	apps/emulators/psp/ppsspp-gles	2.0.2（自编 SDL3/GLES+Vulkan）	GPL-2.0-or-later	https://github.com/hrydgard/ppsspp	本地构建；脚本 frontend/build-ppsspp2-gles.sh（SDL3 3.4.22 Wayland-only + SDL3_ttf 3.2.2）；参考补丁 frontend/patches/ppsspp2-*；源码按 SOURCE-OFFER
 ARMSX2	apps/emulators/ps2/squashfs-root	3.0.3	GPL-3.0	https://github.com/ARMSX2/ARMSX2	ARMSX2（PCSX2 衍生）；AppImage 解包；Vulkan 稳定性处理见 docs/
 malisx2 Vulkan 驱动	apps/emulators/ps2/malisx2/0.7.0	0.7.0	见该目录 MANIFEST.json/SHA256SUMS	malisx2 上游（bmdhacks）	ARMSX2 3.0.3 所需；随 ARMSX2 分发

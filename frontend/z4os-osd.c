@@ -4,15 +4,16 @@
  * 统一版（2026-12-23 v0.3.6，取代 per-session 初版）：
  *   - 常驻 daemon：`z4os-osd --daemon`（UI/z4run/z4watch 用 osd_ensure_daemon() 双 fork 拉起，
  *     单实例；socket /run/z4os/osd.sock；ppid=1，跨 UI→游戏→UI 的 sway 会话重启自动重连）。
- *   - 自己监听 /data/config/volume（z4os-volkeyd 仍是唯一音量键处理者，本程序只读文件）与
- *     背光 sysfs（/sys/class/backlight/<dev>/brightness；/data/config/brightness 兜底；无亮度键）；
+ *   - 只自动监听 /data/config/volume（z4os-volkeyd 仍是唯一音量键处理者，本程序只读文件）。
+ *     亮度 OSD 不再随背光变化自动出现（2026-12-23 用户要求暂不使用该关联）；保留 IPC `bright N`
+ *     与 `--send "bright 70"` / `--render-png --kind bright` 手动调用，需要时再启用关联。
  *   - 接受 IPC 命令（一行一条）：
  *       toast save_ok|load_ok|no_state|save_fail|load_fail   z4run 即时存档/读档反馈（1.5s）
- *       vol <0-100> | bright <0-100>                        显式显示（测试/脚本；平时看文件即可）
+ *       vol <0-100> | bright <0-100>                        显式显示（vol 平时看文件即可；bright 仅手动）
  *   - 全屏透明 overlay layer（anchors 4 边、exclusive_zone 0），空 input region +
  *     keyboard_interactivity=0 → 不抢焦点、不挡手柄/触摸/鼠标；output=NULL。
- *   - 样式统一：音量/亮度 = 底部居中 300×72 圆角卡片 + 进度条（与 UI 原 OSD 同主题色/布局，
- *     2s 自动隐藏）；存档/读档 toast = 顶部居中 420×84 圆角卡片、文案沿用原 PNG（1.5s）。
+ *   - 样式统一：音量/亮度 = 底部居中 300×58 紧凑圆角卡片（15px 绝对像素、墨迹居中）+ 进度条，
+ *     2s 自动隐藏；存档/读档 toast = 顶部居中 420×84 圆角卡片、文案沿用原 PNG（1.5s）。
  *     同时有多个事件时各自计时、互不覆盖；过期后整面透明隐藏。
  *   - 调试：
  *       z4os-osd --send "toast save_ok"     向守护发命令（不需要 WAYLAND env）
@@ -57,7 +58,6 @@
 #define TOAST_MS 1500
 #define POLL_MS 100
 #define VOL_CFG "/data/config/volume"
-#define BRIGHT_CFG "/data/config/brightness"
 
 /* theme.h：C_PANEL 0x1c2231 / C_CARD2 0x252b3d / C_ACC 0x6ec0e6 / C_TXT 0xeaeef5 */
 #define COL_PANEL 0x1c2231u
@@ -87,7 +87,7 @@ static int show_kind, show_value;
 static long long show_until;
 static char toast_name[32];
 static long long toast_until;
-static int last_vol = -1, last_bright = -1;
+static int last_vol = -1;
 static long long next_wl_try;
 static const char *g_prog = "z4os-osd";
 
@@ -133,34 +133,6 @@ static int read_volume(void)
     int v = 0;
     if (read_int_file(VOL_CFG, &v) != 0) return -1;
     return clamp100(v);
-}
-
-static int read_brightness(void)
-{
-    glob_t g;
-    int result = -1;
-    if (glob("/sys/class/backlight/*/brightness", 0, NULL, &g) == 0) {
-        for (size_t i = 0; i < g.gl_pathc; i++) {
-            const char *bp = g.gl_pathv[i];
-            char mp[PATH_MAX];
-            int raw = 0, max = 0;
-            const char *slash = strrchr(bp, '/');
-            size_t dlen = slash ? (size_t)(slash - bp) : 0;
-            if (dlen + 20 >= sizeof(mp)) continue;
-            snprintf(mp, sizeof(mp), "%.*s/max_brightness", (int)dlen, bp);
-            if (read_int_file(bp, &raw) != 0 || read_int_file(mp, &max) != 0 || max <= 0) continue;
-            if (raw < 0) raw = 0;
-            if (raw > max) raw = max;
-            result = (raw * 100 + max / 2) / max;
-            break;
-        }
-        globfree(&g);
-    }
-    if (result < 0) {
-        int v = 0;
-        if (read_int_file(BRIGHT_CFG, &v) == 0) result = clamp100(v);
-    }
-    return result;
 }
 
 /* ---------- 文案 ---------- */
@@ -655,7 +627,6 @@ int main(int argc, char **argv)
     if (!getenv("XDG_RUNTIME_DIR")) setenv("XDG_RUNTIME_DIR", "/run/z4os", 1);
 
     last_vol = read_volume();
-    last_bright = read_brightness();
     logmsg("daemon start (pid %d) socket=%s", (int)getpid(), Z4OS_OSD_SOCK_PATH);
 
     next_wl_try = 0;
@@ -712,11 +683,6 @@ int main(int argc, char **argv)
         if (v >= 0) {
             if (last_vol >= 0 && v != last_vol) show_value_kind(OSD_VOL, v);
             last_vol = v;
-        }
-        int b = read_brightness();
-        if (b >= 0) {
-            if (last_bright >= 0 && b != last_bright) show_value_kind(OSD_BRIGHT, b);
-            last_bright = b;
         }
         now = now_ms();
         if (show_until && now >= show_until) { show_until = 0; dirty = 1; }
