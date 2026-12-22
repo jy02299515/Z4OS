@@ -208,7 +208,9 @@ do_mode() {
             ;;
         stock)
             oc_restore_uv
-            set_max "$MAX_STOCK"
+            # 2026-12-23: 运行期切档也要 1800→2016 两步（低电量首切会掉到 ~0.4GHz）；
+            # v42 只给 do_boot 加了 set_high_toggle，mode 路径漏了。
+            set_high_toggle "$MAX_STOCK"
             set_gov_auto
             write_mode stock
             echo "已切到标准档：$(($(cur_max) / 1000)) MHz（vdd_cpu $(vdd_cpu)）"
@@ -224,7 +226,7 @@ do_mode() {
                 return 1
             fi
             set_gov_perf
-            set_max "$MAX_OC"
+            set_high_toggle "$MAX_OC"
             verify_or_fallback "$MAX_OC" || true
             oc_apply_uv || true
             write_mode oc

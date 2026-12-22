@@ -1386,3 +1386,12 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **根因**：`system/tools/z4os-idle.c` 只在 main 启动时读一次 `idle_screen/idle_suspend/suspend_on_ac`（AIS 开机时是旧 300/600，改设置未重启 idle）；且关背光分支未判断"游戏/工具运行时前端不在跑"，5 分钟无输入直接关屏（`game_pending` 只保护 suspend）。
 - **修复**：`z4os-idle.c` 每 2s 热加载三项配置（变更写日志；已关屏时改长/改禁用会立即恢复背光）；关屏前 `!frontend_running() || game_pending()` 则重新计时不关屏；`apps/emmc-install/run.sh` 运行工具前 `systemctl stop z4os-idle`、cleanup 里 `start`（老镜像也避免写盘黑屏）。
 - host 编译通过（既有 warning 未动）、`sh -n` 通过；**需系统侧 rebuild rootfs/镜像后生效**；当前 v0.3.4 镜像未含。临时 workaround：改待机后 `systemctl restart z4os-idle`。
+
+
+### 未发布（v0.3.4 之后，2026-12-23）— 系统侧 v72 交接包合入（AIS/XF55H OPP 修正 + cpu-oc do_mode toggle）
+
+- **来源与验包**：`z4os-system-20261223.tar.gz`，2,545,116 B / 379 条目（288 个常规文件），SHA-256 `72721dadfcfcc8e6c1461f4be5c8775325d5add968b60447bff341845961c444`，与本交接值及旁置 `.sha256` 一致。归档无链接/特殊文件、无绝对或 `..` 路径，不含 `frontend/`、`apps/`。
+- **合入范围**：在 `6b68eba`（含 v0.3.4 文档勘误）上解包；与合入前逐文件比较，287 个文件相同，唯一差异为 `system/board/z4os/scripts/z4os-cpu-oc.sh`（+4/−2）。`do_mode stock/oc` 两处由单步 `set_max` 改为 `set_high_toggle`（1800→2016 两步），修运行期切档首切掉频；`set_high_toggle` 标记由 3 处增至 6 处。新脚本 MD5 `d4c5dd57e67100fa404af0b433bb0cd9`。
+- **仓库预检**：`preflight.sh` 6/6 全过；`bash -n z4os-cpu-oc.sh` 通过；包内 `.gitignore` 与仓库一致，`!system/build/`、`!system/build/**` 例外仍在，`system/build/30-image.sh` 未被忽略，44 个构建脚本仍被跟踪；无未跟踪/被忽略新文件，无 frontend/apps 改动。
+- **v72 镜像与基线（系统侧产物，独立复核哈希）**：`z4os-20261223-v72.img` 3,959,422,976 B / SHA-256 `97036d63601608e9840a203681e5d08a543def4008c113d5f24a88a99fe5132f`；`rootfs.squashfs` 313,368,576 B / MD5 `10953e08b4096f8d61569393f363be80`（含已提交的 `9197d58` idle 修复及本次 cpu-oc 修正）；DTB MD5：pocket-ais `f13bb973e2b222bc7d675f4058835d33`、xf55h `3d02d8d14bbf4d498a2263ea069b92af`、ngp45h `805ea542e4aa3edec8c37e1a499825ff`。`docs/镜像基线说明.md`、`docs/平台接口约定.md` §25 已由系统侧更新。
+- **状态**：仅合入系统交接包并记录；前端二进制/镜像未由仓库会话改动；尚未发下一版 tag/Release（等用户确认）。
