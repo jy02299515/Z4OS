@@ -24,12 +24,41 @@ done
 # ── 当前显示栈模式（前端要知道自己是否独占 DRM）────────────────
 VIDEO_MODE=$(head -1 /data/config/frontend.mode 2>/dev/null | tr -d '\r')
 [ -n "${VIDEO_MODE:-}" ] || VIDEO_MODE=kmsdrm
+SWAY_MODE=0
+[ "$VIDEO_MODE" = sway ] && SWAY_MODE=1
 case "$VIDEO_MODE" in
     kms|kmsdrm) VIDEO_MODE=kmsdrm ;;
-    cage|wayland) VIDEO_MODE=wayland ;;
+    cage|wayland|sway) VIDEO_MODE=wayland ;;
     x11|weston) VIDEO_MODE=weston ;;
     *) VIDEO_MODE=kmsdrm ;;
 esac
+
+# 2026-12-23 XF55H 旋转（sway/wlroots 输出 transform）：
+#   panel_orientation sysfs 告诉我们面板怎么装；sway 栈下 screen 报"逻辑"尺寸。
+#   只有 frontend.mode=sway 时才交换 W/H（kms/cage 不旋转，保持 native）。
+ROT=0
+for f in /sys/class/drm/card*-DSI-*/panel_orientation; do
+    [ -r "$f" ] || continue
+    case "$(cat "$f" 2>/dev/null)" in
+        *"Right Side Up"*) ROT=270 ;;
+        *"Left Side Up"*)  ROT=90 ;;
+        *"Upside Down"*)   ROT=180 ;;
+    esac
+    break
+done
+# 该内核的 DRM 不给 panel_orientation 这个 sysfs 文件（sysfs 里没有）→ 回退读 DT node 的 rotation
+if [ "$ROT" = 0 ]; then
+    rdt=$(find /sys/firmware/devicetree/base -maxdepth 4 -name rotation 2>/dev/null | head -1)
+    if [ -n "$rdt" ]; then
+        hx=$(od -An -tx1 "$rdt" 2>/dev/null | tr -d ' \n')
+        [ -n "$hx" ] && ROT=$((0x$hx))
+        # 实机：DT rotation=90 时实际需要的 sway transform 就是 90（270 会上下颠倒）
+    fi
+fi
+LOGW=$W; LOGH=$H
+if [ "$SWAY_MODE" = 1 ] && { [ "$ROT" = 90 ] || [ "$ROT" = 270 ]; }; then
+    LOGW=$H; LOGH=$W
+fi
 
 # ── 输入设备：按 device/name 找 ────────────────────────────────
 find_evdev() {
@@ -247,11 +276,11 @@ TMP="$OUT.$$"
 cat > "$TMP" <<EOF
 {
   "contract": 21,
-  "screen":  { "w": $W, "h": $H, "hz": $HZ },
+  "screen":  { "w": $LOGW, "h": $LOGH, "hz": $HZ, "native_w": $W, "native_h": $H, "rotation": $ROT },
   "input":   { "gamepad": "$GAMEPAD", "power": "$POWER", "volume": "$VOLUME" },
   "led":     $LEDS,
   "font_ui": "$FONT",
-  "video_modes": [ "kmsdrm", "wayland", "weston" ],
+  "video_modes": [ "kmsdrm", "wayland", "weston", "sway" ],
   "video_mode":  "$VIDEO_MODE",
   "apps_root": "$APPS_ROOT",
   "rom_root": "$ROM_ROOT",

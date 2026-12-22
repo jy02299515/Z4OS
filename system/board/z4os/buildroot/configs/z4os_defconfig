@@ -56,6 +56,8 @@ BR2_PACKAGE_SEATD=y
 # kiosk 场景用 libseat 的 builtin 后端：直接开 /dev/dri，不需要 daemon/logind
 BR2_PACKAGE_SEATD_BUILTIN=y
 BR2_PACKAGE_CAGE=y
+# 2026-12-23 XF55H 旋转：Wayland 合成器方案（仅 XF55H 启用，其他机型继续 kms）
+BR2_PACKAGE_SWAY=y
 # cage ???? X11 ????? weston ??
 BR2_PACKAGE_WLROOTS_XWAYLAND=y
 # 音频调试/控制：amixer 设路径与音量，aplay 放测试音

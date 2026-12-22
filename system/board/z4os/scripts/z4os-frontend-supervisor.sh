@@ -46,6 +46,7 @@ read_mode() {
     case "$m" in
         kms|kmsdrm) echo kmsdrm ;;
         wayland|cage) echo wayland ;;
+        sway) echo sway ;;
         weston|x11) echo weston ;;
         *) echo kmsdrm ;;
     esac
@@ -72,6 +73,9 @@ read_gpu() {
 }
 
 read_needs() {
+    # XF55H sway 模式：所有游戏统一走 sway 合成器（旋转；不再有 kms 独占）。
+    # 个别 kms-only 应用由 run.sh 自行适配 SDL Wayland；不回落 kms，避免和 sway 抢 DRM。
+    if [ "$(read_mode)" = sway ]; then echo sway; return; fi
     n=$(sed -n 's/.*"needs"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /data/config/launch.json 2>/dev/null | head -1)
     if [ -z "${n:-}" ]; then
         case "$(read_mode)" in
@@ -80,7 +84,7 @@ read_needs() {
             *)       n=kms ;;
         esac
     fi
-    case "$n" in kms|wayland|wayland-input|weston|x11) echo "$n" ;; *) echo kms ;; esac
+    case "$n" in kms|wayland|wayland-input|weston|x11|sway) echo "$n" ;; *) echo kms ;; esac
 }
 
 # 写"栈启动失败"记录，前端可读；绝不用别的栈偷偷跑
@@ -104,6 +108,68 @@ wait_card0_free() {
         i=$((i + 1))
     done
     return 1
+}
+
+# ── sway 合成器（XF55H 旋转，2026-12-23）────────────────────────────
+# 仅 frontend.mode=sway 使用；最小 kiosk 配置 /etc/sway/z4os.conf（无 bar/bg）。
+# 固定 WAYLAND_DISPLAY=wayland-0；客户端 SDL_VIDEODRIVER=wayland。
+# 退出：SIGTERM sway → 等退出 → 兜底 SIGKILL；清理 socket/lock。
+SWAY_PID=""
+SWAY_WL=""
+
+start_sway() {
+    wait_card0_free || log "card0 仍被占用，尝试继续"
+    rm -f /run/z4os/wayland-* /run/z4os/wayland-*.lock 2>/dev/null
+    SWAY_WL=""
+    # 注意：合成器自身不能带 WAYLAND_DISPLAY（否则 wlroots 走 nested Wayland 后端，
+    # 报 Could not connect to remote display；和 cage 的坑一样，只给客户端设）。
+    XDG_RUNTIME_DIR=/run/z4os XKB_CONFIG_ROOT=/usr/share/X11/xkb \
+        sh -c 'unset WAYLAND_DISPLAY; exec /usr/bin/z4os-sway' >>"$LOG_DIR/sway.log" 2>&1 &
+    SWAY_PID=$!
+    i=0
+    while [ "$i" -lt 60 ]; do
+        # sway/wlroots 自动选 socket 名（可能是 wayland-0 或 wayland-1），检测实际名字
+        for s in /run/z4os/wayland-*; do
+            case "$s" in *.lock) continue ;; esac
+            if [ -S "$s" ]; then
+                SWAY_WL=$(basename "$s")
+                # 等输出配置完成再放客户端：否则 SDL wayland 立即报
+                # "SDL_Init: The video driver did not add any displays"（socket 先于 wl_output 出现）。
+                ipc="/run/z4os/sway-ipc.$(id -u).$SWAY_PID.sock"
+                [ -S "$ipc" ] || ipc=$(ls /run/z4os/sway-ipc.* 2>/dev/null | head -1)
+                j=0
+                while [ "$j" -lt 50 ]; do
+                    SWAYSOCK="$ipc" /usr/bin/swaymsg -t get_outputs 2>/dev/null | grep -q '"type": "output"' && return 0
+                    kill -0 "$SWAY_PID" 2>/dev/null || break
+                    sleep 0.1
+                    j=$((j + 1))
+                done
+                log "sway socket 已出现但输出未就绪（SWAYSOCK=$ipc），继续尝试"
+                return 0
+            fi
+        done
+        kill -0 "$SWAY_PID" 2>/dev/null || break
+        sleep 0.1
+        i=$((i + 1))
+    done
+    log "sway 起不来（/run/z4os/wayland-* 未出现），见 $LOG_DIR/sway.log"
+    tail -n 12 "$LOG_DIR/sway.log" 2>/dev/null | while IFS= read -r l; do log "sway: $l"; done
+    stop_sway
+    return 1
+}
+
+stop_sway() {
+    [ -n "${SWAY_PID:-}" ] || return 0
+    if kill -0 "$SWAY_PID" 2>/dev/null; then
+        kill -TERM "$SWAY_PID" 2>/dev/null
+        i=0
+        while kill -0 "$SWAY_PID" 2>/dev/null && [ "$i" -lt 30 ]; do sleep 0.1; i=$((i + 1)); done
+        kill -9 "$SWAY_PID" 2>/dev/null
+    fi
+    wait "$SWAY_PID" 2>/dev/null
+    SWAY_PID=""
+    [ -n "${SWAY_WL:-}" ] && rm -f "/run/z4os/$SWAY_WL" "/run/z4os/$SWAY_WL.lock" 2>/dev/null
+    SWAY_WL=""
 }
 
 # 起游戏 = 一次会话：建目标栈 → 跑游戏 → 拆栈
@@ -130,6 +196,14 @@ play_in_stack() {
     export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/z4os}"
     wait_card0_free || log "card0 仍被占用，尝试继续"
     case "$st" in
+      sway)
+        log "栈=sway（XF55H 合成器：transform + XWayland）"
+        start_sway || { stack_fail sway; return 1; }
+        WAYLAND_DISPLAY="${SWAY_WL:-wayland-0}" DISPLAY=:0 SDL_VIDEODRIVER=wayland sh -c "$GCMD"
+        RC=$?
+        stop_sway
+        return $RC
+        ;;
       kms)
         log "栈=kms（独占 DRM）"
         SDL_VIDEODRIVER=kmsdrm sh -c "$GCMD"
@@ -181,6 +255,18 @@ play_in_stack() {
 splash_handoff() {
     mkdir -p /run/z4os 2>/dev/null
     : > /run/z4os/frontend.started 2>/dev/null
+}
+
+run_sway() {
+    export Z4OS_STACK=sway
+    log "mode=sway 启动: sway + $1"
+    splash_handoff
+    start_sway || return 1
+    WAYLAND_DISPLAY="${SWAY_WL:-wayland-0}" DISPLAY=:0 SDL_VIDEODRIVER=wayland sh -c "$1"
+    RC=$?
+    log "mode=sway 前端退出 rc=$RC，关闭 sway"
+    stop_sway
+    return $RC
 }
 
 run_kmsdrm() {
@@ -266,6 +352,7 @@ while :; do
         kmsdrm)  run_kmsdrm "$CMD" ;;
         wayland) run_wayland "$CMD" ;;
         weston)  run_weston "$CMD" ;;
+        sway)    run_sway "$CMD" ;;
     esac
     rc=$?
 

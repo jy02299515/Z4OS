@@ -1,0 +1,24 @@
+#!/bin/sh
+# z4os-sway — XF55H 旋转用 sway 的最小启动 wrapper
+# 用法: z4os-sway [sway 额外参数]
+# 由 supervisor 的 "sway" 栈调用。其它机型不要用（继续 kmsdrm）。
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/z4os}"
+mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null
+# Mali/GBM 下关闭硬件光标，避免 cursor plane 问题
+export WLR_NO_HARDWARE_CURSORS=1
+# supervisor 给本进程也传了 WAYLAND_DISPLAY=wayland-0；wlroots 见到它会选 wayland 嵌套后端而不是 DRM！
+unset WAYLAND_DISPLAY WAYLAND_SOCKET
+# 旋转跟着 DTB 走（dtbselect 选的 DTB 的 rotation 属性）：
+#   XF55H DTB rotation=90 → transform 90（实机验证）；NGP45H/AIS 无 rotation → 0（不转）
+ROT=0
+rdt=$(find /sys/firmware/devicetree/base -maxdepth 4 -name rotation 2>/dev/null | head -1)
+if [ -n "$rdt" ]; then
+    hx=$(od -An -tx1 "$rdt" 2>/dev/null | tr -d ' \n')
+    [ -n "$hx" ] && ROT=$((0x$hx))
+fi
+CFG=/run/z4os/sway-z4os.conf
+cp /etc/sway/z4os.conf "$CFG" 2>/dev/null
+case "$ROT" in
+    90|180|270) echo "output DSI-1 transform $ROT" >> "$CFG" ;;
+esac
+exec /usr/bin/sway -c "$CFG" "$@"

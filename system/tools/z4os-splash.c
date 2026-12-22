@@ -16,6 +16,7 @@
  */
 #define _GNU_SOURCE
 #include <errno.h>
+#include <glob.h>
 #include <fcntl.h>
 #include <linux/fb.h>
 #include <linux/kd.h>
@@ -47,6 +48,7 @@ typedef struct {
     uint8_t *mem;
     size_t len;
     int w, h, bpp;
+    int lw, lh, rot;   /* logical (post-rotation) dims + DT panel rotation */
     uint32_t stride;
 } fb_t;
 
@@ -74,10 +76,35 @@ static int vt_graphics(void)
     return fd;
 }
 
+static int dt_panel_rotation(void)
+{
+    glob_t g;
+    int rot = 0;
+    if (glob("/sys/firmware/devicetree/base/*/panel@*/rotation", 0, NULL, &g) == 0 && g.gl_pathc > 0) {
+        FILE *f = fopen(g.gl_pathv[0], "rb");
+        if (f) {
+            unsigned char b[4];
+            if (fread(b, 1, 4, f) == 4)
+                rot = ((int)b[0] << 24) | ((int)b[1] << 16) | ((int)b[2] << 8) | b[3];
+            fclose(f);
+        }
+    }
+    globfree(&g);
+    return rot;
+}
+
+/* XF55H: DT rotation=90 -> logical 1280x720 (same as sway transform) ; others rot=0 */
+static void fb_setup_logical(fb_t *fb)
+{
+    fb->rot = dt_panel_rotation();
+    fb->lw = fb->w; fb->lh = fb->h;
+    if ((fb->rot == 90 || fb->rot == 270) && fb->w > 0 && fb->h > 0) { fb->lw = fb->h; fb->lh = fb->w; }
+}
+
 static void fb_open_headless(fb_t *fb, int w, int h)
 {
     fb->fd = -1;
-    fb->w = w; fb->h = h; fb->bpp = 32;
+    fb->w = w; fb->h = h; fb->bpp = 32; fb->rot = 0; fb->lw = w; fb->lh = h;
     fb->stride = (uint32_t)w * 4;
     fb->len = (size_t)fb->stride * h;
     fb->mem = calloc(1, fb->len);
@@ -106,13 +133,18 @@ static void fb_open(fb_t *fb, const char *path)
     fb->mem = mmap(NULL, fb->len, PROT_READ | PROT_WRITE, MAP_SHARED, fb->fd, 0);
     if (fb->mem == MAP_FAILED)
         die("mmap fb");
+    fb_setup_logical(fb);
 }
 
 static inline void put_px(fb_t *fb, int x, int y, uint32_t rgb)
 {
-    if (x < 0 || y < 0 || x >= fb->w || y >= fb->h)
+    if (x < 0 || y < 0 || x >= fb->lw || y >= fb->lh)
         return;
-    uint8_t *p = fb->mem + (size_t)y * fb->stride + (size_t)x * (fb->bpp / 8);
+    int px = x, py = y;
+    if (fb->rot == 90) { px = fb->w - 1 - y; py = x; }
+    else if (fb->rot == 270) { px = y; py = fb->h - 1 - x; }
+    else if (fb->rot == 180) { px = fb->w - 1 - x; py = fb->h - 1 - y; }
+    uint8_t *p = fb->mem + (size_t)py * fb->stride + (size_t)px * (fb->bpp / 8);
     uint8_t r = (rgb >> 16) & 0xff, g = (rgb >> 8) & 0xff, b = rgb & 0xff;
     if (fb->bpp == 32) {
         p[0] = b; p[1] = g; p[2] = r; p[3] = 0;
@@ -124,8 +156,8 @@ static inline void put_px(fb_t *fb, int x, int y, uint32_t rgb)
 
 static void fb_clear(fb_t *fb, uint32_t rgb)
 {
-    for (int y = 0; y < fb->h; y++)
-        for (int x = 0; x < fb->w; x++)
+    for (int y = 0; y < fb->lh; y++)
+        for (int x = 0; x < fb->lw; x++)
             put_px(fb, x, y, rgb);
 }
 
@@ -133,10 +165,10 @@ static void fb_clear(fb_t *fb, uint32_t rgb)
 /* 返回文字区域（用于算环的位置）：写入 *tx,*ty,*tw,*th */
 static void draw_wordmark(fb_t *fb, int *tx, int *ty, int *tw, int *th)
 {
-    int dst_w = (int)(SA_NW * fb->w + 0.5f);
-    int dst_h = (int)(SA_NH * fb->h + 0.5f);
-    int dst_x = (int)(SA_NX * fb->w + 0.5f);
-    int dst_y = (int)(SA_NY * fb->h + 0.5f);
+    int dst_w = (int)(SA_NW * fb->lw + 0.5f);
+    int dst_h = (int)(SA_NH * fb->lh + 0.5f);
+    int dst_x = (int)(SA_NX * fb->lw + 0.5f);
+    int dst_y = (int)(SA_NY * fb->lh + 0.5f);
 
     *tx = dst_x; *ty = dst_y; *tw = dst_w; *th = dst_h;
 
@@ -236,9 +268,9 @@ int main(int argc, char **argv)
     int tx, ty, tw, th;
     draw_wordmark(&fb, &tx, &ty, &tw, &th);
 
-    int cx = fb.w / 2;
-    int cy = ty + th + (int)(RING_GAP_RATIO * fb.h);
-    int r = (int)(RING_R_RATIO * fb.h);
+    int cx = fb.lw / 2;
+    int cy = ty + th + (int)(RING_GAP_RATIO * fb.lh);
+    int r = (int)(RING_R_RATIO * fb.lh);
     draw_ring(&fb, cx, cy, r, -1.5707963);
 
     if (dump) {

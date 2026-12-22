@@ -1430,3 +1430,19 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **白名单**：`tools/release/apps-payload.txt` 4,010→4,003 项（移除 21 个已不存在的旧 PPSSPP assets；新增 14 = 7 个 2.0.2 assets + 7 个 SDL3 库/软链条目）；排序、无重复、无缺失。载荷关键 MD5：`ppsspp-gles=91510f55…`（23,118,096B）、`psp/run.sh=a66b2d20…`、`libSDL3.so.0.4.22=3a6935e4…`、`libSDL3_ttf.so.0.2.2=04ffdbd5…`、`libwayland-egl.so.1=f1b55319…`（真库8,128B）。本地 `moonlight.conf` 为 1024×768（AIS/NGP45H）；XF55H 设备按机型单独调 1280×720，不将此全局值覆盖到其它机型。
 - **验证**：`bash -n`/`check-private --strict`/diff check通过；候选制品由工具验证过哈希/成员/无备份泄漏，提交后以新 HEAD 重打正式命名的本地候选（见队列回执）。前端报告三台设备（XF55H/AIS/NGP45H）均已部署 sway 全套并完成/确认 GBA、PSP 2.0.2、KMS 组、Moonlight等实测（前端口述，仓库侧未直接操作设备）；仍待补 AIS/NGP Moonlight 软入口、AIS PS2 config、NGP 插卡等。
 - **状态**：仅源码/清单/文档入库；apps 二进制走独立制品，未发版，未改版本号/tag/Release。
+
+
+### 未发布（v0.3.4 之后，2026-12-23）— 系统侧 v78 交接包合入（sway 全三机 + 启动图旋转 + 音频）
+
+- **来源与验包**：`z4os-system-20261223-v78.tar.gz`，2,553,891 B / 383 条目（290 个常规文件），SHA-256 `d38b7e411f4b9142f6c714114dbe98c9bd2149bbaa02959ff2d6e87793dedc18`，与系统侧交接及旁置 `.sha256` 一致；无链接/特殊文件、无绝对或 `..` 路径，不含 frontend/apps/docker/tools。与合入前 `2abd304` 逐文件比较：284 相同、2 新增、4 修改，无其它差异；`.gitignore` 与仓库一致。
+- **合入范围（6 个 system 文件）**：
+  - 修改 `system/board/z4os/scripts/z4os-platform.sh`（+35 行级）：支持 `sway` 模式/`video_modes +sway`；逻辑屏宽高与 `native_w/native_h`；rotation 优先 DT fallback。
+  - 修改 `system/board/z4os/scripts/z4os-frontend-supervisor.sh`（+89 行级）：新增 `read_mode/needs` sway 支持、`start_sway/stop_sway/run_sway/play_in_stack sway`；前端 patch 89322cb8。
+  - 修改 `system/board/z4os/buildroot/configs/z4os_defconfig`（+2）：启用 `BR2_PACKAGE_SWAY=y`。
+  - 修改 `system/tools/z4os-splash.c`（+56 行级）：启动图按 DT rotation 旋转绘制（XF55H 90/270→1280×720；无 rotation 机型不转）。
+  - 新增 `system/board/z4os/overlay/etc/sway/z4os.conf`：最小 kiosk 配置，不写死 transform。
+  - 新增 `system/board/z4os/overlay/usr/bin/z4os-sway`（755）：读 DT rotation 生成 `/run/z4os/sway-z4os.conf` 并追加 transform；`WLR_NO_HARDWARE_CURSORS=1`。
+- **仓库验证**：`preflight.sh` **6/6**；三个 shell 文件 `bash -n`/`sh -n` 通过；`git diff --check` 与 `check-private --strict` 通过；当前 `.gitignore` `/apps/`忽略、system/build例外与44个构建脚本仍保留；tracked apps0、无未跟踪非忽略文件。`z4os-splash.c` 补上既有生成头 `out/splash/splash_assets.h` 后经 `gcc -Wall -Wextra` 主机编译成功。以前端/系统侧三机实测为准（XF55H transform90/1280×720，AIS/NGP45H 1024×768 normal）。
+- **v78 镜像/rootfs 独立复核**：通用 `z4os-20261223-v78.img` 3,959,422,976 B / SHA-256 `91e838005bd304bbff62111bd27456b115f39b09bfaa01b5b27e60cba13a2493`；XF55H hybrid `v78-xf55h-frontend.img` 3,959,422,976 B / SHA-256 `327ca458db319d178f953b9ef82301ce416c33288fca5c9ae9f5bfc100d9d594`；两者与旁置sha一致。rootfs 318,853,120 B / MD5 `dd8e30017baf8929a0a5b4d5818ea71c`；initramfs 6,032,421 B / MD5 `967e358054b808c0241cbddd522eabba`；XF55H DTB MD5 `ef4637116bb1e1f66cdc5945b6c5d6a9`（AIS/NGP45H DTB未变）。
+- **重要限制**：`v78-xf55h-frontend.img` 内 `/apps`+`/data` 是旧快照（含旧UI/z4watch/PPSSPP等），**不要直接拿该 hybrid 再刷**；XF55H 已由前端重部署当前 apps。新 apps 独立制品 `z4os-apps-20261223-2abd304.tar.zst`（421,954,890B）为当前源码/载荷记录。未来若需新 hybrid 必须重新取设备当前 apps/data；v78 镜像附件尚未公开发布。
+- **状态**：未发下一版 tag/Release（等用户确认）；未改版本号；未上传附件。
