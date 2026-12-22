@@ -16,6 +16,7 @@ Open-source handheld system for **RK3562** devices (dev unit: Xifan NGP45H, 1024
 > - **仅主机编译 / Host-only**：需要本机 SDL2、SDL2_ttf、libdrm 开发包，运行 `make -C frontend && make -C frontend test SAN=1`。
 >
 > 公开可刷写镜像尚在准备（打包与许可审核）；当前 Release 提供的是源码与设备载荷归档，不是可直接烧录的镜像。
+> 仓库正在推进**源码与设备制品分离**：打包辅助脚本见 [`tools/release/README.md`](tools/release/README.md)，迁移边界与步骤见 [`docs/repository-migration.md`](docs/repository-migration.md)。当前请勿再向 Git 添加新的编译产物。
 
 > **目录提示**：`frontend/` 是**源码**（改代码、构建、单测）；**`apps/frontend/`** 是编译后的**设备二进制**（设备上的 `/apps/frontend`，**别改错**）。整个 `apps/` 是设备 `/apps` 应用区的镜像；第三方许可/源码说明在 `legal/`。
 >
