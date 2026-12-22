@@ -28,6 +28,7 @@
 ## 历史清理仍待执行
 
 - `git-filter-repo` 隔离演练（原对象库约 464MiB）：去掉 `apps/` 后对象库 **9.45MiB**、纯源码检出 27MiB、HEAD 568 个文件/16.64MB；Docker host 构建/两套单测与 preflight 6/6 全过。
+- **2026-12-23 全新 GitHub 浅克隆实测**（`git clone --depth 1`，main `54fbda9`）：工作树+`.git` 共27MiB、对象包9.17MiB、569个跟踪文件、`apps`条目0、旧tag对象0；在新鲜克隆中直接运行 `./docker/dev/run.sh` 得0 warnings/两套单测通过，preflight 6/6。正常全量 clone 仍含旧历史对象，因此迁移完成前文档推荐浅克隆。
 - 真正切换历史需一次维护窗口：先做全量 `git bundle`、refs/Release 资产清单备份并协调贡献者；旧提交哈希与 annotated tag 对象会改变，或改为“旧仓归档 + 新干净 canonical 仓”。不执行历史重写时，正常 clone 仍会下载旧对象；`git rm` 不会立即缩小 clone。**在正式历史迁移前，v0.3.4 的已发布 tag/资产不动。**
 
 ## 验收指标

@@ -11,6 +11,7 @@ Open-source handheld system for **RK3562** devices (dev unit: Xifan NGP45H, 1024
 > Status: **early public release**. Interfaces and layout may still change.
 >
 > **快速开始 / Quick start**
+> - **快速拿到源码 / Quick checkout**：历史瘦身完成前请用浅克隆：`git clone --depth 1 https://github.com/jy02299515/Z4OS.git && cd Z4OS`。2026-12-23 实测全新浅克隆工作树加 `.git` 约 27 MiB（对象包 9.17 MiB、569 个跟踪文件）；完整 clone 仍会下载历史旧对象。随后运行 `./docker/dev/run.sh` 即可构建并跑单测。
 > - **改前端 / Frontend development**：只需要 Docker Engine，不需要真机或 buildroot sysroot。在仓库根目录运行 `./docker/dev/run.sh`，即构建 host 前端并跑普通单测和 ASan/UBSan 单测；详见 [`docker/dev/README.md`](docker/dev/README.md)。
 > - **构建设备镜像 / Build a device image**：需要带 SDL2/SDL2_ttf/libdrm 的 buildroot sysroot，以及从自有设备或厂商固件提取的 blobs；见 [`docs/build-and-deploy.md`](docs/build-and-deploy.md) 与 [`system/docs/building.md`](system/docs/building.md)。
 > - **仅主机编译 / Host-only**：需要本机 SDL2、SDL2_ttf、libdrm 开发包，运行 `make -C frontend && make -C frontend test SAN=1`。
