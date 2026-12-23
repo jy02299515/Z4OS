@@ -26,3 +26,10 @@ mkdir -p "$OUT/tools"
 
 echo "==> 产出:"
 ls -lh "$OUTBIN"
+
+# 2026-12-24: sway(Wayland) ?? gamma ?? wlr-gamma-control ???????
+WL_DIR="$Z4OS_ROOT/tools/gamma-wl"
+"$CC" -O2 -Wall -o "$OUT/tools/z4os-gamma-wl" "$Z4OS_ROOT/tools/z4os-gamma-wl.c" \
+    "$WL_DIR/wlr-gamma-control-unstable-v1-protocol.c" \
+    -I"$WL_DIR" -I"$STAGING/usr/include" -L"$STAGING/usr/lib" -lwayland-client -lm
+ls -lh "$OUT/tools/z4os-gamma-wl"

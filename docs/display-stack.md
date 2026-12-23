@@ -27,7 +27,7 @@
 
 | 组件 | 当前职责 |
 |---|---|
-| `z4os-frontend-supervisor.sh` | 读 `/data/config/frontend.mode`。`sway` 时走 `run_sway`/`play_in_stack sway`；先起 Sway 并等输出就绪，再以 `WAYLAND_DISPLAY=<实际 wayland-N>`、`SDL_VIDEODRIVER=wayland`、`Z4OS_STACK=sway` 启动 UI/游戏。退出时关 Sway 并清理 socket/lock。`read_needs()` 在 sway 模式下对所有 launch 统一返回 `sway`，避免游戏再抢 DRM；其它模式仍按 `needs`/模式分派。 |
+| `z4os-frontend-supervisor.sh` | 读 `/data/config/frontend.mode`。`sway` 时走 `run_sway`/`play_in_stack sway`；先起 Sway 并等输出就绪，再以 `WAYLAND_DISPLAY=<实际 wayland-N>`、`SDL_VIDEODRIVER=wayland`、`Z4OS_STACK=sway` 启动 UI/游戏。退出时关 Sway 并清理 socket/lock。`read_needs()` 在 sway 模式下常规 launch 统一返回 `sway`，避免游戏再抢 DRM；**唯一特例**：`system=="emmc" && needs=="kms"` 的 eMMC 工具放行 KMS（调用前 sway 已停，退出后恢复 sway）。其它模式仍按 `needs`/模式分派。 |
 | `/usr/bin/z4os-sway` | Sway 启动 wrapper：默认 `XDG_RUNTIME_DIR=/run/z4os`、`WLR_NO_HARDWARE_CURSORS=1`，启动 Sway 前清 `WAYLAND_DISPLAY/WAYLAND_SOCKET` 防嵌套后端；读 DTB rotation 生成 `/run/z4os/sway-z4os.conf`，必要时追加 `output DSI-1 transform <ROT>`，再 `exec /usr/bin/sway -c ...`。 |
 | `/etc/sway/z4os.conf` | 最小 kiosk 配置：`xwayland enable`、无 border、无 bar/swaybg、Wayland(app_id) 与 XWayland(class) 窗口全屏；不写 `exec`（由 supervisor 启客户端）。不写死 transform。 |
 | `z4os-ui` | C + SDL2 kiosk 前端；Sway 下 Wayland/OpenGL ES 2。音量自绘在 daemon 可用时抑制，KMSDRM 等直连模式保留旧内嵌 OSD。 |
@@ -46,7 +46,8 @@ Sway 版本基线：Sway 1.10、wlroots 0.18.2、wayland-protocols 1.39、XWayla
 
 ## 4. 如何选择显示栈（多栈能力保留）
 
-- **当前日常配置（v0.3.6 三台均如此）**：`/data/config/frontend.mode` 写 `sway`（一行），重启 `z4os-frontend`。这启用 Sway + Wayland + XWayland 当前路径。v0.3.6/v82 的通用镜像数据 seed 仍保留 `kmsdrm` 作为初始安全值；刷机/恢复后需按发布说明安装 apps、选对 DTB、写入 `sway` 再重启，日常才是 Sway 栈。
+- **当前日常配置（v0.3.6 三台均如此；v90 起新刷/空数据默认）**：`/data/config/frontend.mode` 为 `sway`（一行）。**v90 起 build/30-image 的 data seed 与 supervisor/platform/start 等缺省分支都为 `sway`，全新刷机不再需要手工 echo sway**。之前 v0.3.5/v0.3.6 镜像的旧 seed 仍是 `kmsdrm`；已有旧设备/自设 kmsdrm 的保持原值，可写回 `sway` 并重启 `z4os-frontend` 切换。
+- **v90 自动安全阀**：supervisor 在 sway 模式下统计快速异常退出（本次运行不足 60 秒；`rc=0`、`rc=200` 主动让出、信号 129/130/143 部署终止不计）；稳定运行 ≥60 秒后计数清零。连续 3 次快速失败→原子写 `/data/config/frontend.mode=kmsdrm`（持久），写 `/data/logs/frontend-fallback.json` 和日志，并立即以 KMS 重试；若写 mode 失败则设 `force_kms=1` 在本 supervisor 进程内回退，日志会明确标出。要重新尝试 Sway：把 mode 写回 `sway` 并重启前端/设备；回退 KMS 下没有统一 OSD，PPSSPP2.0.2 等 Wayland-only 应用不可用，仅作安全阀。
 - **KMSDRM 直连（仍受支持，可选）**：`/data/config/frontend.mode` 写 `kmsdrm` 并重启前端。UI/z4run 走旧内嵌/PNG OSD（无 Sway layer-shell OSD；`z4os-osd` 不启动），XF55H 不旋转；**PPSSPP 2.0.2 为 SDL3 Wayland-only，KMSDRM 下不可运行**，其它应用按其 Wayland/X11 需求选择。适合需要直接 KMS/DRM 的场景或不依赖合成器的环境。不要把 KMSDRM 描述成已删除/仅历史。
 - **其它 Wayland/X11 合成器模式**：源码保留 `wayland`（cage）/`weston` 等分支与旧单元，按对应模式配置使用；v0.3.6 当前三台实机日常验证的是 Sway/Wayland（Sway 内 XWayland 可用）。文档中的旧 cage/weston 实验数据可作历史参考，不代表当前日常配置，也不等于删除这些路径。
 - **当前平台约定**：以系统侧最后一次更新为准；本仓库当前架构说明以本文件 + v0.3.6 release notes 为准。

@@ -355,6 +355,14 @@ elif [ -f "$ROOT/tools/z4os-vkcheck.c" ]; then
     echo "    !! 缺 out/tools/z4os-vkcheck（先跑 build/26-vkcheck.sh）" >&2
 fi
 
+if [ -x "$OUT/tools/z4os-gamma-wl" ]; then
+    install -D -m 0755 "$OUT/tools/z4os-gamma-wl" "$T/usr/bin/z4os-gamma-wl"
+    echo "    z4os-gamma-wl ???"
+fi
+if [ -x "$OUT/tools/z4os-gamma-apply" ]; then
+    install -D -m 0755 "$OUT/tools/z4os-gamma-apply" "$T/usr/bin/z4os-gamma-apply"
+    echo "    z4os-gamma-apply ???"
+fi
 if [ -x "$OUT/tools/z4os-idle" ]; then
     install -D -m 0755 "$OUT/tools/z4os-idle" "$T/usr/bin/z4os-idle"
     echo "    z4os-idle 已安装"

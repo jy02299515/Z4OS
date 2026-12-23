@@ -219,6 +219,83 @@ static void draw_ring(fb_t *fb, int cx, int cy, int r, double phase)
     }
 }
 
+/* ─────────────── 充电模式屏幕 (2026-12-24) ─────────────── */
+static int read_int_file(const char *path, int def)
+{
+    FILE *f = fopen(path, "r");
+    if (!f) return def;
+    int v = def;
+    if (fscanf(f, "%d", &v) != 1) v = def;
+    fclose(f);
+    return v;
+}
+
+static void fill_rect(fb_t *fb, int x, int y, int w, int h, uint32_t c)
+{
+    for (int j = y; j < y + h; j++)
+        for (int i = x; i < x + w; i++) put_px(fb, i, j, c);
+}
+
+/* 7-segment digit */
+static const unsigned char segs[10] = {0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f};
+static void draw_digit(fb_t *fb, int x, int y, int w, int h, int t, int d)
+{
+    unsigned char s = segs[d & 15];
+    if (s & 0x01) fill_rect(fb, x, y, w, t, 0xffffff);
+    if (s & 0x02) fill_rect(fb, x + w - t, y, t, h / 2, 0xffffff);
+    if (s & 0x04) fill_rect(fb, x + w - t, y + h / 2, t, h / 2, 0xffffff);
+    if (s & 0x08) fill_rect(fb, x, y + h - t, w, t, 0xffffff);
+    if (s & 0x10) fill_rect(fb, x, y + h / 2, t, h / 2, 0xffffff);
+    if (s & 0x20) fill_rect(fb, x, y, t, h / 2, 0xffffff);
+    if (s & 0x40) fill_rect(fb, x, y + h / 2 - t / 2, w, t, 0xffffff);
+}
+
+static void draw_pct_glyph(fb_t *fb, int x, int y, int w, int h, int t)
+{
+    int b = w / 3;
+    fill_rect(fb, x, y, b, b, 0xffffff);
+    fill_rect(fb, x + w - b, y + h - b, b, b, 0xffffff);
+    for (int i = 0; i < h; i++) {
+        int px = x + w - 1 - (int)((long)i * (w - b) / h);
+        fill_rect(fb, px, y + i, t, 1, 0xffffff);
+    }
+}
+
+static void draw_charge_static(fb_t *fb, int cap)
+{
+    fb_clear(fb, 0x000000);
+    int bh = fb->lh * 24 / 100, bw = bh * 22 / 10;
+    int bx = (fb->lw - bw) / 2, by = fb->lh * 42 / 100 - bh / 2;
+    int t = bh / 14; if (t < 3) t = 3;
+    /* battery outline + nub */
+    fill_rect(fb, bx, by, bw, t, 0xffffff);
+    fill_rect(fb, bx, by + bh - t, bw, t, 0xffffff);
+    fill_rect(fb, bx, by, t, bh, 0xffffff);
+    fill_rect(fb, bx + bw - t, by, t, bh, 0xffffff);
+    fill_rect(fb, bx + bw + t / 2, by + bh / 4, bw / 16, bh / 2, 0xffffff);
+    /* fill */
+    int fw = (bw - 4 * t) * cap / 100;
+    if (fw < 0) fw = 0;
+    if (fw > bw - 4 * t) fw = bw - 4 * t;
+    fill_rect(fb, bx + 2 * t, by + 2 * t, fw, bh - 4 * t, 0x22cc44);
+    /* percentage centered inside the battery */
+    char buf[16];
+    int n = snprintf(buf, sizeof buf, "%d", cap);
+    int dh = bh * 58 / 100, dw = dh / 2, tt = dh / 8; if (tt < 2) tt = 2;
+    int total = n * (dw + tt) + tt + dh;      /* digits + gap + % glyph width */
+    int x0 = (fb->lw - total) / 2, y0 = by + (bh - dh) / 2;
+    for (int i = 0; i < n; i++) draw_digit(fb, x0 + i * (dw + tt), y0, dw, dh, tt, buf[i] - '0');
+    draw_pct_glyph(fb, x0 + n * (dw + tt) + tt, y0, dh, dh, tt);
+}
+
+static void draw_charge_anim(fb_t *fb, double el)
+{
+    int bh = fb->lh * 24 / 100;
+    int cy = fb->lh * 42 / 100 + bh / 2 + fb->lh * 8 / 100;
+    int r = fb->lh * 3 / 100; if (r < 10) r = 10;
+    draw_ring(fb, fb->lw / 2, cy, r, -1.5707963 + 6.28318530718 * el / 1.5);
+}
+
 static double now_s(void)
 {
     struct timespec ts;
@@ -237,11 +314,12 @@ int main(int argc, char **argv)
     const char *fbpath = "/dev/fb0";
     int hl_w = 0, hl_h = 0;
     const char *dump = NULL;
-    int animate = 0, timeout = 25;
+    int animate = 0, timeout = 25, charge = 0;
 
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--static")) animate = 0;
         else if (!strcmp(argv[i], "--animate")) animate = 1;
+        else if (!strcmp(argv[i], "--charge")) charge = 1;
         else if (!strcmp(argv[i], "--dump") && i + 1 < argc) dump = argv[++i];
         else if (!strcmp(argv[i], "--timeout") && i + 1 < argc) timeout = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--fb") && i + 1 < argc) fbpath = argv[++i];
@@ -262,6 +340,22 @@ int main(int argc, char **argv)
 
     int vtfd = (hl_w > 0) ? -1 : vt_graphics();
     (void)vtfd;
+
+    if (charge) {
+        double t0 = now_s();
+        int lastcap = -1;
+        while (!g_stop) {
+            double el = now_s() - t0;
+            if (el > timeout) break;
+            int cap = read_int_file("/sys/class/power_supply/battery/capacity", 0);
+            if (cap < 0) cap = 0;
+            if (cap > 100) cap = 100;
+            if (cap != lastcap) { draw_charge_static(&fb, cap); lastcap = cap; }
+            draw_charge_anim(&fb, el);
+            msleep(50);
+        }
+        return 0;
+    }
 
     fb_clear(&fb, 0x000000);
 

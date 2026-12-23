@@ -1,22 +1,20 @@
 #!/bin/sh
-# 2026-12-23: resume 后恢复音频
-# 现象：suspend 前在播的 PCM 在 resume 后仍 state=RUNNING（owner pipewire），
-#       pipewire 报 xrun 但无声；/proc/asound/cards、mixer Playback Path=SPK 都在。
-# 对策：resume 后重启 pipewire/wireplumber，重放 mixer/音量。
+# resume 后音频恢复（2026-12-23 v85）
+# v84 起 z4os-audio.service 在开机把 rk817 "Resume Path" 设 ON →
+# rk817_resume 自己会重配 playback path（codec 不再保持掉电）。
+# 但同日睡眠 hook 里重启 pipewire/wireplumber 会把 UI 已连的 PipeWire
+# 客户端踢掉（UI 不会自动重连）→ 恢复瞬间有声、随后无声；退出 UI 重拉才恢复。
+# 所以这里不再 restart pipewire，只把音量/默认 sink 重新 apply 一次。
 LOG=/data/logs/sleep-hook.log
 log() { [ -d /data/logs ] && echo "$(date '+%F %T') $*" >> "$LOG" 2>/dev/null; }
 
 case "$1" in
     post)
-        log "post $2: restart pipewire/wireplumber (audio resume fix)"
+        log "post $2: audio re-apply (no pipewire restart)"
         sleep 1
-        systemctl restart pipewire.service >/dev/null 2>&1
-        systemctl restart wireplumber.service >/dev/null 2>&1
-        sleep 1
-        systemctl restart z4os-audio.service >/dev/null 2>&1
         /usr/bin/z4os-audio apply >/dev/null 2>&1
         /usr/bin/z4os-volume apply >/dev/null 2>&1
-        log "post $2: audio restarted"
+        log "post $2: audio re-applied"
         ;;
 esac
 exit 0

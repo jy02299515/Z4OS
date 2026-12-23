@@ -133,7 +133,7 @@ truncate -s "$(( DATA_SEC * 512 ))" "$DATAIMG"
 EMPTY="$WORK/empty"; rm -rf "$EMPTY"; mkdir -p "$EMPTY/config"
 # seed 默认前端命令：新卡 /data 是空的 → 没 frontend.cmd 只会起兜底 sleep UI
 printf 'exec /apps/frontend/z4os-ui\n' > "$EMPTY/config/frontend.cmd"
-printf 'kmsdrm\n' > "$EMPTY/config/frontend.mode"
+printf 'sway\n' > "$EMPTY/config/frontend.mode"   # 2026-12-24: 新刷默认 sway（kmsdrm 为回退）
 mke2fs -q -t ext4 -L Z4OS-DATA -m 1 -d "$EMPTY" "$DATAIMG"
 
 # ── 4. 写入 ───────────────────────────────────────────────

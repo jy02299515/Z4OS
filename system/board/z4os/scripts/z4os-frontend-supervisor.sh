@@ -42,7 +42,7 @@ rotate() {
 
 read_mode() {
     m=$(head -1 /data/config/frontend.mode 2>/dev/null | tr -d '\r')
-    [ -n "${m:-}" ] || m=kmsdrm
+    [ -n "${m:-}" ] || m=sway   # 2026-12-24 缺省 sway（kmsdrm 为回退）
     case "$m" in
         kms|kmsdrm) echo kmsdrm ;;
         wayland|cage) echo wayland ;;
@@ -75,7 +75,15 @@ read_gpu() {
 read_needs() {
     # v0.3.6 当前日常（三机型均 frontend.mode=sway）：sway 模式下所有游戏统一走 sway 合成器（旋转；不再有 kms 独占）。
     # 个别 kms-only 应用由 run.sh 自行适配 SDL Wayland；不回落 kms，避免和 sway 抢 DRM。
-    if [ "$(read_mode)" = sway ]; then echo sway; return; fi
+    if [ "$(read_mode)" = sway ]; then
+        # 2026-12-24: eMMC 工具是 kms-only 独占应用：id/system=emmc + needs=kms → 允许从 sway 切 kms。
+        # 其余仍统一 sway（不回落 kms，避免和 sway 抢 DRM）。
+        if grep -qE '"system"[[:space:]]*:[[:space:]]*"emmc"' /data/config/launch.json 2>/dev/null && \
+           grep -qE '"needs"[[:space:]]*:[[:space:]]*"kms"' /data/config/launch.json 2>/dev/null; then
+            echo kms; return
+        fi
+        echo sway; return
+    fi
     n=$(sed -n 's/.*"needs"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /data/config/launch.json 2>/dev/null | head -1)
     if [ -z "${n:-}" ]; then
         case "$(read_mode)" in
@@ -200,6 +208,7 @@ play_in_stack() {
       sway)
         log "栈=sway（XF55H 合成器：transform + XWayland）"
         start_sway || { stack_fail sway; return 1; }
+        WAYLAND_DISPLAY="${SWAY_WL:-wayland-0}" /usr/bin/z4os-gamma.sh apply >/dev/null 2>&1 &
         WAYLAND_DISPLAY="${SWAY_WL:-wayland-0}" DISPLAY=:0 SDL_VIDEODRIVER=wayland sh -c "$GCMD"
         RC=$?
         stop_sway
@@ -263,6 +272,8 @@ run_sway() {
     log "mode=sway 启动: sway + $1"
     splash_handoff
     start_sway || return 1
+    # 2026-12-24: sway 下重放 gamma（wlr-gamma-control 客户端常驻；sway 重启后要重新 apply）
+    WAYLAND_DISPLAY="${SWAY_WL:-wayland-0}" /usr/bin/z4os-gamma.sh apply >/dev/null 2>&1 &
     WAYLAND_DISPLAY="${SWAY_WL:-wayland-0}" DISPLAY=:0 SDL_VIDEODRIVER=wayland sh -c "$1"
     RC=$?
     log "mode=sway 前端退出 rc=$RC，关闭 sway"
@@ -323,6 +334,7 @@ idle_logged=0
 while :; do
     rotate
     MODE=$(read_mode)
+    [ "${force_kms:-0}" = 1 ] && MODE=kmsdrm   # 2026-12-24: 写 mode 失败时本进程内存回退
     CMD=$(read_cmd)
 
     # 没有可用前端（未配置 / 不存在 / 不可执行）→ 用内置兜底 UI，
@@ -349,6 +361,7 @@ while :; do
         [ "$MODE_SAVED" = "kmsdrm" ] || log "兜底 UI 改用 kmsdrm 渲染（原模式 $MODE_SAVED，合成器依赖不满足）"
     fi
 
+    run_t0=$(date +%s)
     case "$MODE" in
         kmsdrm)  run_kmsdrm "$CMD" ;;
         wayland) run_wayland "$CMD" ;;
@@ -384,13 +397,42 @@ while :; do
         continue
     fi
 
+    # 2026-12-24: 部署/停止时被信号终止（HUP/INT/TERM）不算失败，不触发自动回退
+    case "$rc" in
+        129|130|143)
+            log "前端被信号终止 rc=$rc（部署/停止，不计失败）"
+            fail=0
+            sleep 1
+            continue
+            ;;
+    esac
+
+    # 2026-12-24: 稳定运行 >=60s → 连续失败清零（避免偶发退出累积误判回退）
+    run_dur=$(( $(date +%s) - run_t0 ))
+    if [ "$run_dur" -ge 60 ]; then fail=0; fi
     fail=$((fail + 1))
-    log "前端异常退出 rc=$rc（连续第 $fail 次）"
+    log "前端异常退出 rc=$rc（连续第 $fail 次，本次运行 ${run_dur}s）"
     tail -n 64 "$LOG" > "$LAST" 2>/dev/null
     printf '{"rc":%s,"at":"%s"}\n' "$rc" "$(date -Iseconds 2>/dev/null)" > "$EXITJ" 2>/dev/null
     if [ "$fail" -ge 3 ]; then
-        log "连续失败 3 次，退避 30 秒"
-        sleep 30
+        if [ "$MODE" = "sway" ]; then
+            # 安全阀: sway 连败 3 次 → 自动回退 kmsdrm（持久写 mode，重启仍生效）
+            if printf 'kmsdrm\n' > /data/config/frontend.mode.tmp.$$ 2>/dev/null && mv -f /data/config/frontend.mode.tmp.$$ /data/config/frontend.mode 2>/dev/null; then
+                log "!! sway 连续失败 ${fail} 次 → 自动回退 kmsdrm（已写 /data/config/frontend.mode）"
+            else
+                force_kms=1
+                log "!! sway 连续失败 ${fail} 次 → 自动回退 kmsdrm（写 mode 失败！本进程内存回退，直到下次重启/切换）"
+            fi
+            if printf '{"at":"%s","from":"sway","to":"kmsdrm","rc":%s,"fail":%s}\n' "$(date -Iseconds 2>/dev/null || date)" "$rc" "$fail" > /data/logs/frontend-fallback.json 2>/dev/null; then
+                :
+            else
+                log "!! 写 /data/logs/frontend-fallback.json 失败"
+            fi
+            fail=0
+        else
+            log "连续失败 3 次，退避 30 秒"
+            sleep 30
+        fi
     else
         sleep 3
     fi

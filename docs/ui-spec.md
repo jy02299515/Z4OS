@@ -228,7 +228,7 @@ nfocus / focus[] / focus_idx     // 每帧重建（page_* 里调用）
 5. SDL_Quit(); _exit(200) // supervisor 捕获 200 → 执行 launch.sh
 ```
 
-- 引擎/sys 来自 `conf/<sys>.conf`（`KIND=libretro|exec`、`CORE=`/`EXEC=`、`NEEDS=kms|wayland`、`GPU=`）；`NEEDS` 是引擎/回退意图字段：当前 `frontend.mode=sway` 下 supervisor 对所有 launch 统一返回 `sway`，不回落 KMS；其它模式仍按 NEEDS/模式分派（见 display-stack.md）
+- 引擎/sys 来自 `conf/<sys>.conf`（`KIND=libretro|exec`、`CORE=`/`EXEC=`、`NEEDS=kms|wayland`、`GPU=`）；`NEEDS` 是引擎/回退意图字段：当前 `frontend.mode=sway` 下 supervisor 对常规 launch 统一返回 `sway`（唯一特例：`system=emmc && needs=kms` 的 eMMC 工具放行 KMS）；v90起新/空seed默认sway，连续快速失败3次自动回退kmsdrm并留日志；其它模式仍按 NEEDS/模式分派（见 display-stack.md）
 - 界面分类用**所在目录**，实际启动用**识别出的引擎**（两者可不同）
 
 ---

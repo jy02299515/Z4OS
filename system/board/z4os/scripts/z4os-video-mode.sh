@@ -15,7 +15,7 @@ case "$MODE" in
     weston|x11) MODE=weston ;;
     *)
         echo "用法: z4os-video-mode kmsdrm|wayland|weston" >&2
-        echo "当前: $(cat "$CFG" 2>/dev/null || echo kmsdrm)" >&2
+        echo "当前: $(cat "$CFG" 2>/dev/null || echo sway)" >&2
         exit 2
         ;;
 esac

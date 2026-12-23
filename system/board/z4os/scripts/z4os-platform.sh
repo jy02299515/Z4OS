@@ -23,7 +23,7 @@ done
 
 # ── 当前显示栈模式（前端要知道自己是否独占 DRM）────────────────
 VIDEO_MODE=$(head -1 /data/config/frontend.mode 2>/dev/null | tr -d '\r')
-[ -n "${VIDEO_MODE:-}" ] || VIDEO_MODE=kmsdrm
+[ -n "${VIDEO_MODE:-}" ] || VIDEO_MODE=sway   # 2026-12-24 缺省 sway
 SWAY_MODE=0
 [ "$VIDEO_MODE" = sway ] && SWAY_MODE=1
 case "$VIDEO_MODE" in

@@ -58,6 +58,10 @@ struct model_profile {
 
 static const struct model_profile profiles[] = {
 	{ "Pocket AIS", "rk3562-joystick", BTN_TRIGGER_HAPPY1, 1 },
+	/* XF55H (2026-12-23): same rk3562-joystick driver as AIS; axes report
+	 * full -32767..32767 (scaled to canon +/-1800 below), L2/R2 are
+	 * ABS_Z/ABS_RZ via l2_r2_abs, KEY_FN->BTN_TRIGGER_HAPPY1 is "back". */
+	{ "Xifan XF55H", "rk3562-joystick", BTN_TRIGGER_HAPPY1, 1 },
 };
 
 /* Canonical NGP45H retrogame_joypad key set (17 codes, in ascending order).

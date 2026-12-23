@@ -194,6 +194,8 @@ do_mount() {
 
     write_info "$dev" "$(label_of "$dev")" "$layout" "overlay"
     log "就绪: layout=$layout  ROM=$(ls "$ROM_MNT/ROM" 2>/dev/null | wc -l) 个目录"
+    # 2026-12-24: 重挂后让 pmbind 再跑（幂等；oneshot 不会自动重跑）
+    systemctl try-restart z4os-pmbind.service >/dev/null 2>&1 &
 }
 
 # 找一个可写的存档目录并 bind 到 /media/roms/<NAME>：
@@ -205,7 +207,9 @@ bind_rw_dir() {
     for c in "$STAGE/$name" "$STAGE/$lower"; do
         [ -d "$c" ] && { bind_into "$c" "$ROM_MNT/$name"; return; }
     done
-    if mkdir -p "$STAGE/$lower" 2>/dev/null; then
+    # 2026-12-24: 只有 z4os 卡才在卡上建目录；empty/ee/rocknix 等非 z4os 卡不写卡
+    # （空卡等前端确认后创建；有内容的他系统卡什么都不动）→ 直接回退 /data
+    if [ "$layout" = "z4os" ] && mkdir -p "$STAGE/$lower" 2>/dev/null; then
         bind_into "$STAGE/$lower" "$ROM_MNT/$name"; return
     fi
     fb="/data/roms-$(echo "$name" | tr 'A-Z' 'a-z')/$(label_of "$dev")"
@@ -219,7 +223,7 @@ bind_ports() {
     done
     base="$STAGE"
     [ "$layout" = "rocknix" ] && base="$STAGE/roms"
-    if mkdir -p "$base/ports" 2>/dev/null; then
+    if [ "$layout" = "z4os" ] && mkdir -p "$base/ports" 2>/dev/null; then
         bind_into "$base/ports" "$ROM_MNT/ports"; return
     fi
     fb="/data/roms-ports/$(label_of "$dev")"

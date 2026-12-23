@@ -33,6 +33,34 @@ mount -t devpts devpts /dev/pts 2>/dev/null
 
 buzz 1   # 1 下 = 内核起来了，init 开始跑
 
+# ── 2026-12-24: 插充电器开机 → 充电动画 → 断电（不启 OS）──
+# U-Boot 的 charge-animation 需要 resource 分区（我们没有）；这里在 initramfs
+# 里用同样的原理：dmesg 的 ON_SOURCE on=0x.. bit6=PLUG_IN 且 bit7=电源键 未置
+#  → 充电开机 → z4os-splash --charge 显示电量动画 → DEV_OFF 断电。
+CHG_ON=""
+_on=$(dmesg 2>/dev/null | sed -n 's/.*source: on=0x\([0-9a-fA-F]*\).*/\1/p' | tail -1)
+if [ -n "$_on" ]; then
+  _bits=$((0x$_on))
+  if [ $((_bits & 0x40)) -ne 0 ] && [ $((_bits & 0x80)) -eq 0 ]; then CHG_ON=1; fi
+fi
+if [ -n "$CHG_ON" ]; then
+  echo "Z4OS init: charger boot on=0x$_on -> charge screen" > /dev/kmsg 2>/dev/null
+  for b in /sys/class/backlight/*; do
+    [ -w "$b/brightness" ] || continue
+    max=$(cat "$b/max_brightness" 2>/dev/null || echo 255)
+    want=$(( max * 80 / 100 )); [ "$want" -lt 1 ] && want=200
+    echo "$want" > "$b/brightness" 2>/dev/null
+  done
+  if [ -x /sbin/z4os-splash ]; then
+    /sbin/z4os-splash --charge --timeout 3 2>/dev/null
+  fi
+  echo "Z4OS init: charge screen done -> DEV_OFF" > /dev/kmsg 2>/dev/null
+  echo w f4 01 > /sys/pmic/rk8xx_dbg 2>/dev/null
+  sleep 1
+  poweroff -f 2>/dev/null
+  while :; do sleep 5; echo w f4 01 > /sys/pmic/rk8xx_dbg 2>/dev/null; done
+fi
+
 # ── 开机画面：背光刚打开、屏幕还是黑的，先画一帧静态 logo ──
 # （动画由 systemd 的 z4os-splash.service 接管，见 /run/z4os/frontend.started）
 if [ -x /sbin/z4os-splash ]; then

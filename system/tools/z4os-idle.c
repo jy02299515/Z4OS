@@ -113,12 +113,6 @@ static void open_inputs(void)
     closedir(d);
 }
 
-static int game_pending(void)
-{
-    struct stat st;
-    return (stat("/data/config/launch.json", &st) == 0 ||
-            stat("/data/config/launch.sh", &st) == 0);
-}
 
 static int frontend_running(void)
 {
@@ -219,7 +213,7 @@ int main(void)
         if (!screen_off && idle_screen > 0 && idle >= idle_screen) {
             /* 游戏 / APPS 工具（含 eMMC 工具）运行时前端不在跑：不要因“无输入”关屏。
              * 旧版只对 suspend 做了这个判断 → eMMC 写盘 5 分钟无输入就黑屏。 */
-            if (!frontend_running() || game_pending()) {
+            if (!frontend_running()) {
                 last = t;
                 continue;
             }
@@ -231,10 +225,6 @@ int main(void)
         }
 
         if (!suspended && idle_suspend > 0 && idle >= idle_suspend) {
-            if (game_pending()) {
-                last = t;   /* 游戏在跑，重新计时 */
-                continue;
-            }
             if (!frontend_running()) {
                 last = t;
                 continue;
@@ -245,8 +235,15 @@ int main(void)
             }
             logmsg("idle %lds: suspend", idle);
             system("/usr/bin/z4os-power suspend >/dev/null 2>&1");
-            suspended = 1;
+            /* 2026-12-23: resume 后不论有没有输入事件都要回到可再次待机的状态。
+             * 旧逻辑 suspended=1 只有输入事件才清 → 非输入事件唤醒后永远不再挂起。 */
+            suspended = 0;
             last = now_s();
+            if (screen_off) {
+                set_backlight(saved_bl > 0 ? saved_bl : 200);
+                screen_off = 0;
+                logmsg("resume: backlight restored to %d", saved_bl);
+            }
         }
     }
     return 0;

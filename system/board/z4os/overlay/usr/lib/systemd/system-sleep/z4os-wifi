@@ -44,7 +44,8 @@ case "$1" in
         systemctl restart z4os-wifi 2>/dev/null
 
         # kmsdrm 前端在 resume 后可能黑屏：重启一次最稳
-        if systemctl is-active --quiet z4os-frontend 2>/dev/null; then
+        # 2026-12-23: sway 下不要重启 frontend（会打断刚起的游戏/留 launch.* 残留 → idle 永不关屏）
+        if [ "$(cat /data/config/frontend.mode 2>/dev/null)" = "kmsdrm" ] && systemctl is-active --quiet z4os-frontend 2>/dev/null; then
             log "重启 z4os-frontend（刷新 DRM 状态）"
             systemctl restart z4os-frontend 2>/dev/null
         fi

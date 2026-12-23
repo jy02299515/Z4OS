@@ -18,7 +18,7 @@
 set -u
 
 MODE=$(head -1 /data/config/frontend.mode 2>/dev/null | tr -d '\r')
-[ -n "$MODE" ] || MODE=kmsdrm
+[ -n "$MODE" ] || MODE=sway   # 2026-12-24 缺省 sway
 
 CMD=""
 if [ -f /data/config/frontend.cmd ]; then

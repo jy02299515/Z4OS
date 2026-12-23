@@ -11,3 +11,5 @@ frontend/osd/** linguist-vendored
 frontend/patches/*.patch -whitespace
 # wayland-scanner 生成文件保留上游末尾空行，不做 whitespace 检查
 frontend/osd/** -whitespace
+# wlr-gamma-control 协议绑定（wayland-scanner 生成，保留上游末尾空行）
+system/tools/gamma-wl/** linguist-vendored -whitespace
