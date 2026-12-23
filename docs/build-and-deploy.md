@@ -42,9 +42,9 @@ make dev-osd Z4OS_BUILDROOT=/path/to/buildroot/output
 
 ## 3.5 显示栈与运行模式（v0.3.6 起）
 
-当前三机型（XF55H / Pocket AIS / NGP45H）的目标显示栈是 **Sway 1.10 / wlroots 0.18.2 + Wayland 客户端**：`z4os-ui`、`z4run`、独立模拟器与 `z4os-osd` 都在同一个 Sway 会话内。supervisor 读 `/data/config/frontend.mode`；有效值为 `sway`（当前路径）或 `kmsdrm`（仅恢复/回退）。Sway 下 `Z4OS_STACK=sway`、`SDL_VIDEODRIVER=wayland`；`z4os-sway` 按所选 DTB rotation 配置输出 transform（XF55H rotation=90 → 1280×720；AIS/NGP45H normal → 1024×768）。
+Z4OS 的显示栈是多支持的：**KMSDRM 直连、Wayland、XWayland 均可用**；当前 v0.3.6 三机型（XF55H / Pocket AIS / NGP45H）的日常配置是 **Sway 1.10 / wlroots 0.18.2 + Wayland 客户端（含 XWayland）**：`z4os-ui`、`z4run`、独立模拟器与 `z4os-osd` 都在同一个 Sway 会话内。supervisor 读 `/data/config/frontend.mode`；`sway` 是当前日常，`kmsdrm` 是可选直连（仍支持），源码也保留 `wayland`（cage）/`weston` 等模式分支。Sway 下 `Z4OS_STACK=sway`、`SDL_VIDEODRIVER=wayland`；`z4os-sway` 按所选 DTB rotation 配置输出 transform（XF55H rotation=90 → 1280×720；AIS/NGP45H normal → 1024×768）。
 
-v0.3.5/v0.3.6 通用镜像的 `/data` seed 仍可能保留 `frontend.mode=kmsdrm` 作为回退；装好 apps 后写入 `sway` 并重启 `z4os-frontend` 才走当前 Sway 栈（见 `docs/release-notes-v0.3.6-short.md`）。KMSDRM 直连路径仍保留 UI/z4run 旧内嵌 OSD，但 PPSSPP 2.0.2 是 SDL3 Wayland-only，且 XF55H 旋转依赖 Sway；不要把 KMSDRM 当日常开发目标。完整说明见 [display-stack.md](display-stack.md)。
+v0.3.5/v0.3.6 通用镜像的 `/data` seed 仍可能保留 `frontend.mode=kmsdrm` 作为回退；装好 apps 后写入 `sway` 并重启 `z4os-frontend` 才走当前 Sway 栈（见 `docs/release-notes-v0.3.6-short.md`）。KMSDRM 直连是受支持的可选路径，走 UI/z4run 旧内嵌 OSD；但 PPSSPP 2.0.2 是 SDL3 Wayland-only，且 XF55H 旋转依赖 Sway。当前开发/日常配置以 Sway 为目标，但不要据此把 KMSDRM 等其它模式写成已移除。完整说明见 [display-stack.md](display-stack.md)。
 
 ## 4. 部署
 

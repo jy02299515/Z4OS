@@ -1,6 +1,6 @@
 # Z4OS 机种支持总表
 
-> 更新：2026-12-24（仅显示栈列/显示后端行更新为 v0.3.6 三机型统一 Sway/Wayland；其他性能与备注保留历史实测记录）
+> 更新：2026-12-24（仅显示栈列/显示后端行更新为 v0.3.6 三机型当前日常 Sway/Wayland；多栈能力见 display-stack.md；其他性能与备注保留历史实测记录）
 > 设备：Xifan NGP45H / Pocket AIS / XF55H（RK3562 4×A53 / Mali-G52 / 2GB）
 > 前端：z4os-ui（自研 C/SDL2，Sway/Wayland）
 
@@ -60,7 +60,7 @@
 
 | 主题 | 结论 |
 |---|---|
-| **显示后端** | **v0.3.6 起三机型统一 Sway/Wayland**：UI、z4run、独立模拟器、统一 OSD 均为 Sway 会话内 Wayland 客户端（以 `frontend.mode=sway` 为准）；KMSDRM 直连仅为恢复回退，cage/weston 为历史分支。详见 `docs/display-stack.md` |
+| **显示后端（多栈支持）** | **KMSDRM 直连、Wayland、XWayland 均可用**；v0.3.6 三台当前日常配置均为 **Sway/Wayland（含 XWayland）**：UI、z4run、独立模拟器、统一 OSD 都是 Sway 会话内 Wayland 客户端（`frontend.mode=sway`）。KMSDRM 直连等是保留的可选模式，不是已移除。详见 `docs/display-stack.md` |
 | **GPU 驱动** | 系统默认 **g29p1**（Vulkan 1.3.303 + GLES 3.2）；G24p0 已移除。malisx2 仅备选（Wii/PSP 实测无提升） |
 | **音频** | 纯 **ALSA**（无守护进程）。各引擎音量留余量：z4run 80%、PPSSPP 78%、PCSX2 78%、Dolphin 70% |
 | **音频欠载** | 根因＝核心按帧产音频而帧率不足；z4run 用「缓冲 4096 + 预填 100ms + 欠载保持样本」缓解 |

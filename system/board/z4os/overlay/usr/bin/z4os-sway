@@ -1,7 +1,7 @@
 #!/bin/sh
 # z4os-sway — Z4OS Sway 启动 wrapper（v0.3.6 起 XF55H/Pocket AIS/NGP45H 三机型统一使用）
 # 用法: z4os-sway [sway 额外参数]
-# 由 supervisor 的 "sway" 栈调用；kmsdrm 仅保留为历史/恢复回退。输出 transform 仍按 DTB rotation 决定。
+# 由 supervisor 的 "sway" 栈调用。Z4OS 多栈支持（KMSDRM/Wayland/XWayland 均可用），当前日常为 Sway；输出 transform 按 DTB rotation 决定。
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/z4os}"
 mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null
 # Mali/GBM 下关闭硬件光标，避免 cursor plane 问题

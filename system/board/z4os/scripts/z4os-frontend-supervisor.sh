@@ -73,7 +73,7 @@ read_gpu() {
 }
 
 read_needs() {
-    # v0.3.6 sway 模式（三机型默认）：所有游戏统一走 sway 合成器（旋转；不再有 kms 独占）。
+    # v0.3.6 当前日常（三机型均 frontend.mode=sway）：sway 模式下所有游戏统一走 sway 合成器（旋转；不再有 kms 独占）。
     # 个别 kms-only 应用由 run.sh 自行适配 SDL Wayland；不回落 kms，避免和 sway 抢 DRM。
     if [ "$(read_mode)" = sway ]; then echo sway; return; fi
     n=$(sed -n 's/.*"needs"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /data/config/launch.json 2>/dev/null | head -1)
@@ -111,7 +111,7 @@ wait_card0_free() {
 }
 
 # ── sway 合成器（2026-12-23 起三机型统一日常显示栈）─────────────────
-# frontend.mode=sway（当前目标路径）使用；最小 kiosk 配置 /etc/sway/z4os.conf（无 bar/bg）。
+# frontend.mode=sway（当前日常配置）使用；Z4OS 同时支持 KMSDRM 等其它显示栈。最小 kiosk 配置 /etc/sway/z4os.conf（无 bar/bg）。
 # 旋转依 DTB rotation：XF55H=90/1280x720，AIS/NGP45H normal/1024x768。
 # 固定 WAYLAND_DISPLAY=wayland-0；客户端 SDL_VIDEODRIVER=wayland。
 # 退出：SIGTERM sway → 等退出 → 兜底 SIGKILL；清理 socket/lock。

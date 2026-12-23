@@ -9,7 +9,7 @@ Open-source handheld system for **RK3562** devices (dev unit: Xifan NGP45H, 1024
 **image + frontend + libretro host + device scripts**.
 
 > Status: **early public release**. Interfaces and layout may still change.
-> **显示栈 / Display stack: Sway (Wayland).** Since v0.3.6 all three models (XF55H / Pocket AIS / NGP45H) run the UI, z4run, independent apps and the global OSD as Wayland clients under Sway 1.10/wlroots 0.18.2. Output rotation follows the selected DTB; KMSDRM direct rendering is retained only as recovery fallback. See [docs/display-stack.md](docs/display-stack.md).
+> **Display stack / 显示栈: multi-stack, with Sway/Wayland as the current daily stack.** **KMSDRM direct rendering, Wayland and XWayland are all supported.** Since v0.3.6 the three models (XF55H / Pocket AIS / NGP45H) currently run the UI, z4run, independent apps and the global OSD as Wayland clients under Sway 1.10/wlroots 0.18.2 (XWayland enabled); output rotation follows the selected DTB. See [docs/display-stack.md](docs/display-stack.md).
 >
 > **快速开始 / Quick start**
 > - **快速拿到源码 / Quick checkout**：历史瘦身完成前请用浅克隆：`git clone --depth 1 https://github.com/jy02299515/Z4OS.git && cd Z4OS`。2026-12-23 实测全新浅克隆工作树加 `.git` 约 27 MiB（对象包 9.17 MiB、569 个跟踪文件）；完整 clone 仍会下载历史旧对象。随后运行 `./docker/dev/run.sh` 即可构建并跑单测。
@@ -36,14 +36,14 @@ Open-source handheld system for **RK3562** devices (dev unit: Xifan NGP45H, 1024
 
 ### What's inside
 
-- `frontend/z4os-ui` — C + SDL2 kiosk frontend running under **Sway (Wayland)** with OpenGL ES 2 (legacy direct-KMSDRM fallback only; no Electron)
+- `frontend/z4os-ui` — C + SDL2 kiosk frontend running under **Sway (Wayland)** with OpenGL ES 2; the display stack also supports direct KMSDRM and XWayland (no Electron)
 - `frontend/z4run` — minimal **libretro host** (GLES/software rendering, SRAM, savestates, audio, debug switches)
 - `system/` — buildroot external tree, kernel/u-boot patches, board overlay, `z4os-romcard`, systemd units
 - `docs/` — architecture, UI spec, build/deploy, ROM card compatibility, PS2/Vulkan, roadmap
 
 ### Features
 
-- **Sway/Wayland display stack on all models** (XF55H, Pocket AIS, NGP45H): Sway 1.10 + wlroots 0.18.2; UI, z4run, independent emulators and the layer-shell OSD are Wayland clients. Rotation follows the selected DTB (XF55H 1280×720 / transform 90; AIS & NGP45H 1024×768). See `docs/display-stack.md`.
+- **Multi-stack display support; Sway/Wayland is the current daily stack.** KMSDRM direct rendering, Wayland and XWayland are all supported. In v0.3.6 the three models (XF55H, Pocket AIS, NGP45H) currently run Sway 1.10 + wlroots 0.18.2; UI, z4run, independent emulators and the layer-shell OSD are Wayland clients (XWayland enabled). Rotation follows the selected DTB (XF55H 1280×720 / transform 90; AIS & NGP45H 1024×768). See `docs/display-stack.md`.
 - Five-tab kiosk UI: Home / Games / Apps / Emulators / Other; gamepad-first
 - Handles large libraries: dynamic game storage up to `MAX_GAMES=65536`; a 19,413-game XF55H card was measured at 3.78 s cold / 1.44 s warm scan
 - Covers from `media/`, `images/` or ROM directory; hash-based original placeholder pool when missing
@@ -134,14 +134,14 @@ Starting with **v0.3.5**, `main` tracks source code, build scripts, docs, and no
 
 ### 仓库内容
 
-- `frontend/z4os-ui` —— C + SDL2 的 kiosk 前端，跑在 **Sway（Wayland）** 合成器的 OpenGL ES 2 上（KMSDRM 直连仅作恢复回退；不使用 Electron）
+- `frontend/z4os-ui` —— C + SDL2 的 kiosk 前端，跑在 **Sway（Wayland）** 合成器的 OpenGL ES 2 上；显示栈同时支持 KMSDRM 直连、Wayland、XWayland（不使用 Electron）
 - `frontend/z4run` —— 极简 **libretro 宿主**（GLES/软件渲染、SRAM、即时存档、音频、调试开关）
 - `system/` —— buildroot 外部树、内核/u-boot 补丁、板级 overlay、`z4os-romcard`、systemd 单元
 - `docs/` —— 架构、UI 规格、构建部署、ROM 卡兼容、PS2/Vulkan、路线图
 
 ### 特性
 
-- **三机型统一 Sway/Wayland 显示栈**（XF55H / Pocket AIS / NGP45H）：Sway 1.10 + wlroots 0.18.2；UI、z4run、独立模拟器与 layer-shell OSD 均为 Wayland 客户端。旋转随所选 DTB（XF55H 1280×720 / transform 90；AIS、NGP45H 1024×768）。详见 `docs/display-stack.md`。
+- **显示栈多支持；当前日常使用 Sway/Wayland**：KMSDRM 直连、Wayland、XWayland 均可用。当前 v0.3.6 三机型（XF55H / Pocket AIS / NGP45H）都运行 Sway 1.10 + wlroots 0.18.2，UI、z4run、独立模拟器与 layer-shell OSD 均为 Wayland 客户端（XWayland 已启用）。旋转随所选 DTB（XF55H 1280×720 / transform 90；AIS、NGP45H 1024×768）。详见 `docs/display-stack.md`。
 - 五页 kiosk 界面：首页 / 游戏 / 软件 / 模拟器 / 其他，纯手柄操作
 - 大库支持：动态存储上限 `MAX_GAMES=65536`；XF55H 真 55 卡 19,413 个游戏实测冷扫 3.78s / 热扫 1.44s
 - 封面：`media/`、`images/`、同目录查找；缺失时按 ROM 路径哈希分配原创占位池

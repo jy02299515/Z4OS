@@ -1,7 +1,7 @@
 # ARMSX2（PS2）Vulkan 跑不起来 —— 问题整合与待查清单
 
 > [!NOTE]
-> **历史问题归档（2026-12-02 起）**：下面的 cage/KMS/纯 ALSA/旧版 ARMSX2 记录是当时的实验环境与排障证据，并非 v0.3.6 当前运行方式。当前三机型统一 Sway/Wayland，ARMSX2 的启动适配以 apps 内 `run_ps2.sh` / `run-with-malisx2.sh` 和 [display-stack.md](display-stack.md) 为准；新版 PS2 状态见 `docs/release-notes-v0.3.6-short.md` 与系统侧文档。
+> **历史问题归档（2026-12-02 起）**：下面的 cage/KMS/纯 ALSA/旧版 ARMSX2 记录是当时实验环境与排障证据，并非 v0.3.6 当前日常配置。Z4OS 显示栈多支持（KMSDRM 直连、Wayland、XWayland 均可用）；v0.3.6 三台当前日常是 **Sway/Wayland**，ARMSX2 启动适配以 apps 内 `run_ps2.sh` / `run-with-malisx2.sh` 和 [display-stack.md](display-stack.md) 为准；新版 PS2 状态见 `docs/release-notes-v0.3.6-short.md` 与系统侧文档。
 
 > 2026-12-02 01:30 ｜ 供分析侧定位"我们漏了什么"
 > 结论状态：**原结论（"ARMSX2 自身 bug，无法绕过"）需要更正** ——

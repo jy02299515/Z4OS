@@ -1,7 +1,7 @@
 # 契约 v2 + 速查 确认（前端视角）
 
 > [!NOTE]
-> **历史评审记录（2026-11-23），不是当前显示栈规范。** 下文中的 KMSDRM / cage / Weston / 三栈并存为当时过渡期状态；v0.3.6 起三机型统一 Sway/Wayland，当前架构见 [display-stack.md](display-stack.md)。其中“兜底 UI 用 kmsdrm”仍作为回退说明保留。
+> **历史评审记录（2026-11-23）**：文中具体检查/建议保持当时日期语境。Z4OS 显示栈是多支持的：**KMSDRM 直连、Wayland、XWayland 均可用**；当前 v0.3.6 三台日常配置是 **Sway/Wayland（XWayland 启用）**。请以 [display-stack.md](display-stack.md) 为当前架构说明；文中“兜底 UI 用 kmsdrm”仍是回退说明。
 
 > 2026-11-23 00:28 ｜ 对象：`docs/平台接口约定.md`（23:40）、`docs/前端开发速查.md`（00:18）
 > 结论：**可执行，无阻塞项**。3 处过时/矛盾要改，1 条建议补，依赖清单 4 处要修订。

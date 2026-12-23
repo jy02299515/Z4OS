@@ -3,7 +3,7 @@
 > 2026-12-03 ｜ 以**代码为准**（`frontend/z4os-shell.c`），替代早期的 `前端设计-v0.1` / `前端结构-v0.2`。
 > 用途：后续所有 UI 改动都在这份规格上做增量，改完同步更新本文件。
 
-> **2026-12-24 显示栈更新**：v0.3.6 起三机型统一 **Sway/Wayland**（supervisor 以 `frontend.mode=sway` 拉起 sway，客户端 `SDL_VIDEODRIVER=wayland`）；下文旧“DRM/KMS 独占”及 KMS 调试命令仅为历史/回退说明，当前架构见 [display-stack.md](display-stack.md)。
+> **2026-12-24 显示栈更新**：Z4OS 显示栈多支持（**KMSDRM 直连、Wayland、XWayland 均可用**）；v0.3.6 三台当前日常配置是 **Sway/Wayland**（supervisor 以 `frontend.mode=sway` 拉起 sway，客户端 `SDL_VIDEODRIVER=wayland`）。下文旧“DRM/KMS 独占”及 KMS 调试命令对应 KMSDRM 可选模式或旧版本，不是当前日常；当前架构见 [display-stack.md](display-stack.md)。
 
 ---
 
@@ -14,7 +14,7 @@
 | 语言/图形 | C + SDL2 + OpenGL ES 2；源码已按模块拆分在 `frontend/src/*.c`、`frontend/include/*.h` |
 | 构建 | `make -C frontend dev`（交叉 sysroot）→ `build-dev/z4os-ui`；主机 Docker 用 `./docker/dev/run.sh` |
 | 部署 | `/apps/frontend/z4os-ui`（`systemctl restart z4os-frontend` 生效） |
-| 运行环境 | supervisor 拉起；v0.3.6 起 `frontend.mode=sway`：Sway/Wayland 会话内 `SDL_VIDEODRIVER=wayland`、`wayland/opengles2`；`kmsdrm` 直连仅回退 |
+| 运行环境 | supervisor 拉起；当前日常 `frontend.mode=sway`：Sway/Wayland 会话内 `SDL_VIDEODRIVER=wayland`、`wayland/opengles2`；也支持 `kmsdrm` 直连等可选模式（多栈） |
 | 目标 | AIS/NGP45H 1024×768（4:3），XF55H 逻辑 1280×720（DTB rotation=90/transform90），60fps |
 
 ---
@@ -228,7 +228,7 @@ nfocus / focus[] / focus_idx     // 每帧重建（page_* 里调用）
 5. SDL_Quit(); _exit(200) // supervisor 捕获 200 → 执行 launch.sh
 ```
 
-- 引擎/sys 来自 `conf/<sys>.conf`（`KIND=libretro|exec`、`CORE=`/`EXEC=`、`NEEDS=kms|wayland`、`GPU=`）；`NEEDS` 是历史/回退字段：v0.3.6 的 `frontend.mode=sway` 下 supervisor 对所有 launch 统一返回 `sway`，不回落 KMS（见 display-stack.md）
+- 引擎/sys 来自 `conf/<sys>.conf`（`KIND=libretro|exec`、`CORE=`/`EXEC=`、`NEEDS=kms|wayland`、`GPU=`）；`NEEDS` 是引擎/回退意图字段：当前 `frontend.mode=sway` 下 supervisor 对所有 launch 统一返回 `sway`，不回落 KMS；其它模式仍按 NEEDS/模式分派（见 display-stack.md）
 - 界面分类用**所在目录**，实际启动用**识别出的引擎**（两者可不同）
 
 ---
@@ -254,9 +254,9 @@ nfocus / focus[] / focus_idx     // 每帧重建（page_* 里调用）
 
 ---
 
-## 9.5 历史调试：KMS 回退模式下远程截 UI 图
+## 9.5 KMSDRM 直连模式调试：远程截 UI 图
 
-> 下面命令只适用于 `frontend.mode=kmsdrm` 的回退/无合成器调试，不是 v0.3.6 Sway 日常路径。Sway 模式下不要同时强行用 `SDL_VIDEODRIVER=kmsdrm` 启动前端（会和 sway 抢 DRM）；当前 Sway 截图/调试按系统侧最新平台文档与 `frontend.mode=sway` 流程。
+> 下面命令适用于受支持的 `frontend.mode=kmsdrm` 直连/无合成器调试，不是 v0.3.6 当前 Sway 日常配置。Sway 运行时不要同时强行用 `SDL_VIDEODRIVER=kmsdrm` 启动前端（会和 sway 抢 DRM）；Sway 模式下截图/调试按系统侧最新平台文档与 `frontend.mode=sway` 流程。
 
 ```sh
 systemctl stop z4os-frontend
