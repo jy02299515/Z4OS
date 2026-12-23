@@ -434,12 +434,13 @@ apps/emulators/krkr2/lib/licenses/dav1d.copyright
 apps/emulators/krkr2/lib/licenses/speex.copyright
 apps/emulators/krkr2/run.sh
 apps/emulators/launch.sh
+apps/emulators/lib/z4os-stack.sh
 apps/emulators/lynx/run.sh
 apps/emulators/md/run.sh
 apps/emulators/moonlight/BUILD.md
 apps/emulators/moonlight/README.md
 apps/emulators/moonlight/bin/moonlight
-apps/emulators/moonlight/etc/moonlight.conf
+apps/emulators/moonlight/etc/moonlight.conf.in
 apps/emulators/moonlight/lib/libgamestream.so
 apps/emulators/moonlight/lib/libgamestream.so.2.7.1
 apps/emulators/moonlight/lib/libgamestream.so.4
@@ -450,6 +451,7 @@ apps/emulators/moonlight/licenses/curl.COPYING.txt
 apps/emulators/moonlight/licenses/moonlight-embedded.GPL-3.0.txt
 apps/emulators/moonlight/licenses/openssl3.copyright.txt
 apps/emulators/moonlight/licenses/opus.copyright.txt
+apps/emulators/moonlight/moonlight-config.sh
 apps/emulators/moonlight/patches/moonlight-0001-fix-touchscreen-without-native-touch.patch
 apps/emulators/moonlight/patches/moonlight-0002-ffmpeg-stop-at-the-first-decoder-that-opens.patch
 apps/emulators/moonlight/patches/moonlight-0003-sdl-render-nv12-frames.patch

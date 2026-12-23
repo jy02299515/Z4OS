@@ -19,6 +19,11 @@ void soft_add(const char *label, const char *sub, const char *script,
     snprintf(s->needs, sizeof(s->needs), "%s", (needs && needs[0]) ? needs : "wayland");
 }
 
+/* 唯一被内置条目取代的旧卡软入口：label 精确等于 "Moonlight"（且内置 Moonlight 确实已注册）。
+ * 其它内置（PortMaster / OldBits）不参与抑制：旧卡同名条目保持原行为（可与内置并存），
+ * 不误伤其它 APPS 条目（2026-12-24 仓库 review：不能按“所有早先内置 label”泛化跳过）。 */
+static int g_builtin_moonlight;
+
 /* ROM 卡 APPS/ 下的软件（与 ports 同一套 config.json 约定） */
 
 void scan_apps_dir(const char *base)
@@ -46,6 +51,11 @@ void scan_apps_dir(const char *base)
         char script[400];
         port_find_script(dir, launch, script, sizeof(script));
         if (!script[0]) continue;
+        if (g_builtin_moonlight && label[0] && strcmp(label, "Moonlight") == 0) {
+            fprintf(stderr, "z4os-shell: skip legacy APPS soft label=[%s] dir=%s (builtin Moonlight takes precedence)\n",
+                    label, dir);
+            continue;
+        }
         int _nb = z4s_lib->nsofts;
         soft_add(label[0] ? label : e->d_name, "APPS", script, needs);
         if (z4s_lib->nsofts == _nb) continue;      /* 没加成功（脚本不可执行），别给上一个设图标 */
@@ -100,6 +110,14 @@ void scan_softs(void)
     soft_add("OldBits Hub", "静态重编译", "/media/roms/ports/OldBitsHub/run-ui.sh", "wayland");
     if (z4s_lib->nsofts > _before && access("/apps/assets/icons/oldbits.png", R_OK) == 0)
         snprintf(z4s_lib->softs[z4s_lib->nsofts-1].icon, sizeof(z4s_lib->softs[z4s_lib->nsofts-1].icon), "%s", "/apps/assets/icons/oldbits.png");
+    g_builtin_moonlight = 0;
+    _before = z4s_lib->nsofts;
+    soft_add("Moonlight", "PC 串流", "/apps/emulators/moonlight/run.sh", "kms");
+    if (z4s_lib->nsofts > _before) {
+        g_builtin_moonlight = 1;
+        if (access("/apps/emulators/moonlight/z4os-app/icon.jpg", R_OK) == 0)
+            snprintf(z4s_lib->softs[z4s_lib->nsofts-1].icon, sizeof(z4s_lib->softs[z4s_lib->nsofts-1].icon), "%s", "/apps/emulators/moonlight/z4os-app/icon.jpg");
+    }
     scan_apps_dir("/media/roms/APPS");
     for (int i = 0; i < z4s_lib->nsofts; i++)
         fprintf(stderr, "z4os-shell: soft[%d] label=[%s] exec=%d script=%s\n",

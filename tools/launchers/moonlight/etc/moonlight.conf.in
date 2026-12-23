@@ -1,0 +1,22 @@
+# Z4OS Moonlight Embedded config template (moonlight-embedded 2.7.1 + ROCKNIX rkmpp patches)
+# 2026-12-19 调优：2.4GHz 弱 Wi-Fi（-60~-67dBm，TX 11~34Mbps，抖动大）
+#   → 30fps / 2500kbps / remote=yes(FEC) / packetsize=1024；若网络变好可调回 60fps/6000~12000
+#
+# 本文件是 /data/moonlight/moonlight.conf 的首次 seed 模板：
+#   - 不包含 width / height（分辨率在每次启动时由 /run/z4os/platform.json 的 screen.w/h 派生；
+#     派生结果写到 /run/z4os/moonlight.conf，不会改写你的 /data 配置）。
+#   - 你可以自由修改 address/fps/bitrate/app 等键；width/height 即使在 /data 里手写也会被派生覆盖。
+#   - address 是首次 seed 占位（RFC 5737 文档地址）：改成你的 Sunshine 主机 IP；
+#     旧设备首次迁移会保留你原来的 address。
+address = 203.0.113.10
+fps = 30
+bitrate = 2500
+# 2.4GHz 弱链路抗丢包（remote=yes 启用 FEC，packetsize 1024 适配）
+packetsize = 1024
+remote = yes
+codec = h264
+platform = sdl
+app = Desktop
+mapping = /apps/emulators/moonlight/share/moonlight/gamecontrollerdb.txt
+keydir = /data/moonlight/.cache/moonlight
+quitappafter = true
