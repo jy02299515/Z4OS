@@ -420,6 +420,7 @@ int main(int argc, char **argv)
         wifi_conn_tick();
         power_read();
         power_tick();
+        cardinit_tick();
         files_tick();
         vol_read();
         if ((autolaunch_idx >= 0 || autolaunch_sys[0]) && SDL_GetTicks() >= autolaunch_at) {
@@ -457,13 +458,13 @@ int main(int argc, char **argv)
                 case SDLK_RIGHT: if (nav(1, 0)) sfx_move_play(); break;
                 case SDLK_RETURN: activate(); break;
                 case SDLK_ESCAPE: go_back(); break;
-                case SDLK_TAB: z4s_set->overlay = !z4s_set->overlay; dirty = 1; break;
-                case SDLK_q: z4s_nav->tab = (z4s_nav->tab + NTABS - 1) % NTABS; tab_focus_sync(); dirty = 1; break;
-                case SDLK_e: z4s_nav->tab = (z4s_nav->tab + 1) % NTABS; tab_focus_sync(); dirty = 1; break;
-                case SDLK_y: search_open_osk(); break;
-                case SDLK_x: fav_toggle_focused(); break;
-                case SDLK_LEFTBRACKET: if (z4s_nav->tab == 1) jump_chips(); break;
-                case SDLK_RIGHTBRACKET: if (z4s_nav->tab == 1) cycle_system(1); break;
+                case SDLK_TAB: if (!z4s_ui->cardinit_open) { z4s_set->overlay = !z4s_set->overlay; dirty = 1; } break;
+                case SDLK_q: if (!z4s_ui->cardinit_open) { z4s_nav->tab = (z4s_nav->tab + NTABS - 1) % NTABS; tab_focus_sync(); dirty = 1; } break;
+                case SDLK_e: if (!z4s_ui->cardinit_open) { z4s_nav->tab = (z4s_nav->tab + 1) % NTABS; tab_focus_sync(); dirty = 1; } break;
+                case SDLK_y: if (!z4s_ui->cardinit_open) search_open_osk(); break;
+                case SDLK_x: if (!z4s_ui->cardinit_open) fav_toggle_focused(); break;
+                case SDLK_LEFTBRACKET: if (!z4s_ui->cardinit_open && z4s_nav->tab == 1) jump_chips(); break;
+                case SDLK_RIGHTBRACKET: if (!z4s_ui->cardinit_open && z4s_nav->tab == 1) cycle_system(1); break;
                 default: break;
                 }
                 }

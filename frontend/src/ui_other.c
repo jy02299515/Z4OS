@@ -9,11 +9,13 @@ void page_other(void)
         { "按键测试", "手柄按键与摇杆" },
         { "关于",     "开源协议与声明" },
         { "文件管理", "ROM 卡文件" },
+        { "eMMC 工具", "写入/备份系统" },
     };
     int cols = 4, gap = px(12), x0 = px(28), y0 = px(82);
     int cw = (P.w - px(56) - (cols - 1) * gap) / cols;
     int ch = px(88);
-    for (int i = 0; i < 5; i++) {
+    int nitems = (int)(sizeof(items) / sizeof(items[0]));
+    for (int i = 0; i < nitems; i++) {
         int c = i % cols, r = i / cols;
         R t = { x0 + c * (cw + gap), y0 + r * (ch + gap), cw, ch };
         if (t.y + t.h > P.h - px(66)) break;

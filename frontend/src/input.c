@@ -31,6 +31,7 @@ static int dpad_dir(int code, int *dx, int *dy)
 void pad_repeat_tick(void)
 {
     if (!h_code) return;
+    if (ui_pages_state()->cardinit_open) return;   /* modal 期间不连发：方向键只切一次选择 */
     Uint32 now = SDL_GetTicks();
     if ((Sint32)(now - h_next) < 0) return;
     (void)h_start;
@@ -99,8 +100,17 @@ void pad_read(void)
                 if (!(pc == 304 || pc == 305 || pc == 103 || pc == 108 || pc == 105 || pc == 106 ||
                       pc == 544 || pc == 545 || pc == 546 || pc == 547)) continue;
             }
+            /* 新 TF 卡确认框是真正 modal：只放行 A(305)/B(304) 与方向键（走受守卫的 activate/go_back/nav）；
+             * 其余硬件快捷键（X=307/Y=308/L1=310/R1=311/L2=312/R2=313/GUIDE=314/SELECT=315 等）
+             * 一律忽略，避免弹框期间改收藏/开搜索/切页/切 overlay（2026-12-24 仓库 review 发现）。 */
+            if (z4s_ui->cardinit_open) {
+                int cc = ev[i].code;
+                int adir = (cc == 103 || cc == 108 || cc == 105 || cc == 106 ||
+                            cc == 544 || cc == 545 || cc == 546 || cc == 547);
+                if (cc != 305 && cc != 304 && !adir) continue;
+            }
             last_input = SDL_GetTicks();
-            {
+            if (!z4s_ui->cardinit_open) {
                 int ddx = 0, ddy = 0;
                 if (dpad_dir(ev[i].code, &ddx, &ddy)) {
                     h_code = ev[i].code; h_dx = ddx; h_dy = ddy;

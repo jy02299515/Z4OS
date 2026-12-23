@@ -6,8 +6,8 @@
 
 ## 1. 项目自身代码（GPL-3.0）
 
-- 项目自身完整源码在当前 `main` 与历史 v0.3.4 标签中：`frontend/`、`system/`、`docs/`（历史标签另含 `apps/` 完整载荷）。当前源码仓库：<https://github.com/jy02299515/Z4OS>。
-- 自编工具/脚本：`frontend/build-ppsspp-gles.sh`、`frontend/apply-3ds-integration.sh`、`frontend/build-z4os-ui.sh`、`system/device/launchers/`、`docs/` 里的构建/集成记录。
+- 项目自身完整源码在当前 `main` 与历史 v0.3.4 标签中：`frontend/`、`system/`、`tools/emmc-install/`、`docs/`（历史标签另含 `apps/` 完整载荷）。当前源码仓库：<https://github.com/jy02299515/Z4OS>。
+- 自编工具/脚本：`frontend/build-ppsspp-gles.sh`、`frontend/apply-3ds-integration.sh`、`frontend/build-z4os-ui.sh`、`tools/emmc-install/`（内置 eMMC 工具：`src/` + `build.sh`/`run.sh`/`README.md`/`config.json`/`icon.jpg`）、`system/device/launchers/`、`docs/` 里的构建/集成记录。
 
 ## 2. 第三方模拟器 / 核心（GPL / LGPL / MPL 等）
 

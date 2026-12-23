@@ -4,9 +4,28 @@
 /* DRM 伽马句柄与属性（原 app.c 全局 → gamma.c 私有） */
 static int gfd = -1;
 static uint32_t g_crtc = 0, g_lut_prop = 0, g_lut_size = 0;
+/* sway/Wayland：系统侧 v88 起用 /usr/bin/z4os-gamma-wl 走 zwlr_gamma_control 做硬件 gamma；
+ * 前端只需在设置变化时调 z4os-gamma.sh apply（读 settings.json），并保持 gamma_size>0
+ * 让 color_apply 不叠加软件 gamma。旧系统（无 helper）仍回退软件 gamma。 */
+static int g_wl = 0;
+
+static int gamma_wl_available(void)
+{
+    if (getenv("Z4OS_GAMMA_WL")) return 1;   /* 调试/测试 */
+    const char *drv = SDL_GetCurrentVideoDriver();
+    if (!drv || strcmp(drv, "wayland") != 0) return 0;
+    return access("/usr/bin/z4os-gamma-wl", X_OK) == 0 &&
+           access("/usr/bin/z4os-gamma.sh", X_OK) == 0;
+}
 
 void gamma_init(void)
 {
+    if (gamma_wl_available()) {
+        g_wl = 1;
+        if (P.gamma_size <= 0) P.gamma_size = 1024;
+        fprintf(stderr, "gamma: wayland helper mode (z4os-gamma.sh apply) gamma_size=%d\n", P.gamma_size);
+        return;
+    }
     SDL_SysWMinfo wi;
     SDL_VERSION(&wi.version);
     if (!SDL_GetWindowWMInfo(win, &wi)) {
@@ -46,6 +65,14 @@ void gamma_init(void)
 int gamma_apply(void)
 {
     SettingsState *z4s_set = settings_state();
+    if (g_wl) {
+        int rc = system("z4os-gamma.sh apply >/dev/null 2>&1");
+        if (rc != 0) {
+            fprintf(stderr, "z4os-shell: gamma helper apply fail rc=%d\n", rc);
+            return -1;
+        }
+        return 0;
+    }
     if (gfd < 0 || !g_lut_prop || !g_lut_size) return -1;
     size_t bytes = (size_t)g_lut_size * sizeof(struct drm_color_lut);
     struct drm_color_lut *lut = calloc(1, bytes);

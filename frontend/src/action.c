@@ -11,6 +11,7 @@ void activate(void)
     LibraryState *z4s_lib = library_state();
     WifiState *z4s_wifi = wifi_ctx();
     if (z4s_osk->open) { osk_activate(); return; }   /* 键盘优先，否则 A 会去连 Wi-Fi */
+    if (z4s_ui->cardinit_open) { cardinit_activate(); return; }   /* 新 TF 卡确认框优先 */
     if (z4s_ui->viewer_open) { if (viewer_is_text()) viewer_page(1); else viewer_close(); return; }
     if (z4s_ui->files_open) { files_activate(); return; }
     if (z4s_wifi->wifi_open) {
@@ -152,12 +153,20 @@ void activate(void)
         page_dirty = 1; dirty = 1;
         break;
     case 19:
-        /* 其他页：0 系统信息 / 1 目录帮助 / 2 按键测试 / 3 关于 */
+        /* 其他页：0 系统信息 / 1 目录帮助 / 2 按键测试 / 3 关于 / 4 文件管理 / 5 eMMC 工具（2026-12-24 系统内入口） */
         if (f.idx == 0) { z4s_ui->sysinfo_open = 1; page_dirty = 1; dirty = 1; }
         else if (f.idx == 1) { z4s_ui->dirs_open = 1; z4s_ui->dirs_top = 0; page_dirty = 1; dirty = 1; }
         else if (f.idx == 2) { input_pad_reset(); z4s_ui->input_test_open = 1; page_dirty = 1; dirty = 1; }
         else if (f.idx == 3) { z4s_ui->about_open = 1; z4s_ui->about_top = 0; page_dirty = 1; dirty = 1; }
         else if (f.idx == 4) { files_open_root(); }
+        else if (f.idx == 5) {
+            int ok = (access("/apps/emmc-install/run.sh", X_OK) == 0);
+            fprintf(stderr, "z4os-shell: 其他→eMMC 工具：run.sh %s\n", ok ? "found，launch_script(kms)" : "缺失");
+            if (ok)
+                /* id/system=emmc：supervisor 的 read_needs() 在 sway 下仅对此特例放行 kms（eMMC 工具 kms-only） */
+                launch_script_as("/apps/emmc-install/run.sh", "kms", "emmc", "emmc");
+            else { toast_set("eMMC 工具未安装"); dirty = 1; page_dirty = 1; }
+        }
         break;
     case 18:
         if (f.idx >= 0 && f.idx < NEMUS) {
@@ -196,6 +205,7 @@ void go_back(void)
         dirty = 1; page_dirty = 1;
         return;
     }
+    if (z4s_ui->cardinit_open) { cardinit_back(); return; }   /* B = 不用 */
     if (z4s_wifi->wifi_open) { z4s_wifi->wifi_open = 0; dirty = 1; page_dirty = 1; return; }
     if (z4s_ui->input_test_open) { z4s_ui->input_test_open = 0; dirty = 1; page_dirty = 1; return; }
     if (z4s_ui->viewer_open) { viewer_close(); return; }

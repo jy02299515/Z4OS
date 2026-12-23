@@ -43,7 +43,8 @@ void render(void)
     if (bgtex) { SDL_Rect full = { 0, 0, P.w, P.h }; SDL_RenderCopy(ren, bgtex, NULL, &full); }
     else { setc(C_BG); SDL_RenderClear(ren); }
 
-    if (!P.rom_mounted && z4s_nav->tab == 1 && z4s_lib->ngames == 0) {
+    if (!P.rom_mounted && z4s_nav->tab == 1 && z4s_lib->ngames == 0 && !z4s_ui->cardinit_open) {
+        /* 空卡初始化的确认框在弹时不能走这个早退：否则切到游戏页会把 modal 盖掉（实测 NGP 空卡） */
         hud_top(); hud_bottom();
         int cy = P.h / 2;
         card((R){ px(200), cy - px(90), P.w - px(400), px(180) }, px(16), C_CARD);
@@ -94,6 +95,7 @@ void render(void)
         }
         if (page_tex) { Uint32 _p1 = SDL_GetTicks(); SDL_Rect full = { 0, 0, P.w, P.h }; SDL_RenderCopy(ren, page_tex, NULL, &full); g_pagecopy_ms += SDL_GetTicks() - _p1; }
         if (z4s_ui->power_open) { focus_reset(); page_power(); }
+        if (z4s_ui->cardinit_open) { focus_reset(); page_cardinit(); }
     }
     { Uint32 _h0 = SDL_GetTicks(); hud_top(); hud_bottom(); g_hud_ms += SDL_GetTicks() - _h0; }
 
@@ -103,7 +105,7 @@ void render(void)
         if (t >= 0 && t != z4s_nav->focus_idx) z4s_nav->focus_idx = t;
     }
     if (z4s_nav->nfocus > 0 && z4s_nav->focus_idx >= z4s_nav->nfocus) z4s_nav->focus_idx = 0;
-    if (z4s_nav->nfocus > 0 && !z4s_core->core_open && !z4s_ui->about_open && !z4s_ui->sysinfo_open && !z4s_ui->input_test_open && !z4s_wifi->wifi_open && !z4s_ui->dirs_open && !z4s_ui->files_open && !z4s_ui->viewer_open) {   /* 模态窗口（核心设置/关于）自己画高亮，否则焦点框会压上去 */
+    if (z4s_nav->nfocus > 0 && !z4s_core->core_open && !z4s_ui->about_open && !z4s_ui->sysinfo_open && !z4s_ui->input_test_open && !z4s_wifi->wifi_open && !z4s_ui->dirs_open && !z4s_ui->files_open && !z4s_ui->viewer_open && !z4s_ui->cardinit_open) {   /* 模态窗口（核心设置/关于）自己画高亮，否则焦点框会压上去 */
         R r = z4s_nav->focus[z4s_nav->focus_idx].r;
         int _fact = z4s_nav->focus[z4s_nav->focus_idx].act;
         if (_fact >= 20 && _fact <= 23) {

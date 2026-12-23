@@ -125,7 +125,10 @@ void page_games(void)
     if (!z4s_lib->ngames) {
         int cy = (top + bottom) / 2;
         text_cy("未检测到游戏库", gx0 + gw / 2 - text_w("未检测到游戏库", 20) / 2, cy - px(20), 20, C_TXT);
-        text_cy("请插入 TF2 或检查 /media/roms", gx0 + gw / 2 - text_w("请插入 TF2 或检查 /media/roms", 14) / 2, cy + px(16), 14, C_DIM);
+        const char *sub = P.rom_mounted
+            ? "把 ROM 放进 ROM/<机种>/，或看「其他 → 目录帮助」"
+            : "请插入 TF2 或检查 /media/roms";
+        text_cy(sub, gx0 + gw / 2 - text_w(sub, 14) / 2, cy + px(16), 14, C_DIM);
         return;
     }
 

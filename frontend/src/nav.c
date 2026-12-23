@@ -100,6 +100,7 @@ static void nav_impl(int dx, int dy)
     LibraryState *z4s_lib = library_state();
     WifiState *z4s_wifi = wifi_ctx();
     if (z4s_osk->open) { osk_nav(dx, dy); return; }   /* 键盘优先，否则方向键会跑到下层 */
+    if (z4s_ui->cardinit_open) { if (dx || dy) { z4s_ui->cardinit_sel = !z4s_ui->cardinit_sel; dirty = 1; page_dirty = 1; } return; }
     if (z4s_ui->viewer_open) { viewer_nav(dx, dy); return; }
     if (z4s_ui->files_open) { files_nav(dx, dy); return; }
     if (z4s_wifi->wifi_open) {
@@ -196,6 +197,7 @@ static void nav_impl(int dx, int dy)
                         *v += dx * 2;
                         if (*v < 50) *v = 50;
                         if (*v > 150) *v = 150;
+                        settings_save();   /* 先落盘：sway 下 z4os-gamma.sh apply 读 settings.json */
                         color_apply();
                         if (gamma_apply() != 0) { P.gamma_size = 0; color_apply(); }
                     }

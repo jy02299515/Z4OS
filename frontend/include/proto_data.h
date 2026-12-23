@@ -50,6 +50,7 @@ void favs_save(void);
 void json_str(const char *s, const char *key, char *out, int n);
 void json_str_of(const char *buf, const char *key, char *out, size_t n);
 void launch_script(const char *script, const char *needs);
+void launch_script_as(const char *script, const char *needs, const char *id, const char *system);
 void load_platform(void);
 void parse_gamelist(const char *path);
 void port_find_script(const char *dir, const char *launch, char *out, size_t n);

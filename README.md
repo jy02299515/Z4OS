@@ -45,6 +45,7 @@ Open-source handheld system for **RK3562** devices (dev unit: Xifan NGP45H, 1024
 
 - **Multi-stack display support; Sway/Wayland is the current daily stack.** KMSDRM direct rendering, Wayland and XWayland are all supported. In v0.3.6 the three models (XF55H, Pocket AIS, NGP45H) currently run Sway 1.10 + wlroots 0.18.2; UI, z4run, independent emulators and the layer-shell OSD are Wayland clients (XWayland enabled). Rotation follows the selected DTB (XF55H 1280×720 / transform 90; AIS & NGP45H 1024×768). See `docs/display-stack.md`.
 - Five-tab kiosk UI: Home / Games / Apps / Emulators / Other; gamepad-first
+- Built-in **eMMC tool** (Other → eMMC tool): write/backup/restore the system; tracked source and build scripts live in `tools/emmc-install/`
 - Handles large libraries: dynamic game storage up to `MAX_GAMES=65536`; a 19,413-game XF55H card was measured at 3.78 s cold / 1.44 s warm scan
 - Covers from `media/`, `images/` or ROM directory; hash-based original placeholder pool when missing
 - 24 systems with ROCKNIX / EmuELEC / Batocera directory aliases (`snes→sfc`, `megadrive→md`, …)
@@ -58,6 +59,7 @@ Open-source handheld system for **RK3562** devices (dev unit: Xifan NGP45H, 1024
 ```
 frontend/   z4os-ui C sources (src/, include/) + z4run + assets + tools + tests
 docker/     host developer container (no device required)
+tools/emmc-install/  source for the built-in eMMC installer (write/backup/restore; SDL2 KMSDRM)
 tools/release/  device payload and compact image packaging helpers
 system/     buildroot-external / board / patches / overlay / device / scripts
 docs/       architecture, UI spec, build & deploy, ROM card, z4run, PS2 Vulkan, roadmap
@@ -143,6 +145,7 @@ Starting with **v0.3.5**, `main` tracks source code, build scripts, docs, and no
 
 - **显示栈多支持；当前日常使用 Sway/Wayland**：KMSDRM 直连、Wayland、XWayland 均可用。当前 v0.3.6 三机型（XF55H / Pocket AIS / NGP45H）都运行 Sway 1.10 + wlroots 0.18.2，UI、z4run、独立模拟器与 layer-shell OSD 均为 Wayland 客户端（XWayland 已启用）。旋转随所选 DTB（XF55H 1280×720 / transform 90；AIS、NGP45H 1024×768）。详见 `docs/display-stack.md`。
 - 五页 kiosk 界面：首页 / 游戏 / 软件 / 模拟器 / 其他，纯手柄操作
+- 内置 **eMMC 工具**（其他 → eMMC 工具）：写入系统/备份/还原；规范源码与构建脚本在 `tools/emmc-install/`
 - 大库支持：动态存储上限 `MAX_GAMES=65536`；XF55H 真 55 卡 19,413 个游戏实测冷扫 3.78s / 热扫 1.44s
 - 封面：`media/`、`images/`、同目录查找；缺失时按 ROM 路径哈希分配原创占位池
 - 24 机种，兼容 ROCKNIX / EmuELEC / Batocera 目录别名（`snes→sfc`、`megadrive→md`…）
@@ -156,6 +159,7 @@ Starting with **v0.3.5**, `main` tracks source code, build scripts, docs, and no
 ```
 frontend/   z4os-ui C 源码（src/、include/）+ z4run + 素材/工具/测试
 docker/     主机开发容器（不需要真机）
+tools/emmc-install/  内置 eMMC 工具源码（写入/备份/还原；SDL2 KMSDRM）
 tools/release/  设备载荷与紧凑镜像打包工具
 system/     buildroot-external / board / patches / overlay / device / scripts
 docs/       架构、UI 规格、构建部署、ROM 卡、z4run、PS2 Vulkan、路线图

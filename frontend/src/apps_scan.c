@@ -278,11 +278,18 @@ void scan_library(void)
 
 
 
+void launch_script(const char *script, const char *needs)
+{
+    launch_script_as(script, needs, "app", "port");
+}
+
+
 /* 封面池：/apps/assets/covers/pool/ 下的图片，按游戏 rom 路径哈希稳定分配
  * 同一个游戏永远拿到同一张（看起来随机，但不会每次刷新都变） */
 
 
-void launch_script(const char *script, const char *needs)
+/* 同 launch_script，但可指定 launch.json 的 id/system（供 eMMC 工具等需要 supervisor 特例路由的项使用）。 */
+void launch_script_as(const char *script, const char *needs, const char *id, const char *system)
 {
     char json[4096], sh[2600];
     char jscript[4096], qscript[2600], script_u8[2048];
@@ -293,7 +300,8 @@ void launch_script(const char *script, const char *needs)
         toast_set("路径过长，无法启动"); return;
     }
     snprintf(json, sizeof(json),
-             "{\"id\":\"app\",\"system\":\"port\",\"needs\":\"%s\",\"rom\":\"%.2500s\"}\n",
+             "{\"id\":\"%s\",\"system\":\"%s\",\"needs\":\"%s\",\"rom\":\"%.2500s\"}\n",
+             (id && id[0]) ? id : "app", (system && system[0]) ? system : "port",
              (needs && needs[0]) ? needs : "wayland", jscript);
     snprintf(sh, sizeof(sh), "#!/bin/sh\nexec %.1800s\n", qscript);
     char tmp[64];

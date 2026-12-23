@@ -29,7 +29,8 @@ void load_platform(void)
     P.w = json_int(buf, "w", P.w);
     P.h = json_int(buf, "h", P.h);
     P.hz = json_int(buf, "hz", P.hz);
-    P.rom_mounted = json_int(buf, "rom_mounted", 0);
+    /* platform.json 写的是布尔 true/false；json_int 的 atoi("true") 恒为 0（既存 bug）→ 用 json_bool，兼容旧数字写法 */
+    P.rom_mounted = json_bool(buf, "rom_mounted", json_int(buf, "rom_mounted", 0));
     json_str(buf, "video_mode", P.video_mode, sizeof(P.video_mode));
     json_str(buf, "font_ui", P.font_ui, sizeof(P.font_ui));
     json_str(buf, "rom_root", P.rom_root, sizeof(P.rom_root));
