@@ -1209,6 +1209,19 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+## v0.3.7（2026-12-24）— 新刷默认 Sway（连败自动回退 KMS）、TF 空卡初始化/目录帮助、系统内 eMMC 工具、gamma sway、Moonlight 按机型配置与共享栈库
+
+- **系统 v83–v90**：data seed/缺省 `frontend.mode=sway`（新刷不再手工echo）；supervisor快速异常3次（稳定≥60s清零；rc0/200与信号129/130/143不计）持久回退kmsdrm+`frontend-fallback.json`/日志+立即KMS重试（写失败`force_kms`内存回退）；v89 `system=emmc&&needs=kms`特例；XF inputnorm profile；idle去game_pending/resume重置、audio/wifi sleep hook修正、splash充电屏；romcard非z4os不写卡；gamma sway helper。
+- **前端/应用**：TF空卡确认后建Z4OS标准目录（有内容不动、失败回滚、marker/README、不用记忆）；目录帮助；硬件键真正modal；`rom_mounted`布尔解析修复；gamma sway helper；其他→eMMC工具入口（真实按A走KMS通过）与GPT扩展卡放宽；eMMC GPL源码迁入tracked `tools/emmc-install/`。
+- **launchers/Moonlight**：`tools/launchers/` tracked 16文件（7自有launcher canonical共享`z4os-stack.sh`）；模板去掉width/height，用户配置`/data/moonlight/moonlight.conf`首次迁移/seed后不改，每次按`platform.json screen.w/h`派生`/run/z4os/moonlight.conf`（AIS/NGP 1024×768；XF55H 1280×720待上线）；内置Moonlight入口仅跳过旧卡同名项；helper/tests/同步工具。
+- **验证/发布**：AIS+NGP实机空卡v87全链路、gamma helper、v90连败回退/重试、Moonlight真实启动正常；用户OSD按键通过；AIS eMMC真实写入从冻结到COPY/回读校验/GPT/INSTALL_SUCCESS/退出恢复全链路通过（发布前发现并修复run.sh冻结日志死锁）；XF55H用户明确本轮暂缓。v0.3.7 UI/legal全部bump；apps最终payload见release notes。前版 v0.3.6 tag/assets保持不动。详见 `docs/release-notes-v0.3.7-short.md`。
+### v0.3.7 发布前阻断修复与补充验证（2026-12-24）— eMMC run.sh FIFREEZE 日志死锁、真实写入成功
+
+- **发现**：用户 AIS 真实点「写入系统到 eMMC」后停在 `PHASE=1 冻结源数据`（D状态 `vfs_write→percpu_rwsem_wait`），未进 COPY/eMMC未写。根因：run.sh 本批把 `Z4OS_EMMC_LOG=/data/logs/emmc-install.log`，且工具 stdout/stderr 被 supervisor 导入 `/data/logs/game.log`；工具 `FIFREEZE /data /apps` 后再写这些日志自锁。此前只测菜单/预检/--check（不冻结）未暴露；历史 ROM 卡日志在卡上不被冻结所以旧版未暴露。
+- **修复**：tracked+apps同步 `tools/emmc-install/run.sh` 重写为 `RUNDIR=/run/z4os`（tmpfs）：`Z4OS_EMMC_LOG=/run/z4os/emmc-install.log`；启动工具前 `exec >>/run/z4os/emmc-install.console.log 2>&1` 切走stdout/stderr；cleanup（EXIT trap，先 `trap - EXIT INT TERM HUP`防重入，捕获`_rc=$?`）先 unfreeze `/data`+`/apps`→`mount -o remount,rw /boot`→`sync`→**之后**才 mkdir/cp `/data/logs/{emmc-install.log,emmc-install.console.log}`并cat console追加game.log→启动z4os-idle→exit原码；tool_exit先写RUN_LOG。冻结期间不写任何/data；README同步更新到 `1c55297ad65aa014972a97678e194157`/31,208B。最终run.sh `04ab70676c7af9568189b23e550a223a`/3,194B（旧21240685作废）；emmc二进制a0ec6cd9…未动；apps副本一致。
+- **验证**：修复后 AIS `run.sh --check` READY；安全 freeze harness（停frontend、假工具冻结/data+/apps后只写/run 2s）rc0无D、boot回rw、解冻后回拷日志正常。用户真实重试 03:11:05→03:22:07：PHASE1顺利→`COPY_DONE bytes=3959422976 elapsed_ms=356448`→`VERIFY_DONE bytes=3959422976 elapsed_ms=64527`整盘一致→PHASE5 GPT通过→`INSTALL_SUCCESS`03:18:45→成功页→用户B返回主菜单/B退出→`tool_exit=0`、supervisor `游戏结束 rc=0（栈=kms）`→mode=sway恢复→`/data/logs/emmc-install.log`192,645B + console129B回拷、game.log追加console+退出rc0→last-game id=emmc rc0 duration_s=662；AIS UI0.3.7 active、osd ppid1、gamma helper 100 88 80、/boot rw、/data可写、D状态空、无emmc残留；eMMC刷新为当前TF（0.3.7/v90）兜底快照。
+- **对发布影响**：HOLD期间生成的旧apps草稿（422,013,026B/e921b231…，含旧run.sh）作废并隔离于HOLD-v0.3.7-pre-release；修复后最终apps **421,912,911B/SHA ea0afa878419caae1741d561b7ee79056b164b1a75da9d764bd587d25b7e4695/4006成员**（run.sh04ab7067…、README1c55297a…、UI89bde26e…）。release notes已更新。HOLD解除。
+
 ## v0.3.6（2026-12-23）— 统一 OSD（常驻 daemon + IPC）+ v0.3.6 UI + 系统 v82（AIS 待机漂移死区、恢复音频修复）
 
 - **统一 OSD**：一个常驻 `z4os-osd` daemon + Unix socket IPC，UI/z4run/z4watch 共用；自动监听音量、手动 `bright N`（自动亮度关联按用户要求暂移除）、即时存/读档 toast；300×58 紧凑卡、字号绝对像素+墨迹居中、flock 单实例、UI 动态回退、调试路径去双显。用户已实机按键确认 OSD（含 z4run 实体 SELECT+L2/R2 存/读档 toast）正常。
@@ -1489,7 +1502,15 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **已知**：充电时默认不挂起（suspend_on_ac=0设计）；XF55H按键归一化（摇杆±32767、L2/R2）是用户新交代后续项，不在本包。系统侧称v82正SSH推三台（AIS此前疑似挂起，唤醒后补推）；此部署动态不写入公开发布说明。
 
 
-### 未发布（v0.3.6 之后，2026-12-24）— 系统侧 v83–v90 交接包：默认 sway + 连败自动回退、XF inputnorm/待机音频/gamma sway/eMMC路由
+### v0.3.7 内容明细（2026-12-24）— TF 空卡初始化/目录帮助、gamma sway、系统内 eMMC 工具+GPT 放宽与源码归位
+
+- **TF 空卡初始化**：`frontend/src/cardinit.c` 读 `/run/z4os/romcard.info`+真实卡根，仅 `DEV`非空且 `LAYOUT=empty` 时启动弹「检测到新TF卡，是否创建Z4OS标准目录？」；FS噪声、旧脚本空小写 saves/states/ports 占位视为空；有内容（含空目录/marker/非空占位）、z4os/EE/Rocknix/无卡不提示不写。确认后建22 ROM子目录+BIOS/SAVES/STATES/MEDIA/APPS/ports(autoinstall)/portmaster-libs×4，共36目录+`.z4os-card`/`README-放ROM说明.txt`（模板来自dirs.txt）；先O_EXCL写marker/README，再建目录并记录本次新建；写/建失败逆序回滚本次新建+清marker/README并toast失败可重试；先建marker失败0目录、README失败删marker；旧小写占位成功后才改标准大写。`CI_CREATED_MAX48`+`_Static_assert`；overlay成功 `restart romcard`后检查rc==0且重读LAYOUT=z4os，失败保留目录/toast重启提示不把P.rom_layout标z4os。用户选不用/B记 `/data/config/tfcard_declined`（UUID或dev|label|size），不写卡不再问；调试AUTO必须配Z4OS_CARDINIT_ROOT。硬件键真正modal（只放行A/B/方向键，X/Y/L1/R1/L2/R2/GUIDE/SELECT等忽略；方向不连发）。`rom_mounted`布尔解析改`json_bool`修既有bug；有卡空库文案改引导。`dirs.txt`与ui_dirs fallback补全目录帮助（47行）。
+- **gamma sway**：`frontend/src/gamma.c` 在wayland且 `/usr/bin/z4os-gamma-wl`+`z4os-gamma.sh`可执行时`g_wl=1`保持P.gamma_size=1024不叠软件gamma，`gamma_apply`调`z4os-gamma.sh apply`（读settings.json）；失败回退软件gamma；旧DRM/KMS逻辑保留。nav gamma调整先`settings_save`再apply。系统v88 helper已由v90批次合入。
+- **系统内 eMMC 工具**：`ui_other.c`/`action.c` 其他页第6项「eMMC 工具 / 写入/备份系统」→ `launch_script_as(...,"kms","emmc","emmc")`写 `id/system=emmc, needs=kms`→v89 supervisor特例从sway停后切KMS；普通`launch_script`行为未变。AIS真实按A验证02:45:50进菜单/预检→`栈=kms`→rc0无pageflip→回UI；仅菜单/预检未写盘；NGP v89已核对（未按A）。GPT `emmc_gpt.c` 放宽：4系统分区仍严格，允许布局区外附加分区（如AIS扩展TF p5 Z4OS-ROM）但目标只保留4分区，重新计算entries CRC过滤；布局区内未知仍拒，V67/旧整卡兼容。AIS `--check`结果为READY、源扩展GPT通过；host扩展源/4分区/负例/小目标测试过。
+- **eMMC GPL源归位**：新增 tracked `tools/emmc-install/`（src7文件+README/build.sh/run.sh/config/icon共12）：规范源码GPL-3.0；`build.sh`用`$HOME`默认（去硬编码）、OUT可覆盖，编译输出apps/emmc-install/z4os-emmc-install；apps为运行时/发布副本并字节一致；README全篇改系统内入口/tools路径。README/legal/COMPONENT-MANIFEST/SOURCE-OFFER已注明；check-private --strict通过。
+- **版本/验证**：该批提交 `f3d8dac`；前端UI当时 aarch64 4a9a6ed4…/492,480B（0.3.6版本），apps emmc a0ec6cd9…/116,136B，run.sh21240685…，dirs f3540e72…；host/cross0 warnings、test+SAN全过，AIS/NGP实机、用户OSD按键此前通过。本批后来作为 **v0.3.7** 正式内容发布。
+
+### v0.3.7 内容明细（2026-12-24）— 系统侧 v83–v90 交接包：默认 sway + 连败自动回退、XF inputnorm/待机音频/gamma sway/eMMC路由
 
 - **交接包**：`z4os-system-20261224-v90.tar.gz` 最终有效包 **2,549,528B / 386条目 / SHA-256 `9d9df5f71d7cfb066a5fd638af22989335bd7203e2bfd27fff0032bdf7f0e170`**；相对提交前基线（e0c2ec5）MOD15+ADD4，临时preflight6/6、shell语法通过、无链接越界/wpa.conf。最终包 `force_kms` 2命中（此前02ae…/62f24…旧包缺补丁作废，仓库未合入）。系统侧AIS真机验证：连续3次rc=1快速退出→mode持久kmsdrm+`/data/logs/frontend-fallback.json`、KMS继续；写回sway可回；rc=0不计数；测试后恢复frontend.cmd/mode；稳定>60s清零/信号守卫逻辑审查通过但未逐项构造真机。
 - **v90 默认/回退**：`build/30-image.sh` data seed `frontend.mode=sway`；supervisor `read_mode`、`z4os-platform`、`z4os-start-frontend` 缺省 sway，`z4os-video-mode` 用法默认 sway。保留KMSDRM/Wayland/XWayland多栈；新刷无需人工echo sway，旧v0.3.5/v0.3.6镜像seed仍kmsdrm，已有kmsdrm不改。supervisor自动回退：sway下异常退出且运行<60s累计，stable≥60s清零，rc0/200及信号129/130/143不计；fail≥3原子写 `/data/config/frontend.mode=kmsdrm`并落JSON/log、立即KMS重试；若写mode失败则`force_kms=1`本进程内存回退，JSON写失败有日志。用户写回sway可重试。AIS真机①②③通过（④信号由UI自行rc0走不计分支；⑤稳定窗口未单独真机构造）。
@@ -1497,11 +1518,11 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **配合变更**：v89 supervisor `read_needs()` sway分支对 `system=="emmc" && needs=="kms"` 特例放行kms，其它仍sway；前批已提交 f3d8dac 的 UI `launch_script_as`/系统内eMMC入口/README等与之匹配。AIS真按A日志 `栈=kms`、rc0无pageflip，退出恢复sway；v90保留该特例。
 
 
-### 未发布（v0.3.6 之后，2026-12-24）— Moonlight 配置按 platform 派生 + 7 launcher 共享栈库 + 内置 Moonlight 入口
+### v0.3.7 内容明细（2026-12-24）— Moonlight 配置按 platform 派生 + 7 launcher 共享栈库 + 内置 Moonlight 入口
 
 - **canonical 源码**：新增 tracked `tools/launchers/` 16 文件：README/sync-to-apps.sh、lib/z4os-stack.sh、moonlight/{moonlight-config.sh、etc/moonlight.conf.in、run.sh、z4os-app/run.sh}、ons/run.sh、ons.sh、krkr2/run.sh、nds2/run.sh、renpy/run.sh、tests/{test-stack,test-moonlight-config,test-launchers,test-soft-entry}.sh。apps/emulators 是同步运行副本；`sync-to-apps.sh --check` OK（10 files identical；retired moonlight/etc/moonlight.conf absent）。README/legal清单/SOURCE-OFFER已注明。
 - **共享栈库**：`z4os_stack_name` 以 supervisor 传入 `Z4OS_STACK` 为权威：sway/wayland/wayland-input/cage→SDL wayland；kms/kmsdrm/weston/其它→kmsdrm；未设置才读 platform.json 的归一化 video_mode 兜底（sway下它也是wayland）。7自有launcher共用；renpy保留 Z4OS_RENPY_VIDEO覆盖优先；moonlight/z4os-app/run.sh 改 stub→canonical moonlight run.sh。
 - **Moonlight per-model 配置**：载荷移除旧全局 `apps/emulators/moonlight/etc/moonlight.conf`，改为无 width/height 模板 `moonlight.conf.in`；首次运行 `moonlight-config.sh --ensure` 若旧 `/apps/.../etc/moonlight.conf` 尚存则迁移到 `/data/moonlight/moonlight.conf` 并保原样 `.legacy.bak`，否则模板 seed；之后绝不改用户配置。每次启动用 `platform.json screen.w/h` 生成 `/run/z4os/moonlight.conf`（用户键+托管width/height，原子/幂等/字节mtime稳定，换机型重派生）；缺/非法platform明确告警并回退使用用户配置原样，不静默1024。模板用RFC5737 `203.0.113.10` 占位地址，旧设备迁移保留真实 address；用户地址/bitrate/fps等保留。
 - **内置 Moonlight 软入口**：`frontend/src/apps_scan.c` `scan_softs` 增内置 Moonlight（label Moonlight/PC串流，script `/apps/emulators/moonlight/run.sh` needs kms，icon z4os-app/icon.jpg；并补NGP icon/config）。仅当内置 Moonlight 注册成功置 `g_builtin_moonlight=1`；`scan_apps_dir` 仅对 **精确 label `"Moonlight"`** 跳过旧卡APPS项并log，目录不删、旧脚本永不执行；PortMaster/OldBits等其它内置同名旧卡项保持原并存，不误伤其它APPS。仓库review发现初版用全部内置计数会连PortMaster一起抑制，已修为仅Moonlight并新增 `test-soft-entry.sh` 9/9（旧Moonlight skip、旧PortMaster留、Foo留、每扫描唯一）。
 - **验证**：host launcher tests stack17/config50/launchers23/soft-entry9=99 PASS；sync --check OK；`sh -n`/check-private --strict通过；前端 host/cross0 warnings、make test+SAN过。AIS旧634B `06f6edc6…` 迁移备份、user608B `ffc29a4e…`（去width/height自定义保留）、/run734B `b0ac15c2…` width1024 height768、再ensure unchanged且md5不变、删旧conf后继续unchanged；NGP旧283B `ad2ea5ca…` → bak、user257B `e107c7c9…`、/run383B `a5278403…` 1024×768幂等；软件页 AIS/NGP软入口 PortMaster+Moonlight(内置唯一)正常。新UI `79805200e2140afc63b7bf314798c307`/492,544B aarch64，AIS/NGP已装active、gamma helper正常。
-- **验证状态/限制**：用户确认 AIS、NGP45H 正常；XF55H 暂时不处理（离线，后续上线需补核platform screen.w/h1280×720、旧XF人工1280×720配置迁移仍派生1280×720、内置入口/实际画面）。用户尚未实按A启动Moonlight实际串流（入口/config/栈/helper已验）；其它6launcher未逐个真启动（sh -n+库单测+现场source映射已验）。本批尚未commit/打包/发版；版本仍0.3.6。
+- **验证状态/限制**：用户实按 A 启动 Moonlight 验收通过——AIS 02:58、NGP45H 03:00 实际由软件页启动，日志 `启动游戏: app 栈=sway`→`moonlight-config: unchanged /run/z4os/moonlight.conf (1024x768)`→z4watch 起 moonlight，正常退出回 UI；`/data` 用户配置与 `/run` 生效配置 MD5 未被改写。AIS、NGP45H 其它功能正常；XF55H 用户明确本轮暂缓（离线，上线后补核1280×720派生/迁移/入口/画面）。其它6launcher未逐个真启动（sh -n+库单测+现场source映射已验）。本批已作为 v0.3.7 一部分合入 e77cf9e。

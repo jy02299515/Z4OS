@@ -2,7 +2,7 @@
 > - **首选入口：其他 → eMMC 工具**（`/apps/emmc-install/run.sh`，`needs=kms`，`id/system=emmc`；由 frontend `launch_script_as()` 写入 launch.json，supervisor 特例放行 kms）。不再依赖 ROM 卡 `APPS/Z4OS-EMMC-Install/`；单卡机型（AIS）也可用。
 > - **规范源码在本目录 `tools/emmc-install/`**（tracked，GPL-3.0）：`src/`（含 emmc_gpt.c / z4os_emmc_install.c / tests）、`build.sh`、`README.md`、`run.sh`、`config.json`、`icon.jpg`。`apps/emmc-install/` 是运行时/发布载荷（含编译产物 `z4os-emmc-install` 与 `validation/`；其 src/README 为同步副本）。
 > - 构建：`bash tools/emmc-install/build.sh` → 输出 `apps/emmc-install/z4os-emmc-install`（`OUT=` 可覆盖）。
-> - `run.sh` 日志改 `/data/logs/emmc-install.log`（不写 `/apps`）。
+> - **`run.sh` 日志/控制台在冻结期间只写 `/run/z4os`（tmpfs）**：工具日志 `/run/z4os/emmc-install.log`、console `/run/z4os/emmc-install.console.log`；解冻 + `/boot` remount rw 后才复制到 `/data/logs/emmc-install.log` 并把 console 追加 `/data/logs/game.log`（2026-12-24 晚修复：不能写 `/data`，否则工具 FIFREEZE 后自己写日志死锁）。
 > - **AIS 扩展 TF 卡**：GPT 校验放宽——标准 4 分区 + 布局区外附加分区（p5 `Z4OS-ROM`）允许；克隆时过滤额外分区，eMMC 目标仍只有 boot/system/apps/data 4 分区；布局区内未知分区仍拒。
 
 # Z4OS eMMC 工具（写入 / 备份 / 还原）— 系统内「其他 → eMMC 工具」
@@ -77,7 +77,9 @@
 - **克隆容量**：3,959,422,976 字节（7,733,248 扇区 = Z4OS 标准布局范围，含引导区、主 GPT、4 个分区与 data）。更大 eMMC 只写这个标准分区范围，**多余空间不动、不分区**；GPT 的备份表/尺寸按实际 eMMC 容量重建到实际盘尾。
 - **eMMC 内现有系统与全部数据（无论原来是什么系统）会被完整覆盖、无法恢复**（页面有明确警告 + 按 A 1.5 秒确认）。
 - **TF 系统卡不会被修改**（只读它做源；写入期间会短暂冻结 `/data`、`/apps` 并把 `/boot` 挂成只读，结束后恢复）。
-- 完整安装日志**直接写 `/data/logs/emmc-install.log`**（`run.sh` 设定；不再写 `/apps`/ROM 卡工具目录、不做复制）。按 A 关机时 / 克隆后的 eMMC `/data` 可能没有本次日志（克隆发生在日志生成之前）——以当前 TF 的 `/data/logs/emmc-install.log` 为准。
+- **运行期日志位置**：工具 FIFREEZE `/data` `/apps` 期间，日志与 stdout/stderr **只在 `/run/z4os`**（tmpfs）：`/run/z4os/emmc-install.log`（工具）、`/run/z4os/emmc-install.console.log`（run.sh+工具输出）。**退出/中止并解冻成功后**，run.sh 才复制到 `/data/logs/emmc-install.log`、`/data/logs/emmc-install.console.log` 并把 console 追加到 `/data/logs/game.log`。
+  - 写 eMMC 期间 **绝不能**把日志/控制台放 `/data` 或 `/apps`：工具冻结它们后写日志会卡在 `PHASE=1 冻结源数据`（D 状态 `vfs_write/percpu_rwsem_wait`，eMMC 尚未写）。旧 ROM 卡日志在卡上（不被冻结）所以历史版本未暴露；系统内入口改到 `/data` 后暴露，已修复。
+  - 若中途直接断电/强制重启，`/run` 日志会丢；`/data` 的副本只在正常退出/中止解冻后生成——以 `/data/logs/emmc-install.log` 或 `/data/logs/emmc-install.console.log` 为准；按 A 关机时 / 克隆后的 eMMC `/data` 可能没有本次日志（克隆发生在日志生成之前）。
 
 ### 目标分区布局（eMMC，GPT）
 
@@ -181,8 +183,8 @@ TF 的 4 个分区正好排到 eMMC 的 `last_usable = 7,733,214`；所以数据
   - 时间：`INSTALL_CHILD` 23:16:59 开始 → `COPY_DONE` 23:22:31（331,980 ms，3,959,422,976 字节）→ `VERIFY_DONE` 23:24:12（72,827 ms，整盘回读一致）→ `INSTALL_SUCCESS` → 23:24:16 关机
   - 冷启动：`/boot/z4os-boot.log` 显示 `boot=/dev/mmcblk0p1 → 挂载 /dev/mmcblk0p2 → switch_root -> /dev/mmcblk0p2`；/ = `mmcblk0p2`、/boot=p1、/apps=p3、/data=p4；TF 系统卡已拔，ROM 卡在 `mmcblk2p1`；前端 active
   - eMMC GPT：4 分区起止/大小与源一致，磁盘 GUID `6363bc3d-…` 保留；`--check` 从 eMMC 启动时正确拒绝（`当前系统是从内置 eMMC 启动的…`，`check_rc=1`）
-  - （历史）完整安装日志当时在 ROM 卡 `APPS/Z4OS-EMMC-Install/emmc-install.log`；本次验收后已把真实日志复制到 eMMC `/data/logs/emmc-install.log`。**2026-12-24 起**工具日志直接写 `/data/logs/emmc-install.log`，不再写 ROM 卡工具目录、也不做复制。
-- **日志位置说明（现行）**：完整安装日志为当前 TF 的 `/data/logs/emmc-install.log`；按 A 关机时 / 克隆后的 eMMC `/data` 可能没有本次日志（克隆发生在日志生成之前）——以当前 TF 日志为准。
+  - （历史）完整安装日志当时在 ROM 卡 `APPS/Z4OS-EMMC-Install/emmc-install.log`；本次验收后已把真实日志复制到 eMMC `/data/logs/emmc-install.log`。**2026-12-24 起**工具日志在冻结期间写 `/run/z4os/emmc-install.log`，退出/解冻后复制到 `/data/logs/emmc-install.log`（不再写 ROM 卡工具目录）。
+- **日志位置说明（现行）**：完整安装日志以当前 TF 的 `/data/logs/emmc-install.log`（正常退出后生成）+ `/data/logs/emmc-install.console.log` 为准；运行中在 `/run/z4os/`；按 A 关机时 / 克隆后的 eMMC `/data` 可能没有本次日志（克隆发生在日志生成之前）。
 
 ---
 
@@ -193,7 +195,7 @@ TF 的 4 个分区正好排到 eMMC 的 `last_usable = 7,733,214`；所以数据
 tools/emmc-install/
   README.md            本文件
   build.sh             交叉构建脚本（默认输出 apps/emmc-install/z4os-emmc-install；OUT= 可覆盖）
-  run.sh               系统内启动脚本（/apps/emmc-install/run.sh；KMS 环境 + 兜底解冻；日志 /data/logs）
+  run.sh               系统内启动脚本（/apps/emmc-install/run.sh；KMS 环境；冻结期间日志仅在 /run/z4os，解冻后复制到 /data/logs；兜底解冻）
   config.json          （保留）旧 APPS 软入口/元数据：label=eMMC 工具, needs=kms
   icon.jpg             （保留）旧 APPS 软入口图标；系统内「其他」页不使用图标
   src/
@@ -220,7 +222,8 @@ frontend 其他 → eMMC 工具
   → supervisor read_needs(): system=="emmc" && needs=="kms" → 允许 kms（sway 模式下特例；run_sway 已先 stop_sway）
   → SDL_VIDEODRIVER=kmsdrm z4os-run-game → launch.sh → /apps/emmc-install/run.sh
 ```
-- 日志：**`/data/logs/emmc-install.log`**（日志为完整安装日志；工具退出/写前由 run.sh 记录）。
+- 日志：运行中 **`/run/z4os/emmc-install.log` + `/run/z4os/emmc-install.console.log`**（冻结期间不写 /data）；退出/解冻后 run.sh 复制为 **`/data/logs/emmc-install.log` + `/data/logs/emmc-install.console.log`**，console 追加到 `/data/logs/game.log`。
+- 死锁修复（2026-12-24 晚）：见上「运行期日志位置」；`run.sh` 在启动工具前 `exec >>/run/... 2>&1`，cleanup 先 unfreeze `/data` `/apps` + remount rw `/boot` 再 copy 日志，最后 start idle。
 - 旧 ROM 卡 `APPS/Z4OS-EMMC-Install/`（若有）只是历史软入口兼容；不再需要、非主路径，可删。
 
 **备份（放在 ROM 卡根目录，与工具安装位置无关、删工具也不影响备份）**

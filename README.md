@@ -17,7 +17,7 @@ Open-source handheld system for **RK3562** devices (dev unit: Xifan NGP45H, 1024
 > - **构建设备镜像 / Build a device image**：需要带 SDL2/SDL2_ttf/libdrm 的 buildroot sysroot，以及从自有设备或厂商固件提取的 blobs；见 [`docs/build-and-deploy.md`](docs/build-and-deploy.md) 与 [`system/docs/building.md`](system/docs/building.md)。
 > - **仅主机编译 / Host-only**：需要本机 SDL2、SDL2_ttf、libdrm 开发包，运行 `make -C frontend && make -C frontend test SAN=1`。
 >
-> **最新发布：[v0.3.6](https://github.com/jy02299515/Z4OS/releases/tag/v0.3.6)** — 统一 OSD（常驻守护：自动音量、手动亮度、即时存/读档 toast）+ v0.3.6 UI + 通用系统镜像 v82（AIS 待机漂移死区、待机恢复音频修复）；详见 [发布说明](docs/release-notes-v0.3.6-short.md)。自 **2026-12-23** 起，`main` 只跟踪源码与文档；编译后的设备 `apps/` 载荷改由带 SHA-256 的发行制品交付。v0.3.4 及更早标签保留历史完整树；迁移说明见 [`docs/repository-migration.md`](docs/repository-migration.md)，打包工具见 [`tools/release/README.md`](tools/release/README.md)。
+> **最新发布：[v0.3.7](https://github.com/jy02299515/Z4OS/releases/tag/v0.3.7)** — 新刷默认 Sway（连败自动回退 KMS）、TF 空卡标准目录初始化、系统内 eMMC 工具与扩展卡 GPT 支持、gamma sway、Moonlight 按机型配置派生与内置入口；详见 [发布说明](docs/release-notes-v0.3.7-short.md)。自 **2026-12-23** 起，`main` 只跟踪源码与文档；编译后的设备 `apps/` 载荷改由带 SHA-256 的发行制品交付。v0.3.4 及更早标签保留历史完整树；迁移说明见 [`docs/repository-migration.md`](docs/repository-migration.md)，打包工具见 [`tools/release/README.md`](tools/release/README.md)。
 >
 > **目录提示**：`frontend/`、`system/` 等是源码；设备 `/apps` 是发行制品，不再由 `main` 跟踪。维护者本地构建可保留 `apps/` 目录用于打包，但不要提交回 Git；第三方许可/源码说明见 `legal/`。
 >
@@ -43,7 +43,7 @@ Open-source handheld system for **RK3562** devices (dev unit: Xifan NGP45H, 1024
 
 ### Features
 
-- **Multi-stack display support; Sway/Wayland is the current daily stack.** KMSDRM direct rendering, Wayland and XWayland are all supported. In v0.3.6 the three models (XF55H, Pocket AIS, NGP45H) currently run Sway 1.10 + wlroots 0.18.2; UI, z4run, independent emulators and the layer-shell OSD are Wayland clients (XWayland enabled). Rotation follows the selected DTB (XF55H 1280×720 / transform 90; AIS & NGP45H 1024×768). See `docs/display-stack.md`.
+- **Multi-stack display support; Sway/Wayland is the current daily stack.** KMSDRM direct rendering, Wayland and XWayland are all supported. As of v0.3.6 and later the three models (XF55H, Pocket AIS, NGP45H) currently run Sway 1.10 + wlroots 0.18.2; UI, z4run, independent emulators and the layer-shell OSD are Wayland clients (XWayland enabled). Rotation follows the selected DTB (XF55H 1280×720 / transform 90; AIS & NGP45H 1024×768). See `docs/display-stack.md`.
 - Five-tab kiosk UI: Home / Games / Apps / Emulators / Other; gamepad-first
 - Built-in **eMMC tool** (Other → eMMC tool): write/backup/restore the system; tracked source and build scripts live in `tools/emmc-install/`
 - **Moonlight per-model configuration**: no hard-coded resolution in the packaged template; the launcher derives width/height from `platform.json` (`screen.w/h`) and keeps user settings in `/data/moonlight/moonlight.conf`. A built-in Moonlight entry replaces the legacy ROM-card APPS copy; 7 launchers share `tools/launchers/lib/z4os-stack.sh` (runtime copy under `/apps/emulators/lib/`).
@@ -115,7 +115,7 @@ sh frontend/tools/gate.sh baseline out
 
 ### Source and release artifacts
 
-Starting with **v0.3.5**, `main` tracks source code, build scripts, docs, and notices only. The latest **v0.3.6** release attaches checksummed assets `z4os-apps-v0.3.6.tar.zst` (device `/apps`) and `z4os-20261223-v82.img.zst` (generic clean v82 image, zstd-compressed raw). Tags through `v0.3.4` remain historical full-snapshot trees and their existing assets are unchanged; v0.3.5 remains available. No hybrid/XF55H-specific image is published for v0.3.6. System images include vendor blobs; review `legal/` and `system/docs/blobs.md`. See [`docs/release-notes-v0.3.6-short.md`](docs/release-notes-v0.3.6-short.md), [`docs/repository-migration.md`](docs/repository-migration.md) and [`tools/release/README.md`](tools/release/README.md).
+Starting with **v0.3.5**, `main` tracks source code, build scripts, docs, and notices only. The latest **v0.3.7** release attaches checksummed assets `z4os-apps-v0.3.7.tar.zst` (device `/apps`) and `z4os-20261224-v90.img.zst` (generic clean v90 image, zstd-compressed raw). Tags through `v0.3.4` remain historical full-snapshot trees and their existing assets are unchanged; v0.3.5 and v0.3.6 remain available. No hybrid/XF55H-specific image is published for v0.3.7. System images include vendor blobs; review `legal/` and `system/docs/blobs.md`. See [`docs/release-notes-v0.3.7-short.md`](docs/release-notes-v0.3.7-short.md), [`docs/repository-migration.md`](docs/repository-migration.md) and [`tools/release/README.md`](tools/release/README.md).
 
 ### License
 
@@ -145,7 +145,7 @@ Starting with **v0.3.5**, `main` tracks source code, build scripts, docs, and no
 
 ### 特性
 
-- **显示栈多支持；当前日常使用 Sway/Wayland**：KMSDRM 直连、Wayland、XWayland 均可用。当前 v0.3.6 三机型（XF55H / Pocket AIS / NGP45H）都运行 Sway 1.10 + wlroots 0.18.2，UI、z4run、独立模拟器与 layer-shell OSD 均为 Wayland 客户端（XWayland 已启用）。旋转随所选 DTB（XF55H 1280×720 / transform 90；AIS、NGP45H 1024×768）。详见 `docs/display-stack.md`。
+- **显示栈多支持；当前日常使用 Sway/Wayland**：KMSDRM 直连、Wayland、XWayland 均可用。自 v0.3.6 起三机型（XF55H / Pocket AIS / NGP45H）都运行 Sway 1.10 + wlroots 0.18.2，UI、z4run、独立模拟器与 layer-shell OSD 均为 Wayland 客户端（XWayland 已启用）。旋转随所选 DTB（XF55H 1280×720 / transform 90；AIS、NGP45H 1024×768）。详见 `docs/display-stack.md`。
 - 五页 kiosk 界面：首页 / 游戏 / 软件 / 模拟器 / 其他，纯手柄操作
 - 内置 **eMMC 工具**（其他 → eMMC 工具）：写入系统/备份/还原；规范源码与构建脚本在 `tools/emmc-install/`
 - **Moonlight 按机型配置**：打包模板不写死分辨率；启动器按 `platform.json` 的 `screen.w/h` 派生 width/height，用户设置保存在 `/data/moonlight/moonlight.conf`。内置 Moonlight 入口取代旧 ROM 卡 APPS 副本；7 个 launcher 共用 `tools/launchers/lib/z4os-stack.sh`（运行时位于 `/apps/emulators/lib/`）。
@@ -172,7 +172,7 @@ LICENSES/   GPL-3.0、GPL-2.0（内核补丁）、OFL-1.1（字体）
 
 ### 设备载荷与发行版（源码 / 制品分离）
 
-自 **2026-12-23** 起，`main` 只跟踪源码、构建脚本、文档与许可声明；编译后的设备 `/apps` 载荷（PPSSPP、ARMSX2 3.0.3、Dolphin、DSperate、Ruffle、Ren'Py、KrKr2、ONScripter、PortMaster、Azahar/Flycast/Ymir AppImages、libretro 核心、libs/assets/fonts/tools 等）以独立发行制品交付，不再写入源码历史。**v0.3.4 及更早的 tag 仍是历史完整快照**，旧 Release 归档保持不动；新制品的打包说明见 [`tools/release/README.md`](tools/release/README.md)。 **v0.3.5** 是首个采用该布局的发布；最新 **v0.3.6** Release 附件为 `z4os-apps-v0.3.6.tar.zst`（独立 `/apps` 载荷，含统一 OSD/0.3.6 UI）与 `z4os-20261223-v82.img.zst`（clean v82 通用镜像的 zstd 紧凑形式，含 AIS 待机与恢复音频修复）。本轮只发通用 v82，无 hybrid/XF55H 专属镜像；v0.3.5 附件保持可用。刷机/升级步骤与校验值见[发布说明](docs/release-notes-v0.3.6-short.md)。
+自 **2026-12-23** 起，`main` 只跟踪源码、构建脚本、文档与许可声明；编译后的设备 `/apps` 载荷（PPSSPP、ARMSX2 3.0.3、Dolphin、DSperate、Ruffle、Ren'Py、KrKr2、ONScripter、PortMaster、Azahar/Flycast/Ymir AppImages、libretro 核心、libs/assets/fonts/tools 等）以独立发行制品交付，不再写入源码历史。**v0.3.4 及更早的 tag 仍是历史完整快照**，旧 Release 归档保持不动；新制品的打包说明见 [`tools/release/README.md`](tools/release/README.md)。 **v0.3.5** 是首个采用该布局的发布；最新 **v0.3.7** Release 附件为 `z4os-apps-v0.3.7.tar.zst`（独立 `/apps` 载荷，含统一 OSD、0.3.7 UI、空卡初始化/eMMC入口、Moonlight 机制化）与 `z4os-20261224-v90.img.zst`（clean v90 通用镜像的 zstd 紧凑形式，含默认 sway+连败自动回退 KMS、XF inputnorm/待机音频/gamma sway）。本轮只发通用 v90，无 hybrid/XF55H 专属镜像；v0.3.5/v0.3.6 附件保持可用。刷机/升级步骤与校验值见[发布说明](docs/release-notes-v0.3.7-short.md)。
 
 **请先读 `legal/`**：`THIRD-PARTY-NOTICES.md`（逐组件许可）、`COMPONENT-MANIFEST.tsv`（版本/来源/许可/源码说明）、`licenses/`（许可证全文）、`SOURCE-OFFER.md`（对应源码获取方式）。
 
