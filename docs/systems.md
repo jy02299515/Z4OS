@@ -1,8 +1,8 @@
 # Z4OS 机种支持总表
 
-> 更新：2026-12-02 01:10
-> 设备：Xifan NGP45H（RK3562 4×A53 / Mali-G52 / 2GB / 1024×768）
-> 前端：z4os-ui（自研 C/SDL2）
+> 更新：2026-12-24（仅显示栈列/显示后端行更新为 v0.3.6 三机型统一 Sway/Wayland；其他性能与备注保留历史实测记录）
+> 设备：Xifan NGP45H / Pocket AIS / XF55H（RK3562 4×A53 / Mali-G52 / 2GB）
+> 前端：z4os-ui（自研 C/SDL2，Sway/Wayland）
 
 ## 一、总览
 
@@ -19,31 +19,31 @@
 
 | 机种 | 核心 | 显示 | 存档 | 状态 | 实测/备注 |
 |---|---|---|---|---|---|
-| **GBA** | mgba | KMS | `SAVES/gba/` | ✅ | 正常 |
-| **SFC** | snes9x | KMS | `SAVES/sfc/` | ✅ | 正常 |
-| **FC** | fceumm | KMS | `SAVES/fc/` | ✅ | 正常 |
-| **GB** | gambatte | KMS | `SAVES/gb/` | ✅ | 59fps，音频欠载 0 |
-| **GBC** | gambatte | KMS | `SAVES/gbc/` | ✅ | 正常 |
-| **MD** | genesis_plus_gx | KMS | `SAVES/md/` | ✅ | 正常 |
-| **街机** | fbneo | KMS | `SAVES/fbneo/` | ✅ | 正常 |
-| **PS1** | pcsx_rearmed | KMS | `SAVES/psx/` | ✅ | 铁拳 3 可跑 |
-| **N64** | mupen64plus_next | KMS | `SAVES/n64/` | ✅ | **43~45fps** |
-| **DC** | flycast | KMS | `SAVES/dc/` | ✅ | **49~53fps**；鸦 40fps（CPU 受限） |
-| **SS** | mednafen_saturn | KMS | `SAVES/saturn/` | ✅ | **33.6fps** |
-| **RPGMK** | mkxp-z | KMS | `SAVES/rpgmk/` | ✅ | 正常 |
+| **GBA** | mgba | Sway（Wayland） | `SAVES/gba/` | ✅ | 正常 |
+| **SFC** | snes9x | Sway（Wayland） | `SAVES/sfc/` | ✅ | 正常 |
+| **FC** | fceumm | Sway（Wayland） | `SAVES/fc/` | ✅ | 正常 |
+| **GB** | gambatte | Sway（Wayland） | `SAVES/gb/` | ✅ | 59fps，音频欠载 0 |
+| **GBC** | gambatte | Sway（Wayland） | `SAVES/gbc/` | ✅ | 正常 |
+| **MD** | genesis_plus_gx | Sway（Wayland） | `SAVES/md/` | ✅ | 正常 |
+| **街机** | fbneo | Sway（Wayland） | `SAVES/fbneo/` | ✅ | 正常 |
+| **PS1** | pcsx_rearmed | Sway（Wayland） | `SAVES/psx/` | ✅ | 铁拳 3 可跑 |
+| **N64** | mupen64plus_next | Sway（Wayland） | `SAVES/n64/` | ✅ | **43~45fps** |
+| **DC** | flycast | Sway（Wayland） | `SAVES/dc/` | ✅ | **49~53fps**；鸦 40fps（CPU 受限） |
+| **SS** | mednafen_saturn | Sway（Wayland） | `SAVES/saturn/` | ✅ | **33.6fps** |
+| **RPGMK** | mkxp-z | Sway（Wayland） | `SAVES/rpgmk/` | ✅ | 正常 |
 
 ### B. 独立程序（自带启动器）
 
 | 机种 | 引擎 | 显示 | 存档 | 状态 | 实测/备注 |
 |---|---|---|---|---|---|
-| **NDS** | **DSperate v4.2.0**（GPLv3，内置 FreeBIOS） | **KMSDRM 零拷贝** | `SAVES/nds2/.config/dsperate/` | ✅ 运行正常 | **2026-12-05 从 DraStic 换装**：中文菜单、GPU 3D(Vulkan) 可用、L1+START 呼菜单；旧 DraStic 保留可回滚（见 `Z4OS-NDS-DSperate.md`） |
-| **PSP** | PPSSPP | Wayland + g29p1 Vulkan | `SAVES/ppsspp/` | ✅ | **30fps 满速**（啪嗒砰/战神） |
-| **PS2** | ARMSX2（Qt + **GLES**） | Wayland | `/data/ps2-home` | ✅ | **超频 2.2GHz 后：复杂场景 50fps、简单场景满 60fps**（合金弹头5，2026-12-05 实测）。**分场景**：AVG/2D 日常正常（传颂之物）；**FMV 过场动画卡顿**（IPU 视频解码吃 CPU）。Vulkan 不可用 |
-| **KRKR** | KiriKiri2 | KMS | 游戏目录 | ✅ | 正常 |
-| **ONS** | ONScripter | KMS | `SAVES/ons/` | ✅ | 正常 |
-| **Flash** | Ruffle/flash | Wayland | — | ✅ | 正常 |
-| **Ren'Py** ⭐ | 官方 ARM SDK 8.6.2 | **KMS + GLES** | 游戏目录 `game/saves/` | ✅ | 2026-12-01 打通 |
-| **Wii / GC** ⭐ | Dolphin（ROCKNIX nogui） | Wayland + Vulkan | `/data/dolphin-home` | ✅ | 2026-12-02 打通输入。**分游戏**：**水晶防线R2（WiiWare）** Speed 100% / 50fps（满速）；星之卡比 Wii 60~67% / 35~49fps（CPU 单核受限） |
+| **NDS** | **DSperate v4.2.0**（GPLv3，内置 FreeBIOS） | **Sway（Wayland）** | `SAVES/nds2/.config/dsperate/` | ✅ 运行正常 | **2026-12-05 从 DraStic 换装**：中文菜单、GPU 3D(Vulkan) 可用、L1+START 呼菜单；旧 DraStic 保留可回滚（见 `Z4OS-NDS-DSperate.md`） |
+| **PSP** | PPSSPP | Sway（Wayland）+ GLES/Vulkan | `SAVES/ppsspp/` | ✅ | **30fps 满速**（啪嗒砰/战神） |
+| **PS2** | ARMSX2（Qt + **GLES**） | Sway（Wayland） | `/data/ps2-home` | ✅ | **超频 2.2GHz 后：复杂场景 50fps、简单场景满 60fps**（合金弹头5，2026-12-05 实测）。**分场景**：AVG/2D 日常正常（传颂之物）；**FMV 过场动画卡顿**（IPU 视频解码吃 CPU）。Vulkan 不可用 |
+| **KRKR** | KiriKiri2 | Sway（Wayland） | 游戏目录 | ✅ | 正常 |
+| **ONS** | ONScripter | Sway（Wayland） | `SAVES/ons/` | ✅ | 正常 |
+| **Flash** | Ruffle/flash | Sway（Wayland） | — | ✅ | 正常 |
+| **Ren'Py** ⭐ | 官方 ARM SDK 8.6.2 | **Sway（Wayland）+ GLES** | 游戏目录 `game/saves/` | ✅ | 2026-12-01 打通 |
+| **Wii / GC** ⭐ | Dolphin（ROCKNIX nogui） | Sway（Wayland）+ Vulkan | `/data/dolphin-home` | ✅ | 2026-12-02 打通输入。**分游戏**：**水晶防线R2（WiiWare）** Speed 100% / 50fps（满速）；星之卡比 Wii 60~67% / 35~49fps（CPU 单核受限） |
 
 ## 三、已配置待验证（6）
 
@@ -60,7 +60,7 @@
 
 | 主题 | 结论 |
 |---|---|
-| **显示后端** | libretro 系走 **KMS 直连**（z4run + SDL2 kmsdrm）；独立程序多走 **cage（Wayland）**；Ren'Py 走 KMS + GLES |
+| **显示后端** | **v0.3.6 起三机型统一 Sway/Wayland**：UI、z4run、独立模拟器、统一 OSD 均为 Sway 会话内 Wayland 客户端（以 `frontend.mode=sway` 为准）；KMSDRM 直连仅为恢复回退，cage/weston 为历史分支。详见 `docs/display-stack.md` |
 | **GPU 驱动** | 系统默认 **g29p1**（Vulkan 1.3.303 + GLES 3.2）；G24p0 已移除。malisx2 仅备选（Wii/PSP 实测无提升） |
 | **音频** | 纯 **ALSA**（无守护进程）。各引擎音量留余量：z4run 80%、PPSSPP 78%、PCSX2 78%、Dolphin 70% |
 | **音频欠载** | 根因＝核心按帧产音频而帧率不足；z4run 用「缓冲 4096 + 预填 100ms + 欠载保持样本」缓解 |

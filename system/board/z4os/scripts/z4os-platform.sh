@@ -33,9 +33,9 @@ case "$VIDEO_MODE" in
     *) VIDEO_MODE=kmsdrm ;;
 esac
 
-# 2026-12-23 XF55H 旋转（sway/wlroots 输出 transform）：
+# 2026-12-23 起三机型统一 Sway（当前目标显示栈）；XF55H rotation=90 由 sway 输出 transform 旋转：
 #   panel_orientation sysfs 告诉我们面板怎么装；sway 栈下 screen 报"逻辑"尺寸。
-#   只有 frontend.mode=sway 时才交换 W/H（kms/cage 不旋转，保持 native）。
+#   只有 frontend.mode=sway 时才交换 W/H（kms/cage 历史回退不旋转，保持 native）。
 ROT=0
 for f in /sys/class/drm/card*-DSI-*/panel_orientation; do
     [ -r "$f" ] || continue

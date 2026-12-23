@@ -5,12 +5,13 @@
 ### 主机（只做语法/主机构建）
 - gcc、make、pkg-config
 - SDL2、SDL2_ttf（`make` 主机目标需要；没装时只能用交叉编译）
+- libwayland-dev、libcairo2-dev、libpango1.0-dev（`make osd` 主机目标需要）
 
 ### 设备交叉编译
 一份 buildroot sysroot，需包含：
 - SDL2（2.30+）、SDL2_ttf
-- libdrm
-- GLESv2（Mali 用户态驱动由系统镜像提供）
+- libdrm、GLESv2（Mali 用户态驱动由系统镜像提供）
+- Wayland 开发元数据（`wayland-client`、`pangocairo` 的 pkg-config/头文件；`make dev-osd` 需要）以及目标 rootfs 的 Sway/wlroots/Wayland 运行环境；日常显示架构见 [display-stack.md](display-stack.md)，主机 Docker 环境已包含 osd 所需的 Ubuntu 开发包。
 
 ## 2. 环境变量
 
@@ -31,9 +32,19 @@ make dev Z4OS_BUILDROOT=/path/to/buildroot/output
 # libretro 宿主
 make dev-z4run Z4OS_BUILDROOT=/path/to/buildroot/output
 # 产物 build-dev/z4run
+
+# 看护进程与全局 OSD（Wayland/Cairo/Pango dev 依赖）
+make dev-z4watch Z4OS_BUILDROOT=/path/to/buildroot/output
+make dev-osd Z4OS_BUILDROOT=/path/to/buildroot/output
 ```
 
 `make dev` 用 `frontend/src/*.c` 全量编译；`-ffile-prefix-map` 只影响调试 `__FILE__`，便于与旧单文件版对照。
+
+## 3.5 显示栈与运行模式（v0.3.6 起）
+
+当前三机型（XF55H / Pocket AIS / NGP45H）的目标显示栈是 **Sway 1.10 / wlroots 0.18.2 + Wayland 客户端**：`z4os-ui`、`z4run`、独立模拟器与 `z4os-osd` 都在同一个 Sway 会话内。supervisor 读 `/data/config/frontend.mode`；有效值为 `sway`（当前路径）或 `kmsdrm`（仅恢复/回退）。Sway 下 `Z4OS_STACK=sway`、`SDL_VIDEODRIVER=wayland`；`z4os-sway` 按所选 DTB rotation 配置输出 transform（XF55H rotation=90 → 1280×720；AIS/NGP45H normal → 1024×768）。
+
+v0.3.5/v0.3.6 通用镜像的 `/data` seed 仍可能保留 `frontend.mode=kmsdrm` 作为回退；装好 apps 后写入 `sway` 并重启 `z4os-frontend` 才走当前 Sway 栈（见 `docs/release-notes-v0.3.6-short.md`）。KMSDRM 直连路径仍保留 UI/z4run 旧内嵌 OSD，但 PPSSPP 2.0.2 是 SDL3 Wayland-only，且 XF55H 旋转依赖 Sway；不要把 KMSDRM 当日常开发目标。完整说明见 [display-stack.md](display-stack.md)。
 
 ## 4. 部署
 
