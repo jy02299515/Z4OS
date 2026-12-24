@@ -1209,6 +1209,12 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.7 之后，2026-12-24 深夜）— UI English OSD（Sway daemon + z4run PNG + 内嵌音量；AIS 已验）
+
+- **范围**：`z4os-osd.c` osd_en()（env测试>settings.json lang；每次绘制现读→daemon常驻跨UI重启即时切）5 toast→State saved/State loaded/No save state/Save failed/Load failed，音量/亮度→Volume N%/Brightness N%；`z4run.c` run_lang_en() + KMS英文PNG优先 `/apps/frontend/ui/en/<name>.png`（access存在才用，缺则回退中文原图；缓存/尺寸/位置/时长不变）；`input.c`内嵌音量兜底 ui_fmt("Volume %d%%")（正常Sway仍daemon）。新 `frontend/assets/osd-en/` **26 PNG**（5 toast420×84+21音量300×72，样式配色同中文；全644）+README；新 `tools/i18n/gen-osd-en.py` Pillow可复现生成器；M `ui.en-US.txt` +3→**250条/11,414B/md5 728a6a41ed6db1ec6d534e8c12a7eb95**；M i18n README；sync现同步`*.txt`3 + `osd-en/*.png`26=29files；M payload +26 `apps/frontend/ui/en/*.png`。
+- **验证**：250条printf占位符0 mismatch；PNG26张尺寸/权限检查通过；host/cross 0 warnings；Docker host tests（含test_ui_lang）全过；sync--check 29 files OK、check-private/preflight/diff check绿。新二进制：UI `26960a6be0bd6b633fcb3e0a00745c6f`/501,312B、z4run `3e6d325bdef20f8d0a4c5f826f1ea275`/190,304B、z4os-osd `8d6742d9d6b47572595371d70ac5debb`/49,992B；apps三二进制=build-dev、3i18n+26PNG=源。AIS真机English active entries250：z4os-osd --send toast save_ok→日志State saved+截图，no_state→No save state，vol50→Volume50%（settings音量仍30）；host内嵌voltest-en `Volume 50%`；旧中文回退保留，无dropin无D。**KMS回退z4run英文PNG路径未在KMS游戏内实测**（AIS当前Sway，仅代码/交叉编译/资源/路径/strings验证）；建议之后KMS游戏时验一次。NGP/XF未部署。
+- **状态**：基于9c6d0fe，不bump/不tag/不hotfix，v0.3.7 cf12748/6资产未动；下次正常版本前仍有英文长文法务审校等独立项。
+
 ### 未发布（v0.3.7 之后，2026-12-24 深夜）— UI English 多语言 Batch2B（Files / Wi-Fi / About+Dirs 长文；AIS 已验）
 
 - **范围**：`ui_files.c` 41条文件管理字符串、`ui_wifi.c`+`wifi.c`+`action.c` Wi-Fi弹窗/扫描/连接/密码/离线提示、`ui_about.c`/`ui_dirs.c` 英文长文加载+标题hint；M `ui.en-US.txt` **249条/11,264B/md5 6396504ebb4043ac30562832c67c027d**；M README/sync脚本（现在同步 `*.txt` 3文件）/payload（+about、dirs 两个路径）；**新** `about.en-US.txt` 60行/2,892B/`a0969e75…`、`dirs.en-US.txt` 50行/1,875B/`b8678c69…`。**未做**：OSD（内嵌音量、z4os-osd、z4run PNG）、eMMC内部、coreopts_en、cardinit中文README/文件名等；NGP/XF未部署。
@@ -1222,7 +1228,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **交接包**：`z4os-system-20261224-v91.tar.gz` **2,578,748B / 397条目 / SHA-256 1655b9d341933e9285097e994bad9bac18ba69fb0adc78befef79dc8da352a95**，基底 `1c24eb9`，preflight全过、不碰未提交i18n WIP、无wpa.conf仅wpa.conf.example。相对1c24eb9的system/精确MOD2+ADD2；包外层另含kernel-dts-v91参考文件3个（不入repo system）。
 - **initramfs init**：开机震动GPIO缺省15（NGP45H原行为）；读DT属性 `/proc/device-tree/z4os-boot-moto-line`（大端cell：`od -An -tx1`→`00000067`→`$((0x67))=103`），有则用103（AIS/XF55H，gpio3_7）；`trap`改用运行期`$GPIO`，避免退出震动不停。AIS真机实测震动下（DTB→103），NGP45H实测（新initramfs无属性→15）；两者均已推/boot。initramfs md5 `c0e4fbefc5882d5692c22cc18d1df4b2`；DTB md5 AIS `f2df8e77…`、XF `04ec2e01…`（XF未推，用户暂缓）；v90 rootfs未改（只动initramfs/dtb/文件）。
 - **Windows dtbselect.exe**：ADD `system/board/z4os/boot-extras/dtbselect.exe`（PE32/.NET Framework4，6,656B，md5 `d36c9743353937eca07edc53e00d8f68`）与源码 `system/board/z4os/src/dtbselect-win.cs`（C#，写extlinux.conf DEFAULT，同ps1行为）；`boot-extras/README.txt`第5节加“双击 dtbselect.exe（推荐，免PowerShell）或ps1”。已推AIS+NGP /boot。属项目自编小工具且源码tracked（main此前无.exe；非第三方）。
-- **内核DTS（外部源，不在repo system）**：AIS/XF55H DTS根节点加 `z4os-boot-moto-line = <103>;`，NGP45H不加。**重建注意**：外部 `src/dts/...` 另有旧副本，`20-kernel.sh` 会把其拷回内核树，可能覆盖较新的DTS（丢此属性→回退15）；本包未处理，后续重建内核前必须同步/清理旧副本或修20-kernel。repo只跟踪`system/dts/fix-board-dts.py`，不跟踪kernel DTS源。
+- **内核DTS（外部源，不在repo system）**：AIS/XF55H DTS根节点加 `z4os-boot-moto-line = <103>;`，NGP45H不加。**重建注意/后续已解决**：系统侧后续将内核树新 DTS 同步回独立仓库 `src/dts`（commit `56f3e02`，next分支；AIS/XF55H/NGP45H三份，cmp与内核树一致），`20-kernel.sh` 的拷贝已变 no-op，不会再丢 `z4os-boot-moto-line`/OPP/音频/XF DSI修复。该独立仓库不在本repo内；repo只跟踪`system/dts/fix-board-dts.py`，不跟踪kernel DTS源。
 - **状态**：本批独立于前端i18n Batch2B WIP；只合system/ + docs。未bump/未tag/未上传，v0.3.7 cf12748/6资产未动；v91是否发布待后续正常版本/用户决定。
 
 ### 未发布（v0.3.7 之后，2026-12-24 深夜）— UI English 多语言 Batch2A（模拟器/核心设置壳、OSK、Viewer、InputTest；AIS 已验）

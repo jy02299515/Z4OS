@@ -254,7 +254,7 @@ void draw_volume_osd(void)
     shadow(p, px(18), px(8), 130);
     card(p, px(16), C_PANEL);
     char vb[32];
-    snprintf(vb, sizeof(vb), "音量 %d%%", z4s_set->set_volume);
+    ui_fmt(vb, sizeof(vb), "音量 %d%%", z4s_set->set_volume);
     text_cy(vb, p.x + px(20), p.y + px(24), 15, C_TXT);
     R tr = { p.x + px(20), p.y + px(44), p.w - px(40), px(8) };
     card(tr, px(4), C_CARD2);

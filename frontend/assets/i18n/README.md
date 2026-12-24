@@ -49,3 +49,11 @@ text(cnt, x, y, 13, C_DIM);
 - `dirs.en-US.txt` — 目录帮助英文长文（运行时 `/apps/assets/i18n/dirs.en-US.txt` 优先，缺则回退 `/apps/assets/help/dirs.txt` 中文）
 - 长文不进短 UI 词典；每行 ≤110 字节（页缓冲 128B/行；about 12 行/页、dirs 13 行/页）；中文原文优先/法务审校待做（英文仅供便利，中文为准）。
 - `tools/i18n/sync-to-apps.sh` 同步目录下所有 `*.txt`（ui/about/dirs）；`apps-payload.txt` 已含三文件。
+
+
+## OSD（Batch 2B-OSD，2026-12-24）
+- **Sway OSD daemon**（`frontend/z4os-osd.c`）：`osd_en()` 每次按 `Z4OS_OSD_LANG`/`Z4OS_LANG`（测试）> `/data/config/settings.json` 的 `lang` 选文案；5 条 toast + `Volume`/`Brightness` 标签；daemon 常驻跨 UI 重启，读 settings 实时生效。
+- **KMS 回退**（`frontend/z4run.c`）：`run_lang_en()` 同样读 settings；英文时优先 `/apps/frontend/ui/en/<name>.png`（缺则回退中文 `/apps/frontend/ui/<name>.png`）；资源源 `frontend/assets/osd-en/`（26 PNG；生成器 `tools/i18n/gen-osd-en.py`；README 在其目录）。
+- **主 UI 内嵌音量兜底**：`input.c draw_volume_osd()` 用 `ui_fmt("音量 %d%%")` → `Volume %d%%`（catalog）；正常 Sway 由 daemon 绘制。
+- 同步：`tools/i18n/sync-to-apps.sh` 同步 `*.txt`（3）+ `osd-en/*.png`（26）=29 files；`apps-payload.txt` 含 26 个 `apps/frontend/ui/en/*.png`。
+- KMS z4run 路径尚未在 KMS 游戏内实测（AIS 当前 Sway）；Sway OSD 已真机验证（`ais-i18n-osd-*`）。

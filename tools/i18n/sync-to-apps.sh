@@ -31,7 +31,23 @@ for f in "$SRC"/*.txt; do
       if ! cmp -s "$f" "$DST/$b"; then cp -f "$f" "$DST/$b"; echo "synced $b"; else echo "unchanged $b"; fi ;;
   esac
 done
-if [ "$n" -eq 0 ]; then echo "no i18n *.txt assets in $SRC" >&2; exit 1; fi
+OSDSRC="$ROOT/frontend/assets/osd-en"; OSDDST="$ROOT/apps/frontend/ui/en"
+for f in "$OSDSRC"/*.png; do
+  [ -f "$f" ] || continue
+  b=$(basename "$f")
+  n=$((n + 1))
+  case "$MODE" in
+    --list) echo "osd-en/$b" ;;
+    --check)
+      if [ ! -f "$OSDDST/$b" ]; then echo "MISSING $OSDDST/$b (run sync-to-apps.sh)"; rc=1
+      elif ! cmp -s "$f" "$OSDDST/$b"; then echo "DRIFT osd-en/$b"; rc=1
+      fi ;;
+    sync)
+      mkdir -p "$OSDDST"
+      if ! cmp -s "$f" "$OSDDST/$b"; then cp -f "$f" "$OSDDST/$b"; echo "synced osd-en/$b"; fi ;;
+  esac
+done
+if [ "$n" -eq 0 ]; then echo "no i18n assets in $SRC" >&2; exit 1; fi
 if [ "$MODE" = "--check" ]; then
   if [ "$rc" -eq 0 ]; then echo "i18n sync check OK ($n files)"; else echo "i18n sync check FAILED" >&2; fi
 fi

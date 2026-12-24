@@ -295,6 +295,30 @@ int g_ov_sdl_w, g_ov_sdl_h, g_ov_sdl_cw, g_ov_sdl_ch;
 /* ---------------- 顶部提示条（即时存档/读档反馈） ----------------
  * 资源：/apps/frontend/ui/<name>.png（半透明圆角标签，420x84）
  */
+/* KMS 回退 OSD 的英文 PNG 选择：读 settings.json lang（环境变量覆盖，便于测试/生成）。
+ * 英文资源在 /apps/frontend/ui/en/（frontend/assets/osd-en/ 同步）；缺该文件则回退中文 PNG。 */
+static int run_lang_en(void)
+{
+    const char *e = getenv("Z4OS_OSD_LANG");
+    if (!e || !e[0]) e = getenv("Z4OS_LANG");
+    if (e && e[0]) return !strcmp(e, "en-US") || !strcmp(e, "en_US") || !strcmp(e, "en");
+    FILE *f = fopen("/data/config/settings.json", "rb");
+    if (!f) return 0;
+    char b[1024];
+    size_t n = fread(b, 1, sizeof b - 1, f);
+    fclose(f);
+    b[n] = 0;
+    const char *p = strstr(b, "\"lang\"");
+    if (!p) return 0;
+    p = strchr(p, ':');
+    if (!p) return 0;
+    p++;
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+    if (*p != '"') return 0;
+    p++;
+    return !strncmp(p, "en-US", 5) || !strncmp(p, "en_US", 5) || (p[0] == 'e' && p[1] == 'n' && p[2] == '"');
+}
+
 static void toast_show(const char *name, Uint32 ms)
 {
     if (strcmp(g_toast_name, name) != 0) {
@@ -304,6 +328,11 @@ static void toast_show(const char *name, Uint32 ms)
         if (g_toast_gl) { glDeleteTextures(1, &g_toast_gl); g_toast_gl = 0; }
         char path[256];
         snprintf(path, sizeof(path), "/apps/frontend/ui/%s.png", name);
+        if (run_lang_en()) {
+            char ep[256];
+            snprintf(ep, sizeof(ep), "/apps/frontend/ui/en/%s.png", name);
+            if (access(ep, R_OK) == 0) snprintf(path, sizeof(path), "%s", ep);
+        }
         int w = 0, h = 0, n = 0;
         g_toast_px = stbi_load(path, &w, &h, &n, 4);
         if (g_toast_px) { g_toast_w = w; g_toast_h = h; }
@@ -390,6 +419,11 @@ static void vol_osd_show(void)
     if (v > 100) v = 100;
     char path[256];
     snprintf(path, sizeof(path), "/apps/frontend/ui/vol_%02d.png", v);
+    if (run_lang_en()) {
+        char ep[256];
+        snprintf(ep, sizeof(ep), "/apps/frontend/ui/en/vol_%02d.png", v);
+        if (access(ep, R_OK) == 0) snprintf(path, sizeof(path), "%s", ep);
+    }
     if (strcmp(g_vol_img, path) != 0) {
         snprintf(g_vol_img, sizeof(g_vol_img), "%s", path);
         if (g_vol_px) { stbi_image_free(g_vol_px); g_vol_px = NULL; }

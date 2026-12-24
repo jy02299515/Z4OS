@@ -135,9 +135,42 @@ static int read_volume(void)
     return clamp100(v);
 }
 
+/* ---------- 语言（OSD 守护常驻跨 UI 重启；每次按 settings.json 的 lang 实时取） ----------
+ * 优先级：Z4OS_OSD_LANG / Z4OS_LANG（测试/PNG 生成）> /data/config/settings.json "lang"；
+ * 仅 "en-US"/"en" 为英文，其余中文。改语言不需重启 OSD daemon。 */
+static int osd_en(void)
+{
+    const char *e = getenv("Z4OS_OSD_LANG");
+    if (!e || !e[0]) e = getenv("Z4OS_LANG");
+    if (e && e[0]) return !strcmp(e, "en-US") || !strcmp(e, "en_US") || !strcmp(e, "en");
+    FILE *f = fopen("/data/config/settings.json", "rb");
+    if (!f) return 0;
+    char b[1024];
+    size_t n = fread(b, 1, sizeof b - 1, f);
+    fclose(f);
+    b[n] = 0;
+    const char *p = strstr(b, "\"lang\"");
+    if (!p) return 0;
+    p = strchr(p, ':');
+    if (!p) return 0;
+    p++;
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+    if (*p != '"') return 0;
+    p++;
+    return !strncmp(p, "en-US", 5) || !strncmp(p, "en_US", 5) || (p[0] == 'e' && p[1] == 'n' && p[2] == '"');
+}
+
 /* ---------- 文案 ---------- */
 static const char *toast_text(const char *name)
 {
+    if (osd_en()) {
+        if (!strcmp(name, "save_ok")) return "State saved";
+        if (!strcmp(name, "load_ok")) return "State loaded";
+        if (!strcmp(name, "no_state")) return "No save state";
+        if (!strcmp(name, "save_fail")) return "Save failed";
+        if (!strcmp(name, "load_fail")) return "Load failed";
+        return NULL;
+    }
     if (!strcmp(name, "save_ok")) return "即时存档成功";
     if (!strcmp(name, "load_ok")) return "即时读档成功";
     if (!strcmp(name, "no_state")) return "没有即时存档";
@@ -217,7 +250,8 @@ static void draw_card(cairo_t *cr, double x, double y, int kind, int value)
     value = clamp100(value);
     draw_panel(cr, x, y, OSD_W, OSD_H, OSD_RADIUS);
     char label[48];
-    snprintf(label, sizeof(label), "%s %d%%", kind == OSD_BRIGHT ? "亮度" : "音量", value);
+    snprintf(label, sizeof(label), "%s %d%%",
+             kind == OSD_BRIGHT ? (osd_en() ? "Brightness" : "亮度") : (osd_en() ? "Volume" : "音量"), value);
     draw_text(cr, label, x + 20.0, y + 10.0, 15.0, 0, NULL, NULL);
 
     double tx = x + 20.0, ty = y + 36.0, twbar = OSD_W - 40.0, thbar = 8.0;

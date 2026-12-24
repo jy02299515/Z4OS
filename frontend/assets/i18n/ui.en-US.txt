@@ -292,3 +292,6 @@ Wi-Fi 已关闭，请先在设置里打开开关=Wi-Fi is off. Turn it on in Set
 # ---- Batch 2B-B: 关于/目录帮助页壳（长文在独立 about.en-US.txt / dirs.en-US.txt）----
 关于 Z4OS=About Z4OS
 ↑↓ 滚动   B 返回=↑↓ Scroll   B: Back
+
+# ---- Batch 2B-OSD: 主 UI 内嵌音量 OSD 兜底（Sway 正常由 z4os-osd 绘制；KMS 回退为 z4run 英文 PNG）----
+音量 %d%%=Volume %d%%
