@@ -525,6 +525,102 @@ static const SDL_Color C_FOCUS  = { 28, 45, 68, 255 };
 static TTF_Font *f_title, *f_h2, *f_body, *f_small;
 static SDL_Renderer *g_ren;
 
+/* KMS rotation (2026-12-24, XF55H): SDL2 kmsdrm has no sway transform / no rotation,
+ * and RK3562 VOP2 supports no ROTATE_90/270. Keep the 1024x768 UI layout, draw to a
+ * 1024x768 render-target texture, then SDL_RenderCopyEx(rotation) into the native
+ * fullscreen window (rotation 90/270 -> native 720x1280; 0/180 -> 1024x768).
+ * rotation comes from /run/z4os/platform.json screen.rotation (XF=90; AIS/NGP=0).
+ * Gamepad-only input (evdev), so no pointer coordinate mapping is needed. */
+static int g_rot;                 /* 0/90/180/270 (0 = legacy direct path) */
+static int g_win_w = 1024, g_win_h = 768;
+static SDL_Texture *g_target;     /* 1024x768 render target when g_rot != 0 */
+static void set_color(SDL_Color c);   /* defined below, used by present_frame */
+
+/* Parse an integer field inside platform.json's "screen" object. */
+static int platform_screen_int_file(const char *buf, const char *key, int *out)
+{
+    const char *sc = strstr(buf, "\"screen\"");
+    if (!sc) return -1;
+    sc = strchr(sc, '{');
+    if (!sc) return -1;
+    const char *end = strchr(sc, '}');
+    if (!end) return -1;
+    char pat[64];
+    snprintf(pat, sizeof pat, "\"%s\"", key);
+    const char *p = strstr(sc, pat);
+    if (!p || p > end) return -1;
+    p += strlen(pat);
+    p = strchr(p, ':');
+    if (!p || p > end) return -1;
+    p++;
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+    char *ep = NULL;
+    long v = strtol(p, &ep, 10);
+    if (ep == p) return -1;
+    *out = (int)v;
+    return 0;
+}
+
+static void display_rotation_init(void)
+{
+    g_rot = 0; g_win_w = 1024; g_win_h = 768; g_target = NULL;
+    FILE *f = fopen("/run/z4os/platform.json", "rb");
+    if (!f) {
+        log_line("DISPLAY: platform.json missing; rotation=0 window=1024x768");
+        return;
+    }
+    char buf[8192];
+    size_t n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    int rot = 0, nw = 0, nh = 0;
+    if (platform_screen_int_file(buf, "rotation", &rot) != 0) rot = 0;
+    platform_screen_int_file(buf, "native_w", &nw);
+    platform_screen_int_file(buf, "native_h", &nh);
+    if (rot == 90 || rot == 270) {
+        if (nw < 320 || nh < 240 || nw > 4096 || nh > 4096) {
+            log_line("DISPLAY: rotation=%d but native_w/h invalid (%dx%d); rotation disabled", rot, nw, nh);
+            return;
+        }
+        g_rot = rot;
+        g_win_w = nw;
+        g_win_h = nh;
+        log_line("DISPLAY: KMS rotation=%d window=%dx%d target=1024x768", g_rot, g_win_w, g_win_h);
+    } else if (rot == 180) {
+        g_rot = 180;
+        g_win_w = 1024;
+        g_win_h = 768;
+        log_line("DISPLAY: KMS rotation=180 window=1024x768 target=1024x768");
+    } else {
+        log_line("DISPLAY: rotation=%d window=1024x768 (legacy direct render)", rot);
+    }
+}
+
+/* Flush the current frame to the window, rotating the 1024x768 target if needed. */
+static void present_frame(void)
+{
+    if (g_target && g_rot) {
+        SDL_SetRenderTarget(g_ren, NULL);
+        set_color(C_BG);
+        SDL_RenderClear(g_ren);
+        SDL_Rect dst;
+        if (g_rot == 90 || g_rot == 270) {
+            /* SDL_RenderCopyEx 的 dstrect 是“旋转前”的矩形，绕中心旋转：
+             * XF 窗口 720x1280、目标 1024x768 → 旋转前 dst 必须宽高对调并居中
+             * (x=-280,y=280,w=1280,h=720)，旋转 90° 后正好铺满 720x1280；否则会被裁切。 */
+            dst.x = (g_win_w - g_win_h) / 2;
+            dst.y = (g_win_h - g_win_w) / 2;
+            dst.w = g_win_h;
+            dst.h = g_win_w;
+        } else {
+            dst.x = 0; dst.y = 0; dst.w = g_win_w; dst.h = g_win_h;
+        }
+        if (SDL_RenderCopyEx(g_ren, g_target, NULL, &dst, (double)g_rot, NULL, SDL_FLIP_NONE) != 0)
+            log_line("ROTATE: SDL_RenderCopyEx failed: %s", SDL_GetError());
+    }
+    SDL_RenderPresent(g_ren);
+}
+
 static void set_color(SDL_Color c) { SDL_SetRenderDrawColor(g_ren, c.r, c.g, c.b, c.a); }
 static void fill_box(Box b, SDL_Color c) { set_color(c); SDL_Rect r = { b.x, b.y, b.w, b.h }; SDL_RenderFillRect(g_ren, &r); }
 static void frame_box(Box b, SDL_Color c, int t)
@@ -1159,6 +1255,11 @@ static void render_result(const UiModel *m, int success, int fatal)
 
 static void render_model(const UiModel *m)
 {
+    if (g_target) {
+        SDL_SetRenderTarget(g_ren, g_target);
+        set_color(C_BG);
+        SDL_RenderClear(g_ren);
+    }
     switch (m->mode) {
     case MODE_MENU: render_menu(m); break;
     case MODE_PREFLIGHT: render_preflight(m); break;
@@ -1170,6 +1271,7 @@ static void render_model(const UiModel *m)
     case MODE_FAILURE: render_result(m, 0, 0); break;
     case MODE_FATAL: render_result(m, 0, 1); break;
     }
+    if (g_target) SDL_SetRenderTarget(g_ren, NULL);
 }
 
 /* ------------------------------------------------------------------ install child messages */
@@ -2090,7 +2192,7 @@ static void preview_logpath(UiModel *m)
 static int preview_render(SDL_Surface *su, const char *dir, const char *name, const UiModel *m)
 {
     render_model(m);
-    SDL_RenderPresent(g_ren);
+    present_frame();
     char path[1024];
     snprintf(path, sizeof path, "%s/%s", dir, name);
     if (SDL_SaveBMP(su, path) != 0) { log_line("preview save %s failed: %s", path, SDL_GetError()); return -1; }
@@ -2346,12 +2448,23 @@ static int run_ui(void)
     if (SDL_Init(SDL_INIT_VIDEO) != 0) { log_line("SDL_Init: %s", SDL_GetError()); if (g_log != stderr) fclose(g_log); return 1; }
     if (TTF_Init() != 0) { log_line("TTF_Init: %s", TTF_GetError()); SDL_Quit(); if (g_log != stderr) fclose(g_log); return 1; }
     if (load_fonts() != 0) { log_line("load_fonts failed"); SDL_Quit(); if (g_log != stderr) fclose(g_log); return 1; }
-    SDL_Window *win = SDL_CreateWindow("z4os-emmc-install", 0, 0, 1024, 768,
+    display_rotation_init();
+    SDL_Window *win = SDL_CreateWindow("z4os-emmc-install", 0, 0, g_win_w, g_win_h,
                                        SDL_WINDOW_FULLSCREEN | SDL_WINDOW_BORDERLESS);
     if (!win) { log_line("SDL_CreateWindow: %s", SDL_GetError()); free_fonts(); TTF_Quit(); SDL_Quit(); if (g_log != stderr) fclose(g_log); return 1; }
     g_ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     if (!g_ren) g_ren = SDL_CreateRenderer(win, -1, 0);
     if (!g_ren) { log_line("SDL_CreateRenderer: %s", SDL_GetError()); SDL_DestroyWindow(win); free_fonts(); TTF_Quit(); SDL_Quit(); if (g_log != stderr) fclose(g_log); return 1; }
+    if (g_rot) {
+        g_target = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, 1024, 768);
+        if (g_target) {
+            SDL_SetTextureBlendMode(g_target, SDL_BLENDMODE_NONE);
+            log_line("ROTATE: target 1024x768 -> window %dx%d angle=%d dst_pre=(%d,%d,%d,%d)", g_win_w, g_win_h, g_rot, (g_rot == 90 || g_rot == 270) ? (g_win_w - g_win_h) / 2 : 0, (g_rot == 90 || g_rot == 270) ? (g_win_h - g_win_w) / 2 : 0, (g_rot == 90 || g_rot == 270) ? g_win_h : g_win_w, (g_rot == 90 || g_rot == 270) ? g_win_w : g_win_h);
+        } else {
+            log_line("ROTATE: create target failed: %s; UI will render unrotated in %dx%d", SDL_GetError(), g_win_w, g_win_h);
+            g_rot = 0;
+        }
+    }
     SDL_ShowCursor(SDL_DISABLE);
     log_line("MENU ready: task=0(install)/1(backup)/2(restore); backup_exists=%d", m.backup_exists);
 
@@ -2576,7 +2689,11 @@ static int run_ui(void)
         if (shot_path && shot_path[0] && !shot_done) {
             shot_done = 1;
             uint32_t *pix = (uint32_t *)malloc(1024u * 768u * 4u);
-            if (pix && SDL_RenderReadPixels(g_ren, NULL, SDL_PIXELFORMAT_ARGB8888, pix, 1024 * 4) == 0) {
+            int shot_rd = -1;
+            if (g_target) SDL_SetRenderTarget(g_ren, g_target);
+            if (pix) shot_rd = SDL_RenderReadPixels(g_ren, NULL, SDL_PIXELFORMAT_ARGB8888, pix, 1024 * 4);
+            if (g_target) SDL_SetRenderTarget(g_ren, NULL);
+            if (pix && shot_rd == 0) {
                 SDL_Surface *su = SDL_CreateRGBSurfaceWithFormatFrom(pix, 1024, 768, 32, 1024 * 4, SDL_PIXELFORMAT_ARGB8888);
                 if (su) {
                     if (SDL_SaveBMP(su, shot_path) == 0) log_line("SHOT saved %s", shot_path);
@@ -2589,7 +2706,7 @@ static int run_ui(void)
             free(pix);
             quit = 1;
         }
-        SDL_RenderPresent(g_ren);
+        present_frame();
         SDL_Delay(16);
     }
 

@@ -1209,6 +1209,15 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.7 之后，2026-12-24 晚）— eMMC 工具 KMS 旋转修复（XF55H）
+
+- **背景**：eMMC 工具是当前唯一的真 KMS 独占路径（`system=emmc && needs=kms`）；KMSDRM 无 sway transform，XF55H native 720×1280、rotation=90 时工具界面侧倒。SDL2 kmsdrm 无 rotation、RK3562 VOP2 无 ROTATE_90/270、ST7703 无 MV → 应用层旋转。
+- **改动**：`tools/emmc-install/src/z4os_emmc_install.c`（仅显示层，+125/−4）：读 `/run/z4os/platform.json` 的 `screen.rotation/native_w/native_h`；90/270 时窗口用 native 尺寸（XF 720×1280），UI 仍按1024×768绘入 render-target texture，`present` 以 `SDL_RenderCopyEx(angle=rotation)` 输出；0/180 支持，0=旧直绘，缺/非法→0；`--check/--preview/--help` 不旋转；`Z4OS_EMMC_SHOT` 仍读未旋转target；evdev手柄输入不受影响。README补KMS旋转章节。写入/回读/GPT/备份/还原逻辑未动。`run.sh 04ab7067…` 未变。
+- **关键坑**：`SDL_RenderCopyEx` 的 dstrect 是旋转前矩形；第一版旋转90°传720×1280导致裁切/放大（首版6b95c47f…作废）。改为90/270时 dst 宽高对调并居中：XF `dst_pre=(-280,280,1280,720)`，日志 `ROTATE: target 1024x768 -> window 720x1280 angle=90 dst_pre=(-280,280,1280,720)`。
+- **产物**：apps `z4os-emmc-install` **37b6d2fb411477378ccd0dc73f5ff63f / 120,672B**（旧 a0ec6cd9…/116,136B 为 v0.3.7 发布资产内版本；首版6b95c47f…作废）；README **939cf44cc204345e78661127836f77b6**/33,395B；run.sh04ab7067…未动。三台设备均已部署新二进制；AIS/NGP rotation=0 走原1024×768路径；XF55H rotation=90新路径。
+- **验证**：交叉 `-Werror` OK；host `--preview` 23 BMP通过；假platform rotation90 offscreen UI日志/`SHOT saved` OK；rotation0→`DISPLAY: rotation=0 window=1024x768 (legacy direct render)`无ROTATE。XF55H真机(kmsdrm, 新进程 pid13329)原始720×1280→旋正1280×720截图 `xf-emmc-rot2-raw.png`/`xf-emmc-rot2-rot.png`：标题/三选项/备份区/底部提示完整正确、无裁切；用户确认方向。4:3→16:9轻微横向拉伸为全屏方案（未加黑边），观感可接受。系统侧无改动。
+- **发布状态**：这是 **v0.3.7 发布后的 tracked 修复，不在 tag v0.3.7 或 Release 资产内**；v0.3.7 tag仍`cf12748…`、六资产未动。是否切 v0.3.8/hotfix 待用户决定；在本条被正式版本收录前，已发 v0.3.7 assets 的 eMMC 工具仍是旧版（XF55H KMS 场景会侧倒）。
+
 ## v0.3.7（2026-12-24）— 新刷默认 Sway（连败自动回退 KMS）、TF 空卡初始化/目录帮助、系统内 eMMC 工具、gamma sway、Moonlight 按机型配置与共享栈库
 
 - **系统 v83–v90**：data seed/缺省 `frontend.mode=sway`（新刷不再手工echo）；supervisor快速异常3次（稳定≥60s清零；rc0/200与信号129/130/143不计）持久回退kmsdrm+`frontend-fallback.json`/日志+立即KMS重试（写失败`force_kms`内存回退）；v89 `system=emmc&&needs=kms`特例；XF inputnorm profile；idle去game_pending/resume重置、audio/wifi sleep hook修正、splash充电屏；romcard非z4os不写卡；gamma sway helper。

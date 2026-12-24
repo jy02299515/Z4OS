@@ -255,3 +255,13 @@ gcc -O2 -Wall -Wextra -Werror -Wmissing-prototypes -Wstrict-prototypes \
 - 写入中不提供取消（设计如此）；只有信号/致命错误会中止。
 - 运行期间前端不运行（系统 supervisor 的 kms 栈；sway 模式会先停 sway，再以独占 DRM 运行本工具），没有 OSD 音量条（音量键由系统 daemon 处理；后台脚本/冻结期间的写入会自然阻塞，解冻后恢复）。
 - `--check` / `--preview` 为只读/纯渲染调试模式（不写设备）；`Z4OS_EMMC_SHOT` 仅测试用。
+
+
+## KMS 旋转（XF55H；2026-12-24 晚追加）
+- 背景：唯一真 KMS 路径是 eMMC 工具（supervisor `system=emmc && needs=kms`）；kmsdrm 没有 sway transform，XF55H（native 720×1280 竖屏、DT rotation=90）上界面会侧倒。SDL2 kmsdrm 无 rotation，RK3562 VOP2 不支持 ROTATE_90/270，ST7703 无 MV。
+- 实现（`z4os_emmc_install.c`，仅 UI 路径）：读 `/run/z4os/platform.json` 的 `screen.rotation / native_w / native_h`。
+  - `rotation=90/270`：窗口用 native 尺寸（XF 720×1280），UI 仍按 1024×768 布局绘到 **1024×768 render target texture**，`present` 时 `SDL_RenderCopyEx(..., angle=rotation)` 全屏输出到窗口（XF angle=90）；`rotation=0/180` 仍用 1024×768 窗口（0=原路径直绘，180=target 旋转）；platform.json 缺失/非法 → rotation=0 原路径。
+  - 输入仍是 evdev 手柄（无坐标），不受旋转影响；`--check`/`--preview`/`--help` 不走旋转（preview 仍 1024×768 BMP，23 张不变）；`Z4OS_EMMC_SHOT` 仍保存未旋转的 1024×768 target（旋转路径也能读）。
+  - 日志：`DISPLAY: KMS rotation=90 window=720x1280 target=1024x768`、`ROTATE: target 1024x768 -> window 720x1280 angle=90`。
+- 二进制：`z4os-emmc-install` **最终 md5 `37b6d2fb411477378ccd0dc73f5ff63f` / 120,672B**（旧 `a0ec6cd9…`/116,136B；改动仅显示层，写入/回读/GPT/备份/还原逻辑未动）。首版旋转 `6b95c47f…` 因 `SDL_RenderCopyEx` dstrect 是**旋转前**矩形，90° 时裁切/放大；修正：rotation 90/270 时 dst 宽高对调并居中（XF: `x=-280,y=280,w=1280,h=720`，日志 `dst_pre=(-280,280,1280,720)`）后完整全屏。
+- 验证：host gcc（`-Wno-unused-result`）`--preview` 23 BMP OK；假 platform rotation=90 → offscreen UI 日志/`Z4OS_EMMC_SHOT` OK；rotation=0 走旧窗口；**XF55H 真机（kmsdrm）截屏验证**：`DISPLAY: KMS rotation=90 window=720×1280 target=1024×768` / `ROTATE: ... ang=90 dst_pre=(-280,280,1280,720)`，旋正后标题/三选项/备份区/底部按键提示完整、无裁切（工作区 `xf-emmc-rot2-raw.png` / `xf-emmc-rot2-rot.png`）；4:3→16:9 轻微横向拉伸（全屏方案，可接受）。
