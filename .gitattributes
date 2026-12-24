@@ -13,3 +13,5 @@ frontend/patches/*.patch -whitespace
 frontend/osd/** -whitespace
 # wlr-gamma-control 协议绑定（wayland-scanner 生成，保留上游末尾空行）
 system/tools/gamma-wl/** linguist-vendored -whitespace
+# PCSX2/ARMSX2 原始 ini 模板保留键值行尾空格（逐字节等于已验证配置）
+system/device/ps2/PCSX2.ini.template -whitespace
