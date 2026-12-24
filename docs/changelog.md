@@ -1209,14 +1209,21 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
-### 未发布（v0.3.7 之后，2026-12-25 凌晨）— 系统 v92：同 Sway 会话复用（消除 UI↔游戏重建的 ~0.85s 空窗）
+## v0.3.8（2026-12-25）— 同 Sway 会话过渡 + English UI/OSD/eMMC + ARMSX2 设置固化 + 电源重启前端
+
+- **系统**：v92 同 Sway 会话复用（UI rc200 保留合成器，游戏结束回 UI 同一会话），消除 UI↔游戏重建 Sway 的约0.85s NOFB空窗；只剩应用窗口自身黑帧（AIS Flycast 0.47s、NGP PortMaster 0.60s）。v91 开机震动 GPIO 由 DTB `z4os-boot-moto-line` 指定（AIS=103，NGP缺省15）及 Windows `dtbselect.exe`；旧 DTS 源同步已解决。eMMC→KMS 仍正常停/恢复 Sway。
+- **UI/语言**：英文 UI Batch1/2A/2B、OSD（Sway daemon + KMS z4run PNG + 内嵌音量）、eMMC 工具英文310条全部落地；设置→系统→语言 next-launch。核心项原文英文，不需要 coreopts_en。英文长文为便利草稿（中文原文为准，法务/owner审校尚待）。
+- **ARMSX2/电源/过渡**：`system/device/ps2/` 模板+三组overlay+幂等合并器，启动恢复大屏/全屏/手柄；电源菜单加入“重启前端”；Sway过渡图修复（fbcon unbind、清fb0、Sway背景+wrapper首帧splash、launch.sh Sway不写fb0），v92下只余应用窗口自身黑。
+- **其它**：XF55H工程机按用户决定暂缓（不逐批推，系统稳定后统一补验）；AIS/NGP45H已部署验收（英文entries251、OSD/eMMC preview/真实界面、ARMSX2 config-only）。host/cross/tests/check-private/preflight全过。产物 `z4os-apps-v0.3.8.tar.zst` 422,233,752B/SHA `58e693e0…7098`/4040成员；`z4os-20261225-v92.img.zst` 304,244,206B/SHA `750443c5…ad0d`；详见 `docs/release-notes-v0.3.8-short.md`。v0.3.7 tag/assets保持不动。
+
+### v0.3.8 内容明细（2026-12-25 凌晨）— 系统 v92：同 Sway 会话复用（消除 UI↔游戏重建的 ~0.85s 空窗）
 
 - **交接包**：`z4os-system-20261225-v92.tar.gz` **2,583,980B / 398条目 / SHA-256 4f25ddcc412d070dc84c4e79283501e2b08baa6d7cecbb1d99dcca4aa3578a2c**，基底 main `7483ca2`；相对 `7483ca2` 的 system/ **仅MOD1** `system/board/z4os/scripts/z4os-frontend-supervisor.sh`；临时preflight6/6、无wpa.conf/无链接。tar内该文件为644，仓库合入时恢复755（内容不变）。
 - **改动**：`run_sway` rc=200 不再stop_sway，log `mode=sway 前端让出 rc=200（保留 sway 会话）`；`start_sway` 若SWAY_PID存活直接复用（已清SWAY_PID/WL才重建）；`play_in_stack sway` 结束不stop_sway、已有Sway时跳过wait_card0_free；目标栈非sway（eMMC kms）且Sway保留→先stop_sway；主循环 MODE≠sway / fallback UI →先stop_sway。RC0正常退出/异常仍按原逻辑stop并重启。docs/display-stack同步（含wrapper首帧bg说明）。
 - **真机证据（前端30fps z4grab2）**：AIS v92 DC/Flycast：Sway PIDs1674/1683全程不变、`前端让出 rc=200（保留 sway 会话）`、nofb=0；UI→splash连续1.43–7.17s，原0.85s NOFB空窗消失→0.47s Flycast窗口自身黑（plane59 FB黑非NOFB）→SEGA内容；回UI同Sway无黑/PIDs不变。NGP45H v92 PortMaster同Sway：PIDs1802/1793不变、nofb=0；APPS→splash1.53–7.13s连续→0.60s PortMaster窗口自身黑（FB黑非NOFB）→PortMaster；回UI同Sway。eMMC→kms：日志`目标栈 kms：停止保留的 sway 会话`→KMS正常→SIGTERM rc130退出→新Sway/UI恢复、OSD存活、无DRM抢占（B键物理返回已知次要待验）。设备：AIS eMMC、NGP TF均已推v92 rootfs md5 ea83f2e4…→supervisor6af27099…、mode sway；XF未动；无整包镜像。
 - **剩余/状态**：应用窗口自身黑0.47s/0.60s（非Sway，系统侧先接受）；游戏内splash回跳（应用窗口unmap）；eMMC B键物理返回次要。v92为未发布WIP，合入main后未bump/tag；v0.3.7 cf12748/6资产未动；XF暂缓。
 
-### 未发布（v0.3.7 之后，2026-12-25 凌晨）— Sway 过渡图第三轮（30fps录屏定位·最小过渡最终版）
+### v0.3.8 内容明细（2026-12-25 凌晨）— Sway 过渡图第三轮（30fps录屏定位·最小过渡最终版）
 
 - **录屏定位**：设备ffmpeg仅kmsgrab跨DRM plane重建会断，自写30fps `z4grab2`（workspace emmc-work，逐帧短开card0、动态active plane→PRIME mmap→NOFB，open后drmDropMaster避免抢master制造假黑帧）。视频 `ais-clean-baseline-30fps.mp4` / `ais-minimal-transition-30fps.mp4`，联系表 ais-clean2/min2。
 - **clean基线**：去掉全部过渡机制+umount wrapper回无bg原版+清fb0→UI f1–45→黑f47–235→UI，**0 splash帧**（用户“干净了”）；清fb0前仍见splash f51–75=旧z4splash在/dev/fb0的残留，并非当前写入 → **UI启动必须清fb0**。
@@ -1227,7 +1234,7 @@ exec...`）；paint_splash仅sway_splash_bg，不写fb0/z4splash；`vt_set_graph
 - **验证/部署**：host/cross0warnings、make test+SAN、sync29/check-private/preflight/diff check全过。UI **0e7276aa5453edbbfcf51d486b65fc60/501,552B**（catalog b0ecb29f/251不变；wrapper cf614883/launch a09e6659不变；无payload新行）；apps=build-dev。AIS ui50485/NGP ui48828，en-US/251、vtcon1=0、dropin0、mount0（下次launch再bind）、无D；AIS APPS恢复Moonlight wiliwili，settings保留；XF未动。
 - **状态/限制**：基于ae68eda，3 tracked M；不bump/tag/hotfix，v0.3.7 cf12748/6资产未动。仍未逐一测所有模拟器；KMS/eMMC过渡未单独录屏（本最小版不再由前端paint_splash写fb0/z4splash：普通KMS模拟器靠公共launch.sh的z4splash；eMMC工具路径不经过它，可能无前端过渡图/黑到工具首帧，待用户/后续确认是否可接受）。用户可能更喜欢clean观感；若明确要clean，可再移除旧Sway背景+wrapper bg保留fb0清理。
 
-### 未发布（v0.3.7 之后，2026-12-25 凌晨）— Sway 过渡图第二轮：新 Sway 首帧带 splash + 公共 launch.sh 去 z4splash
+### v0.3.8 内容明细（2026-12-25 凌晨）— Sway 过渡图第二轮：新 Sway 首帧带 splash + 公共 launch.sh 去 z4splash
 
 - **反馈/根因**：用户“还是会闪两下”，序列 splash→黑→splash→黑→splash→应用。a6516ac只改前端，还有两处真实游戏路径残留：① 新Sway启动默认黑底，直到launch.sh才设splash→黑1；② `/apps/emulators/launch.sh` 仍Sway下调用 `z4splash`写fb0（DC/GBA等真实游戏走它，PortMaster/APPS不走，之前无窗口APPS测不到）→黑2/重画splash。AIS DC和NGP PortMaster日志复现。
 - **修复**：`frontend/src/vt.c` `sway_splash_bg()` 在Sway时若 `/apps/emulators/z4os-sway` 可执行则 `grep -q ' /usr/bin/z4os-sway ' /proc/mounts || mount --bind /apps/emulators/z4os-sway /usr/bin/z4os-sway`（rootfs只读；仅本次开机；失败不影响旧逻辑），让下一次Sway用tracked wrapper。M `system/board/z4os/overlay/usr/bin/z4os-sway`（md5 `cf614883ae2388700695c369557dfd7f`/1,574B）在rotation后追加 `output * bg /apps/emulators/splash.png fit`（保留transform）→新Sway第一帧就有splash。**新 tracked** `tools/emulators/launch.sh`（canonical，`a09e66592f1ea6757db17be2f3eaba15`/10,601B）+README：`if Z4OS_STACK != sway` 才调用z4splash；Sway跳过旧fb0铺帧，KMS回退保留。apps/emulators/launch.sh同步；M payload +`apps/emulators/z4os-sway`（line3925；launch.sh原已有line440）。README Layout/SOURCE-OFFER注明tools/emulators。**未改frontend paint_splash/sway背景逻辑本身，supervisor/rootfs未改**。
@@ -1235,7 +1242,7 @@ exec...`）；paint_splash仅sway_splash_bg，不写fb0/z4splash；`vt_set_graph
 - **限制**：设备ffmpeg只有kmsgrab（跨DRM plane重建会中断）无法60fps连续视频，用多延迟并发单帧采样（16采样点无黑帧）+两处源头修复；未逐一测所有模拟器/Ports；请用户再测（应只剩一段连续Now Loading直到游戏/应用画面）。eMMC KMS过渡仍未帧抓；过渡图仍splash.png。
 - **状态**：基于a6516ac，3 tracked M+新tools/emulators 2文件；不bump/tag/hotfix；v0.3.7 cf12748/6资产未动；下次正常版本收录。
 
-### 未发布（v0.3.7 之后，2026-12-25 凌晨）— 电源菜单“重启前端” + Sway 过渡图修复（去 fbcon 闪字）
+### v0.3.8 内容明细（2026-12-25 凌晨）— 电源菜单“重启前端” + Sway 过渡图修复（去 fbcon 闪字）
 
 - **电源菜单**：`POWERS[]` 5项，顺序按用户：**关机、重启、待机、重启前端、取消**；`ui_power.c` acts `{20,21,22,24,23}`，取消idx4，高380；`action.c` 二段确认后act24：`sway_splash_bg()`→`SDL_Quit()`→`_exit(0)`→supervisor rc0立即重启UI+sway（不重启机器，语言等下次启动生效）；原20/21/22逻辑不变。`ui.en-US.txt`+`重启前端=Restart frontend`→**251条/11,444B/md5 b0ecb29fa9bc6934de80b92651739e8f**。
 - **过渡图**：根因 Sway下旧z4splash写fb0不可见，且Sway/wlroots绕过KD_GRAPHICS致fbcon把dmesg画到屏幕盖住splash。新增 `frontend/src/vt.c`：`vt_unbind_fbcon()`仅对name含`frame buffer`的vtconsole写bind=0（每次UI启动`vt_set_graphics(1)`调用，串口日志不受影响，重启恢复）；`sway_bg_sh()`仅Z4OS_STACK=sway时逐socket试当前Sway `swaymsg output '*' bg /apps/emulators/splash.png fit`；`sway_splash_bg()`执行+80ms。`paint_splash()` Sway普通游戏/APP只设背景、**去掉旧z4splash/fb0**（仅eMMC/kms目标额外写fb0；KMS回退仍z4splash）。`launch.c`/`apps_scan.c` 三条launch.sh开头插入同一 `sway_bg_sh` preamble，sh缓存2600→4096。proto_sys.h声明。**未改 run.sh/supervisor/z4os-sway/rootfs/payload路径**。
@@ -1243,14 +1250,14 @@ exec...`）；paint_splash仅sway_splash_bg，不写fb0/z4splash；`vt_set_graph
 - **未实测/限制**：真实游戏/应用窗口首帧遮罩未实测（用无窗口APPS sleep3，splash持续到退出；标准全屏窗口首帧应盖住）；eMMC工具KMS过渡未帧抓（仅eMMC保留fb0+旧Sway背景+fbcon unbind）；过渡图仍是现有splash.png（Now Loading），不是前端最后一帧截图。待用户实机确认游戏/应用/eMMC过渡。
 - **状态**：基于f6dab7f，8 tracked M；不bump/tag/hotfix；v0.3.7 cf12748/6资产未动；下次正常版本收录。XF暂缓统一补验。
 
-### 未发布（v0.3.7 之后，2026-12-24 深夜）— NGP45H 部署验收；XF55H 暂缓（工程机）
+### v0.3.8 内容明细（2026-12-24 深夜）— NGP45H 部署验收；XF55H 暂缓（工程机）
 
 - **范围政策**：用户决定“55H暂时不动、每次推三台太慢、等系统差不多再一并推55测试”；后续每批只以 **AIS+NGP45H** 部署验收，**XF55H 本轮未SSH/未改动，暂缓后续统一补验**（工程机、无用户）。
 - **NGP45H 部署（23:48–23:49，在AIS已验之后）**：UI `26960a6be0bd6b633fcb3e0a00745c6f`/501,312B；z4run `3e6d325bdef20f8d0a4c5f826f1ea275`/190,304B；z4os-osd `8d6742d9d6b47572595371d70ac5debb`/49,992B；i18n `ui 728a6a41ed6db1ec6d534e8c12a7eb95`/250条 + about `a0969e75…` + dirs `b8678c69…`；26张英文OSD PNG→`/apps/frontend/ui/en/`；eMMC `62c69d31f19fdf359e0f090ca0febdb0`/124,856B + catalog `4ea41757…`/28,137B；PS2固化 run.sh `93f257b0…` + 模板`3464144c…`+overlay`3cbfa150…`+helper`f6c90e10…`（PCSX2.ini保持3464144c，already applied）；settings新增lang=en-US，原brightness80/volume50/standby4/gamma/audio等全保留。旧UI/OSD/z4run/eMMC/run.sh/settings/PCSX2.ini均`.bak.*`。
 - **NGP验证**：ui=15535/osd=15625 active、mode=sway；`ui-lang: active=en-US entries=250`、en_pngs=26、12项md5全OK；eMMC真机字体`--preview`23张、entries=310、0 miss/0 overflow（dummy只写/tmp，不进KMS/不写eMMC）；OSD `State saved`/`Volume 50%`真机截图+log；Home英文截图`ngp-i18n-home-en.png`；PS2 config-only changed=0 added=0（未启动ARMSX2）；无D。AIS继续English active已验；NGP English生效。
 - **未做/后续**：本轮无tracked代码变更（仅docs）；未实际跑ARMSX2、未做eMMC实际KMS交互/写入备份还原（用户已确认AIS英文界面）；KMS z4run英文PNG仍未单独真机触发；XF全未动。剩余：cardinit中文README/文件名、C fallback仅缺英文文件时、英文长文审校、XF统一补验。v0.3.7 cf12748/6资产未动，不bump。
 
-### 未发布（v0.3.7 之后，2026-12-24 深夜）— eMMC 工具英文（310条 + TAB词典 + 自检/格式安全）
+### v0.3.8 内容明细（2026-12-24 深夜）— eMMC 工具英文（310条 + TAB词典 + 自检/格式安全）
 
 - **范围**：`tools/emmc-install/src/z4os_emmc_install.c` 全量英文310条（302条 `T("中文源串")` +8阶段名显示处T(names[idx])），含UI/预检错误/确认/进度/结果/帮助/日志；`T()`缺词典/缺词回退中文；语言 `Z4OS_EMMC_LANG` > `Z4OS_LANG` > `/data/config/settings.json lang`（en-US/en_US/en），启动读一次；`Z4OS_EMMC_I18N`覆盖词典路径、`Z4OS_EMMC_I18N_DEBUG` 打entries/MISS、`Z4OS_EMMC_CHECK_OVERFLOW` 检查56..968单行溢出（诊断）。
 - **词典**：新 `tools/emmc-install/emmc.en-US.txt` **310条+1注释=311行 / 28,137B / md5 4ea417576e96f2fbde3ee5de238b9911**；**TAB分隔 Key<TAB>Value**（9个key含`=`：root=%s、errno=%d、`备份文件大小 = …` 等不能按=切）；C解析TAB优先、无TAB兼容`=`、key不trim；UTF-8无BOM、占位符顺序/类型0 mismatch。M README English UI节；M apps-payload +`apps/emmc-install/emmc.en-US.txt`（binary路径已有）。**run.sh/KMS/旋转/锁/预检/写入/备份/还原/GPT/校验逻辑与emmc_gpt.c/emmc_sha256.c未动**；无i18n/UI/OSD改动。
@@ -1259,20 +1266,20 @@ exec...`）；paint_splash仅sway_splash_bg，不写fb0/z4splash；`vt_set_graph
 - **用户实测确认**：用户确认 eMMC 工具英文验过、没问题（Other→eMMC工具实际英文界面）；本批未执行实际写入/备份/还原（破坏性；AIS当前eMMC启动态会被预检拒绝），preview全23状态+真机字体预览0 miss/0 overflow之外，现已有用户实际界面验收。
 - **状态**：基于bb27339，不bump/tag/hotfix；v0.3.7 cf12748/6资产未动；下次正常版本收录。剩余 cardinit 中文README/中文文件名、`ui_about/ui_dirs` C fallback（仅英文文件缺失时）、英文长文审校等；**不建 coreopts_en**——用户确认核心项原文本来就是英文，Batch2A 的 en-US 旁路显示原始英文即可（`i18n.c/coreopts_zh.txt/coreopts.txt` 不改）。
 
-### 未发布（v0.3.7 之后，2026-12-24 深夜）— ARMSX2（PS2）大屏/全屏/手柄设置固化（通用，AIS已恢复配置；实际启动待用户）
+### v0.3.8 内容明细（2026-12-24 深夜）— ARMSX2（PS2）大屏/全屏/手柄设置固化（通用，AIS已恢复配置；实际启动待用户）
 
 - **背景**：`/data` 快照回退使 AIS `PCSX2.ini` 回到首次向导默认（窗口化、无BigPicture、Pad1键盘、Bios=bios）；NGP好配置仍在。用户要求只固化**大屏/全屏/手柄**三项、其它设置不强制，通用非AIS专属。
 - **新增 tracked `system/device/ps2/`**：`PCSX2.ini.template`14,710B/md5`3464144c9c19eec696634c3bbfcf9f24`（=NGP好配置逐字节；Bios到卡、存档/media/roms/SAVES/ps2、zh-CN、SDL-0手柄等；无机器专属密钥）；`ps2-fixed-settings.ini`881B/`3cbfa150…`（只三组：UI StartBigPictureMode/StartFullscreen、EmuCore/GS FullscreenMode、Pad1 Type=DualShock2+全套SDL-0映射）；`ps2-apply-fixed-settings.sh`3,754B/`f6c90e10…`（POSIX sh+awk，只覆盖overlay键，其余键/注释/顺序保留，缺键插对应section、缺段追加、幂等，BusyBox实测）；README.md。**M** `system/device/launchers/run_ps2.sh`→`93f257b0…`/5,856B：每次启动调合并器；ini缺失/`SetupWizardIncomplete=true`/无`StartBigPictureMode`→模板重建；新增`Z4OS_PS2_CONFIG_ONLY=1`仅恢复写回exit0不启动；原Renderer/无卡回退/Vulkan逻辑不变。**M** `tools/release/apps-payload.txt` +3行；apps/emulators/ps2四文件已同步（system==apps；755 helper/run、644 template/overlay）。
 - **验证**：host四场景（AIS默认→changed25 added2其它键保留、NGP无变、StandardVolume55保留三组修复、缺Pad1段追加）；修awk cur跨文件残留在目标首行导致Pad1冲到开头的问题（FNR==1清cur）。AIS真机BusyBox `Z4OS_PS2_CONFIG_ONLY=1`（**未启动ARMSX2**）：默认`dcb17256…`→模板重建`3464144c…`/14,710B，重复幂等；模拟/data回退再恢复成功；自定义StandardVolume55保留；最终AIS ini=3464144c…，armsx2-qt无进程，UI/OSD未动（lang=en-US）。仓库独立验证：模板副本合并changed0 added0 md5不变；强改StartFullscreen=false→恢复模板md5；tracked launcher==apps run.sh；sh -n/check-private/preflight/diff check绿。
 - **未验证/后续**：**未实际启动 ARMSX2**，大屏/全屏画面与真实手柄按键待用户下次开PS2确认；若AIS SDL手柄不是0/映射不同则改overlay。XF/其它机下次payload/部署带三文件。**未bump/未tag**，v0.3.7 cf12748/6资产未动，下次正常版本收录。
 
-### 未发布（v0.3.7 之后，2026-12-24 深夜）— UI English OSD（Sway daemon + z4run PNG + 内嵌音量；AIS 已验）
+### v0.3.8 内容明细（2026-12-24 深夜）— UI English OSD（Sway daemon + z4run PNG + 内嵌音量；AIS 已验）
 
 - **范围**：`z4os-osd.c` osd_en()（env测试>settings.json lang；每次绘制现读→daemon常驻跨UI重启即时切）5 toast→State saved/State loaded/No save state/Save failed/Load failed，音量/亮度→Volume N%/Brightness N%；`z4run.c` run_lang_en() + KMS英文PNG优先 `/apps/frontend/ui/en/<name>.png`（access存在才用，缺则回退中文原图；缓存/尺寸/位置/时长不变）；`input.c`内嵌音量兜底 ui_fmt("Volume %d%%")（正常Sway仍daemon）。新 `frontend/assets/osd-en/` **26 PNG**（5 toast420×84+21音量300×72，样式配色同中文；全644）+README；新 `tools/i18n/gen-osd-en.py` Pillow可复现生成器；M `ui.en-US.txt` +3→**250条/11,414B/md5 728a6a41ed6db1ec6d534e8c12a7eb95**；M i18n README；sync现同步`*.txt`3 + `osd-en/*.png`26=29files；M payload +26 `apps/frontend/ui/en/*.png`。
 - **验证**：250条printf占位符0 mismatch；PNG26张尺寸/权限检查通过；host/cross 0 warnings；Docker host tests（含test_ui_lang）全过；sync--check 29 files OK、check-private/preflight/diff check绿。新二进制：UI `26960a6be0bd6b633fcb3e0a00745c6f`/501,312B、z4run `3e6d325bdef20f8d0a4c5f826f1ea275`/190,304B、z4os-osd `8d6742d9d6b47572595371d70ac5debb`/49,992B；apps三二进制=build-dev、3i18n+26PNG=源。AIS真机English active entries250：z4os-osd --send toast save_ok→日志State saved+截图，no_state→No save state，vol50→Volume50%（settings音量仍30）；host内嵌voltest-en `Volume 50%`；旧中文回退保留，无dropin无D。**用户确认OSD英文显示正常（AIS Sway）**；**KMS回退z4run英文PNG路径未在KMS游戏内实测**（AIS当前Sway，仅代码/交叉编译/资源/路径/strings验证）；建议之后KMS游戏时验一次。NGP/XF未部署。
 - **状态**：基于9c6d0fe，不bump/不tag/不hotfix，v0.3.7 cf12748/6资产未动；下次正常版本前仍有英文长文法务审校等独立项。
 
-### 未发布（v0.3.7 之后，2026-12-24 深夜）— UI English 多语言 Batch2B（Files / Wi-Fi / About+Dirs 长文；AIS 已验）
+### v0.3.8 内容明细（2026-12-24 深夜）— UI English 多语言 Batch2B（Files / Wi-Fi / About+Dirs 长文；AIS 已验）
 
 - **范围**：`ui_files.c` 41条文件管理字符串、`ui_wifi.c`+`wifi.c`+`action.c` Wi-Fi弹窗/扫描/连接/密码/离线提示、`ui_about.c`/`ui_dirs.c` 英文长文加载+标题hint；M `ui.en-US.txt` **249条/11,264B/md5 6396504ebb4043ac30562832c67c027d**；M README/sync脚本（现在同步 `*.txt` 3文件）/payload（+about、dirs 两个路径）；**新** `about.en-US.txt` 60行/2,892B/`a0969e75…`、`dirs.en-US.txt` 50行/1,875B/`b8678c69…`。**未做**：OSD（后来已由aeeff82补齐）、eMMC内部（后来已由c48a017补齐）、cardinit中文README/文件名等；NGP/XF未部署。
 - **安全/语义**：文件管理只译显示，`items[]`/`FM_DIRS`/路径不改；Wi-Fi SSID/密码不译，协议 token `开关`/`开` 未动，`wifi_msg` 128B截断安全；`ui_fmt` 249条占位符顺序0 mismatch；about/dirs英文UTF-8无BOM/LF/无tab、最大92B/行≤110B，about60行(5页)/dirs50行(4页)与中文页数同；en优先读 `/apps/assets/i18n/{about,dirs}.en-US.txt`，缺则回退中文源文件；C fallback仍中文。
@@ -1280,7 +1287,7 @@ exec...`）；paint_splash仅sway_splash_bg，不写fb0/z4splash；`vt_set_graph
 - **验证**：host/cross0 warning；Docker host tests（含SAN）全过；sync--check OK 3files；check-private/preflight/diff check绿；AIS English active entries=249、UI **4516d42258f39bab7b326a441464e457/501,312B**（旧2A5775347c）；payload apps三文件=源：ui6396504e/abouta0969e75/dirsb8678c69；AIS截图 Files/Wi-Fi真扫(Networks found:3、SSID原文、Encrypted)/About/Dirs English。无dropin无D，AIS English；未打新包。
 - **状态**：基于8f67265（v91已入）；不bump/不tag/不hotfix；v0.3.7 cf12748/6资产未动；下次正常版本前仍需法务审校英文长文。
 
-### 未发布（v0.3.7 之后，2026-12-24 夜）— 系统 v91：AIS 开机震动 GPIO 修复 + Windows dtbselect.exe
+### v0.3.8 内容明细（2026-12-24 夜）— 系统 v91：AIS 开机震动 GPIO 修复 + Windows dtbselect.exe
 
 - **交接包**：`z4os-system-20261224-v91.tar.gz` **2,578,748B / 397条目 / SHA-256 1655b9d341933e9285097e994bad9bac18ba69fb0adc78befef79dc8da352a95**，基底 `1c24eb9`，preflight全过、不碰未提交i18n WIP、无wpa.conf仅wpa.conf.example。相对1c24eb9的system/精确MOD2+ADD2；包外层另含kernel-dts-v91参考文件3个（不入repo system）。
 - **initramfs init**：开机震动GPIO缺省15（NGP45H原行为）；读DT属性 `/proc/device-tree/z4os-boot-moto-line`（大端cell：`od -An -tx1`→`00000067`→`$((0x67))=103`），有则用103（AIS/XF55H，gpio3_7）；`trap`改用运行期`$GPIO`，避免退出震动不停。AIS真机实测震动下（DTB→103），NGP45H实测（新initramfs无属性→15）；两者均已推/boot。initramfs md5 `c0e4fbefc5882d5692c22cc18d1df4b2`；DTB md5 AIS `f2df8e77…`、XF `04ec2e01…`（XF未推，用户暂缓）；v90 rootfs未改（只动initramfs/dtb/文件）。
@@ -1288,14 +1295,14 @@ exec...`）；paint_splash仅sway_splash_bg，不写fb0/z4splash；`vt_set_graph
 - **内核DTS（外部源，不在repo system）**：AIS/XF55H DTS根节点加 `z4os-boot-moto-line = <103>;`，NGP45H不加。**重建注意/后续已解决**：系统侧后续将内核树新 DTS 同步回独立仓库 `src/dts`（commit `56f3e02`，next分支；AIS/XF55H/NGP45H三份，cmp与内核树一致），`20-kernel.sh` 的拷贝已变 no-op，不会再丢 `z4os-boot-moto-line`/OPP/音频/XF DSI修复。该独立仓库不在本repo内；repo只跟踪`system/dts/fix-board-dts.py`，不跟踪kernel DTS源。
 - **状态**：本批独立于前端i18n Batch2B WIP；只合system/ + docs。未bump/未tag/未上传，v0.3.7 cf12748/6资产未动；v91是否发布待后续正常版本/用户决定。
 
-### 未发布（v0.3.7 之后，2026-12-24 深夜）— UI English 多语言 Batch2A（模拟器/核心设置壳、OSK、Viewer、InputTest；AIS 已验）
+### v0.3.8 内容明细（2026-12-24 深夜）— UI English 多语言 Batch2A（模拟器/核心设置壳、OSK、Viewer、InputTest；AIS 已验）
 
 - **范围**：在 Batch1 基线上补 UI 英文：`display.c` 32个宿主显示标签/值（@scale/@filter/@overlay/@alpha/@afill/@asamp/@asave/@state/@swapab/@swapxy/@stick/@hotkey；**仅展示层 ui_tr，存储 token/JSON不变**）；`ui_emu.c` 模拟器页头（Emulator Settings/Arcade）、核心设置壳（`%s Settings`、`%d items · Common/Core settings`、hint、空态、toasts）；**en-US 时 zh_key()/zh_val() 旁路→核心项显示英文原文**（`fbneo-allow-patched-romsets enabled`），zh-CN保持原行为，`i18n.c/coreopts_zh`未动；`input.c`核心视图X切换/长按电源toast（内嵌音量OSD未动仍中文）；`ui_inputtest.c`7条（Controller Test等）；`ui_viewer.c`9条（Reading/Image/Line/像素/提示，用户文本不译）；`osk.c`键名 Del/Done/Space（数组/out token未改）。**2B未做**：Files、Wi-Fi弹窗、About/Dirs长文、OSD（z4os-osd/z4run PNG/内嵌音量）、eMMC内部（后来均已补齐）；不需要 coreopts_en（核心项原文英文，本批仅旁路zh词典）；NGP/XF未部署。
 - **文件**：7 tracked M：display.c/input.c/osk.c/ui_emu.c/ui_inputtest.c/ui_viewer.c/assets/i18n/ui.en-US.txt；词典 **185条/8,134B/md5 13d126db41e3b365fb7e4260ae0149bc**（+69行）。ignored payload 已同步：apps/frontend/z4os-ui `5775347c0860d8e39584c11518776ad7`/501,312B（旧Batch1 fc7898同大小，代码替换）；apps/assets/i18n/ui.en-US.txt `13d126db…`；cmp=YES；未打新包。
 - **验证**：host/cross 0 warnings；Docker host build/unit全部通过；catalog185条 printf占位符顺序/类型0 mismatch；sync--check/check-private/preflight/diff check绿。AIS真机 English（ui3713, lang=en-US, active=en-US entries=185）截图 `ais-i18n-b2a-{home,emu,osk,core}-en.png`：Emulators/OSK(Del/Done/Space,38 total,游戏名保留)/Core视图 `Arcade Settings`、`30 items · Core settings`、`fbneo-allow-patched-romsets enabled` 原文；dropin已撤，无D；两次整机重启是系统侧推新底层+用户手动重启（此前中文是旧设置态非持久化bug）。
 - **未发布**：基于 d65b760，仅提交 main；**v0.3.7 tag cf12748/6资产未动，不bump/不hotfix**；下次正常版本收录。Batch2B待用户反馈继续。
 
-### 未发布（v0.3.7 之后，2026-12-24 深夜）— UI English 多语言 Batch1（AIS 已上线；其它机后续）
+### v0.3.8 内容明细（2026-12-24 深夜）— UI English 多语言 Batch1（AIS 已上线；其它机后续）
 
 - **范围**：用户“开搞，先以 AIS 为主，其他机子后面再说”；Batch1 纵向切片：独立 UI 词典 `ui_lang`、设置→系统→语言 next-launch、HUD/设置/其他/系统信息/电源/空卡/空态/toast/首页/游戏/搜索基础/软件标题英文化；**不包含**核心设置/模拟器页、文件管理、Wi-Fi 弹窗、关于/目录帮助长文、OSD、eMMC内部、输入测试等 Batch2。与 `i18n.c/coreopts_zh` 独立，未改 `display.c`/`ui_emu.c`。
 - **新增 tracked**：`frontend/include/ui_lang.h`、`frontend/src/ui_lang.c`、`frontend/assets/i18n/ui.en-US.txt`（128条/5,714B/md5 `45edebf6bef15580efacd1a6200dd9a6`）、`frontend/assets/i18n/README.md`、`frontend/tests/unit/test_ui_lang.c`、`tools/i18n/sync-to-apps.sh`。改24文件（Makefile/state/lang settings/action/app/ui_*等），payload加 `apps/assets/i18n/ui.en-US.txt`。`Z4OS_SETCAT` 调试仅配合 `Z4OS_OVERLAY`。
@@ -1303,7 +1310,7 @@ exec...`）；paint_splash仅sway_splash_bg，不写fb0/z4splash；`vt_set_graph
 - **验证**：host Docker build/tests+SAN全过（含 test_ui_lang）；catalog 128条 printf 占位符顺序/类型核对0 mismatch；sync--check OK；check-private/preflight/diff check全绿；cross `make dev` 0 warnings，新UI **fc7898f4778c77e5e15d1f20f28d527b / 501,312B**（旧v0.3.7 UI89bde26e…/492,544B）；AIS真机默认中文→临时uinput真实A切英文→lang="en-US"重启active=en-US→往返切回再切英正常（Home真实38游戏/Other/Sysinfo/Settings english截图）；AIS当前English。NGP/XF未部署（用户后续）。
 - **未发布状态**：本批仅工作树→提交 main，**v0.3.7 tag cf12748/6资产未动，不bump/不hotfix**；下部工作树 `apps/frontend/z4os-ui` 尚为旧89bde（AIS从build-dev部署fc7898），下次正常版本打包前必须同步新UI+catalog/README。Batch2待用户反馈继续。
 
-### 未发布（v0.3.7 之后，2026-12-24 晚）— eMMC 工具 KMS 旋转修复（XF55H）
+### v0.3.8 内容明细（2026-12-24 晚）— eMMC 工具 KMS 旋转修复（XF55H）
 
 - **背景**：eMMC 工具是当前唯一的真 KMS 独占路径（`system=emmc && needs=kms`）；KMSDRM 无 sway transform，XF55H native 720×1280、rotation=90 时工具界面侧倒。SDL2 kmsdrm 无 rotation、RK3562 VOP2 无 ROTATE_90/270、ST7703 无 MV → 应用层旋转。
 - **改动**：`tools/emmc-install/src/z4os_emmc_install.c`（仅显示层，+125/−4）：读 `/run/z4os/platform.json` 的 `screen.rotation/native_w/native_h`；90/270 时窗口用 native 尺寸（XF 720×1280），UI 仍按1024×768绘入 render-target texture，`present` 以 `SDL_RenderCopyEx(angle=rotation)` 输出；0/180 支持，0=旧直绘，缺/非法→0；`--check/--preview/--help` 不旋转；`Z4OS_EMMC_SHOT` 仍读未旋转target；evdev手柄输入不受影响。README补KMS旋转章节。写入/回读/GPT/备份/还原逻辑未动。`run.sh 04ab7067…` 未变。
