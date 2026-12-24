@@ -1209,6 +1209,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.7 之后，2026-12-24 深夜）— ARMSX2（PS2）大屏/全屏/手柄设置固化（通用，AIS已恢复配置；实际启动待用户）
+
+- **背景**：`/data` 快照回退使 AIS `PCSX2.ini` 回到首次向导默认（窗口化、无BigPicture、Pad1键盘、Bios=bios）；NGP好配置仍在。用户要求只固化**大屏/全屏/手柄**三项、其它设置不强制，通用非AIS专属。
+- **新增 tracked `system/device/ps2/`**：`PCSX2.ini.template`14,710B/md5`3464144c9c19eec696634c3bbfcf9f24`（=NGP好配置逐字节；Bios到卡、存档/media/roms/SAVES/ps2、zh-CN、SDL-0手柄等；无机器专属密钥）；`ps2-fixed-settings.ini`881B/`3cbfa150…`（只三组：UI StartBigPictureMode/StartFullscreen、EmuCore/GS FullscreenMode、Pad1 Type=DualShock2+全套SDL-0映射）；`ps2-apply-fixed-settings.sh`3,754B/`f6c90e10…`（POSIX sh+awk，只覆盖overlay键，其余键/注释/顺序保留，缺键插对应section、缺段追加、幂等，BusyBox实测）；README.md。**M** `system/device/launchers/run_ps2.sh`→`93f257b0…`/5,856B：每次启动调合并器；ini缺失/`SetupWizardIncomplete=true`/无`StartBigPictureMode`→模板重建；新增`Z4OS_PS2_CONFIG_ONLY=1`仅恢复写回exit0不启动；原Renderer/无卡回退/Vulkan逻辑不变。**M** `tools/release/apps-payload.txt` +3行；apps/emulators/ps2四文件已同步（system==apps；755 helper/run、644 template/overlay）。
+- **验证**：host四场景（AIS默认→changed25 added2其它键保留、NGP无变、StandardVolume55保留三组修复、缺Pad1段追加）；修awk cur跨文件残留在目标首行导致Pad1冲到开头的问题（FNR==1清cur）。AIS真机BusyBox `Z4OS_PS2_CONFIG_ONLY=1`（**未启动ARMSX2**）：默认`dcb17256…`→模板重建`3464144c…`/14,710B，重复幂等；模拟/data回退再恢复成功；自定义StandardVolume55保留；最终AIS ini=3464144c…，armsx2-qt无进程，UI/OSD未动（lang=en-US）。仓库独立验证：模板副本合并changed0 added0 md5不变；强改StartFullscreen=false→恢复模板md5；tracked launcher==apps run.sh；sh -n/check-private/preflight/diff check绿。
+- **未验证/后续**：**未实际启动 ARMSX2**，大屏/全屏画面与真实手柄按键待用户下次开PS2确认；若AIS SDL手柄不是0/映射不同则改overlay。XF/其它机下次payload/部署带三文件。**未bump/未tag**，v0.3.7 cf12748/6资产未动，下次正常版本收录。
+
 ### 未发布（v0.3.7 之后，2026-12-24 深夜）— UI English OSD（Sway daemon + z4run PNG + 内嵌音量；AIS 已验）
 
 - **范围**：`z4os-osd.c` osd_en()（env测试>settings.json lang；每次绘制现读→daemon常驻跨UI重启即时切）5 toast→State saved/State loaded/No save state/Save failed/Load failed，音量/亮度→Volume N%/Brightness N%；`z4run.c` run_lang_en() + KMS英文PNG优先 `/apps/frontend/ui/en/<name>.png`（access存在才用，缺则回退中文原图；缓存/尺寸/位置/时长不变）；`input.c`内嵌音量兜底 ui_fmt("Volume %d%%")（正常Sway仍daemon）。新 `frontend/assets/osd-en/` **26 PNG**（5 toast420×84+21音量300×72，样式配色同中文；全644）+README；新 `tools/i18n/gen-osd-en.py` Pillow可复现生成器；M `ui.en-US.txt` +3→**250条/11,414B/md5 728a6a41ed6db1ec6d534e8c12a7eb95**；M i18n README；sync现同步`*.txt`3 + `osd-en/*.png`26=29files；M payload +26 `apps/frontend/ui/en/*.png`。

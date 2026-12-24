@@ -56,6 +56,27 @@ fi
 # 图形后端：**不强制写 ini**，尊重用户在 ARMSX2 设置里的选择（自动/Vulkan/GLES）。
 # 只有显式设置 Z4OS_PS2_RENDERER=14|12 时才覆盖（调试/救急用）。
 INI="$HOME_DIR/.config/ARMSX2/inis/PCSX2.ini"
+
+# --- Z4OS 固化：大屏 / 全屏 / 手柄（每次启动写回；/data 回退也不丢） ---
+# 模板/overlay/合并器在 /apps/emulators/ps2/（payload 携带）。其他设置不强制。
+PS2_TPL="$BASE/PCSX2.ini.template"
+PS2_OV="$BASE/ps2-fixed-settings.ini"
+PS2_FIX="$BASE/ps2-apply-fixed-settings.sh"
+PS2_NEED_TPL=0
+[ -s "$INI" ] || PS2_NEED_TPL=1
+if [ "$PS2_NEED_TPL" = 0 ]; then
+    grep -q '^SetupWizardIncomplete = true' "$INI" 2>/dev/null && PS2_NEED_TPL=1
+    grep -q '^StartBigPictureMode' "$INI" 2>/dev/null || PS2_NEED_TPL=1
+fi
+if [ "$PS2_NEED_TPL" = 1 ] && [ -f "$PS2_TPL" ]; then
+    mkdir -p "$(dirname "$INI")" 2>/dev/null
+    cp -f "$PS2_TPL" "$INI" && chmod 600 "$INI" 2>/dev/null
+    echo "ps2: PCSX2.ini 缺失/被重置，已恢复固化模板（大屏/全屏/手柄；Bios 到卡）"
+fi
+if [ -f "$INI" ] && [ -f "$PS2_FIX" ]; then
+    sh "$PS2_FIX" "$INI" "$PS2_OV" || echo "ps2: 固化项写回失败（继续启动）" >&2
+fi
+
 if [ -f "$INI" ] && [ -n "${Z4OS_PS2_RENDERER:-}" ]; then
     sed -i -E "s/^Renderer[[:space:]]*=.*/Renderer = ${Z4OS_PS2_RENDERER}/" "$INI"
     echo "ps2: Renderer 被 Z4OS_PS2_RENDERER 覆盖为 ${Z4OS_PS2_RENDERER}"
@@ -82,6 +103,10 @@ else
     sed -i 's|^Savestates = .*|Savestates = sstates|' "$INI" 2>/dev/null
 fi
 echo "ps2: game=${GAME:-<界面>} qt=${QT_QPA_PLATFORM} vk=${VK_MODE}"
+if [ "${Z4OS_PS2_CONFIG_ONLY:-}" = "1" ]; then
+    echo "ps2: Z4OS_PS2_CONFIG_ONLY=1 → 配置已恢复/写回，跳过启动"
+    exit 0
+fi
 if [ -n "$GAME" ]; then
     $RUN /apps/frontend/z4watch "$ROOT/AppRun" -batch -fastboot "$GAME"
 else

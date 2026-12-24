@@ -1920,11 +1920,14 @@ apps/emulators/portmaster/runtime/lib/python3.13/zoneinfo/__init__.pyc
 apps/emulators/portmaster/runtime/lib/python3.13/zoneinfo/_common.pyc
 apps/emulators/portmaster/runtime/lib/python3.13/zoneinfo/_tzpath.pyc
 apps/emulators/portmaster/runtime/lib/python3.13/zoneinfo/_zoneinfo.pyc
+apps/emulators/ps2/PCSX2.ini.template
 apps/emulators/ps2/malisx2/0.7.0/MANIFEST.json
 apps/emulators/ps2/malisx2/0.7.0/SHA256SUMS
 apps/emulators/ps2/malisx2/0.7.0/libvulkan_malisx2.so
 apps/emulators/ps2/malisx2/0.7.0/malisx2_icd.aarch64.json
 apps/emulators/ps2/malisx2/0.7.0/run-with-malisx2.sh
+apps/emulators/ps2/ps2-apply-fixed-settings.sh
+apps/emulators/ps2/ps2-fixed-settings.ini
 apps/emulators/ps2/run.sh
 apps/emulators/ps2/squashfs-root/.DirIcon
 apps/emulators/ps2/squashfs-root/ARMSX2.png
