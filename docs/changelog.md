@@ -1209,6 +1209,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.7 之后，2026-12-25 凌晨）— 系统 v92：同 Sway 会话复用（消除 UI↔游戏重建的 ~0.85s 空窗）
+
+- **交接包**：`z4os-system-20261225-v92.tar.gz` **2,583,980B / 398条目 / SHA-256 4f25ddcc412d070dc84c4e79283501e2b08baa6d7cecbb1d99dcca4aa3578a2c**，基底 main `7483ca2`；相对 `7483ca2` 的 system/ **仅MOD1** `system/board/z4os/scripts/z4os-frontend-supervisor.sh`；临时preflight6/6、无wpa.conf/无链接。tar内该文件为644，仓库合入时恢复755（内容不变）。
+- **改动**：`run_sway` rc=200 不再stop_sway，log `mode=sway 前端让出 rc=200（保留 sway 会话）`；`start_sway` 若SWAY_PID存活直接复用（已清SWAY_PID/WL才重建）；`play_in_stack sway` 结束不stop_sway、已有Sway时跳过wait_card0_free；目标栈非sway（eMMC kms）且Sway保留→先stop_sway；主循环 MODE≠sway / fallback UI →先stop_sway。RC0正常退出/异常仍按原逻辑stop并重启。docs/display-stack同步（含wrapper首帧bg说明）。
+- **真机证据（前端30fps z4grab2）**：AIS v92 DC/Flycast：Sway PIDs1674/1683全程不变、`前端让出 rc=200（保留 sway 会话）`、nofb=0；UI→splash连续1.43–7.17s，原0.85s NOFB空窗消失→0.47s Flycast窗口自身黑（plane59 FB黑非NOFB）→SEGA内容；回UI同Sway无黑/PIDs不变。NGP45H v92 PortMaster同Sway：PIDs1802/1793不变、nofb=0；APPS→splash1.53–7.13s连续→0.60s PortMaster窗口自身黑（FB黑非NOFB）→PortMaster；回UI同Sway。eMMC→kms：日志`目标栈 kms：停止保留的 sway 会话`→KMS正常→SIGTERM rc130退出→新Sway/UI恢复、OSD存活、无DRM抢占（B键物理返回已知次要待验）。设备：AIS eMMC、NGP TF均已推v92 rootfs md5 ea83f2e4…→supervisor6af27099…、mode sway；XF未动；无整包镜像。
+- **剩余/状态**：应用窗口自身黑0.47s/0.60s（非Sway，系统侧先接受）；游戏内splash回跳（应用窗口unmap）；eMMC B键物理返回次要。v92为未发布WIP，合入main后未bump/tag；v0.3.7 cf12748/6资产未动；XF暂缓。
+
 ### 未发布（v0.3.7 之后，2026-12-25 凌晨）— Sway 过渡图第三轮（30fps录屏定位·最小过渡最终版）
 
 - **录屏定位**：设备ffmpeg仅kmsgrab跨DRM plane重建会断，自写30fps `z4grab2`（workspace emmc-work，逐帧短开card0、动态active plane→PRIME mmap→NOFB，open后drmDropMaster避免抢master制造假黑帧）。视频 `ais-clean-baseline-30fps.mp4` / `ais-minimal-transition-30fps.mp4`，联系表 ais-clean2/min2。

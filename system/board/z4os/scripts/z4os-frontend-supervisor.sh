@@ -127,6 +127,11 @@ SWAY_PID=""
 SWAY_WL=""
 
 start_sway() {
+    # 2026-12-25: 同一 sway 会话复用（UI↔游戏不重建合成器，消除 ~0.85s 无 plane 黑窗）
+    if [ -n "${SWAY_PID:-}" ] && kill -0 "$SWAY_PID" 2>/dev/null; then
+        return 0
+    fi
+    SWAY_PID=""; SWAY_WL=""
     wait_card0_free || log "card0 仍被占用，尝试继续"
     rm -f /run/z4os/wayland-* /run/z4os/wayland-*.lock 2>/dev/null
     SWAY_WL=""
@@ -186,6 +191,12 @@ play_in_stack() {
     st="$1"
     GCMD="$Z4OS_RUN_GAME /data/config/launch.json"
 
+    # 2026-12-25: 目标栈不是 sway（如 eMMC 工具走 kms）→ 先停保留的 sway 会话
+    if [ "$st" != sway ] && [ -n "${SWAY_PID:-}" ] && kill -0 "$SWAY_PID" 2>/dev/null; then
+        log "目标栈 $st：停止保留的 sway 会话"
+        stop_sway
+    fi
+
     # ── 选 Mali 用户态驱动（每应用可不同）──
     GPUVER=$(read_gpu)
     if [ -n "$GPUVER" ]; then
@@ -203,7 +214,11 @@ play_in_stack() {
     case "$st" in x11) st=weston ;; esac
     export Z4OS_STACK="$st"
     export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/z4os}"
-    wait_card0_free || log "card0 仍被占用，尝试继续"
+    if [ "$st" = sway ] && [ -n "${SWAY_PID:-}" ] && kill -0 "$SWAY_PID" 2>/dev/null; then
+        :  # 复用已有 sway 会话；card0 由 sway 持有是正常的，不等它释放
+    else
+        wait_card0_free || log "card0 仍被占用，尝试继续"
+    fi
     case "$st" in
       sway)
         log "栈=sway（XF55H 合成器：transform + XWayland）"
@@ -211,7 +226,7 @@ play_in_stack() {
         WAYLAND_DISPLAY="${SWAY_WL:-wayland-0}" /usr/bin/z4os-gamma.sh apply >/dev/null 2>&1 &
         WAYLAND_DISPLAY="${SWAY_WL:-wayland-0}" DISPLAY=:0 SDL_VIDEODRIVER=wayland sh -c "$GCMD"
         RC=$?
-        stop_sway
+        # 2026-12-25: 不 stop_sway —— 同会话回 UI（下一轮 run_sway 复用）
         return $RC
         ;;
       kms)
@@ -276,6 +291,11 @@ run_sway() {
     WAYLAND_DISPLAY="${SWAY_WL:-wayland-0}" /usr/bin/z4os-gamma.sh apply >/dev/null 2>&1 &
     WAYLAND_DISPLAY="${SWAY_WL:-wayland-0}" DISPLAY=:0 SDL_VIDEODRIVER=wayland sh -c "$1"
     RC=$?
+    if [ "$RC" -eq 200 ]; then
+        # 2026-12-25: 让出给游戏 —— 保留 sway 会话（同会话跑游戏，避免重建 ~0.85s 黑窗）
+        log "mode=sway 前端让出 rc=200（保留 sway 会话）"
+        return $RC
+    fi
     log "mode=sway 前端退出 rc=$RC，关闭 sway"
     stop_sway
     return $RC
@@ -335,6 +355,11 @@ while :; do
     rotate
     MODE=$(read_mode)
     [ "${force_kms:-0}" = 1 ] && MODE=kmsdrm   # 2026-12-24: 写 mode 失败时本进程内存回退
+    # 2026-12-25: 模式不再是 sway 时，停掉保留的 sway 会话（避免和 kms/cage 抢 DRM）
+    if [ "$MODE" != sway ] && [ -n "${SWAY_PID:-}" ] && kill -0 "$SWAY_PID" 2>/dev/null; then
+        log "mode=$MODE：停止保留的 sway 会话"
+        stop_sway
+    fi
     CMD=$(read_cmd)
 
     # 没有可用前端（未配置 / 不存在 / 不可执行）→ 用内置兜底 UI，
@@ -359,6 +384,7 @@ while :; do
         MODE_SAVED=$MODE
         MODE=kmsdrm
         [ "$MODE_SAVED" = "kmsdrm" ] || log "兜底 UI 改用 kmsdrm 渲染（原模式 $MODE_SAVED，合成器依赖不满足）"
+        if [ -n "${SWAY_PID:-}" ] && kill -0 "$SWAY_PID" 2>/dev/null; then stop_sway; fi
     fi
 
     run_t0=$(date +%s)

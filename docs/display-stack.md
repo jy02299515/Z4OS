@@ -27,8 +27,8 @@
 
 | 组件 | 当前职责 |
 |---|---|
-| `z4os-frontend-supervisor.sh` | 读 `/data/config/frontend.mode`。`sway` 时走 `run_sway`/`play_in_stack sway`；先起 Sway 并等输出就绪，再以 `WAYLAND_DISPLAY=<实际 wayland-N>`、`SDL_VIDEODRIVER=wayland`、`Z4OS_STACK=sway` 启动 UI/游戏。退出时关 Sway 并清理 socket/lock。`read_needs()` 在 sway 模式下常规 launch 统一返回 `sway`，避免游戏再抢 DRM；**唯一特例**：`system=="emmc" && needs=="kms"` 的 eMMC 工具放行 KMS（调用前 sway 已停，退出后恢复 sway）。其它模式仍按 `needs`/模式分派。 |
-| `/usr/bin/z4os-sway` | Sway 启动 wrapper：默认 `XDG_RUNTIME_DIR=/run/z4os`、`WLR_NO_HARDWARE_CURSORS=1`，启动 Sway 前清 `WAYLAND_DISPLAY/WAYLAND_SOCKET` 防嵌套后端；读 DTB rotation 生成 `/run/z4os/sway-z4os.conf`，必要时追加 `output DSI-1 transform <ROT>`，再 `exec /usr/bin/sway -c ...`。 |
+| `z4os-frontend-supervisor.sh` | 读 `/data/config/frontend.mode`。`sway` 时走 `run_sway`/`play_in_stack sway`；先起 Sway 并等输出就绪，再以 `WAYLAND_DISPLAY=<实际 wayland-N>`、`SDL_VIDEODRIVER=wayland`、`Z4OS_STACK=sway` 启动 UI/游戏。**v92 起同 Sway 会话复用**：UI 以 rc=200 让出后不再停 Sway；`start_sway` 若 `SWAY_PID` 存活直接复用，游戏结束回 UI 也在同一 Sway 内，避免每次 UI↔游戏重建 Sway 的约0.85s无plane空窗。前端 rc=0 正常退出/非 sway 模式/兜底 UI 或目标栈为 eMMC KMS 时才停 Sway 并清理 socket/lock（eMMC 工具结束后下一轮重建 Sway）。`read_needs()` 在 sway 模式下常规 launch 统一返回 `sway`，避免游戏再抢 DRM；**唯一特例**：`system=="emmc" && needs=="kms"` 的 eMMC 工具放行 KMS。其它模式仍按 `needs`/模式分派。 |
+| `/usr/bin/z4os-sway` | Sway 启动 wrapper：默认 `XDG_RUNTIME_DIR=/run/z4os`、`WLR_NO_HARDWARE_CURSORS=1`，启动 Sway 前清 `WAYLAND_DISPLAY/WAYLAND_SOCKET` 防嵌套后端；读 DTB rotation 生成 `/run/z4os/sway-z4os.conf`，必要时追加 `output DSI-1 transform <ROT>`；若 `/apps/emulators/splash.png` 可读则追加 `output * bg /apps/emulators/splash.png fit` 让会话首帧即带过渡背景，再 `exec /usr/bin/sway -c ...`。 |
 | `/etc/sway/z4os.conf` | 最小 kiosk 配置：`xwayland enable`、无 border、无 bar/swaybg、Wayland(app_id) 与 XWayland(class) 窗口全屏；不写 `exec`（由 supervisor 启客户端）。不写死 transform。 |
 | `z4os-ui` | C + SDL2 kiosk 前端；Sway 下 Wayland/OpenGL ES 2。音量自绘在 daemon 可用时抑制，KMSDRM 等直连模式保留旧内嵌 OSD。 |
 | `z4run` | libretro 宿主；Sway 下 Wayland 客户端；音量与即时存读档提示用统一 OSD daemon，失败保留 PNG 回退。 |
