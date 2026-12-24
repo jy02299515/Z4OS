@@ -16,7 +16,7 @@ esac
 
 rc=0
 n=0
-for f in "$SRC"/ui.*.txt; do
+for f in "$SRC"/*.txt; do
   [ -f "$f" ] || continue
   b=$(basename "$f")
   n=$((n + 1))
@@ -31,8 +31,8 @@ for f in "$SRC"/ui.*.txt; do
       if ! cmp -s "$f" "$DST/$b"; then cp -f "$f" "$DST/$b"; echo "synced $b"; else echo "unchanged $b"; fi ;;
   esac
 done
-if [ "$n" -eq 0 ]; then echo "no ui.*.txt catalogs in $SRC" >&2; exit 1; fi
+if [ "$n" -eq 0 ]; then echo "no i18n *.txt assets in $SRC" >&2; exit 1; fi
 if [ "$MODE" = "--check" ]; then
-  if [ "$rc" -eq 0 ]; then echo "i18n sync check OK ($n catalogs)"; else echo "i18n sync check FAILED" >&2; fi
+  if [ "$rc" -eq 0 ]; then echo "i18n sync check OK ($n files)"; else echo "i18n sync check FAILED" >&2; fi
 fi
 exit "$rc"

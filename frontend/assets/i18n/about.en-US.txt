@@ -1,0 +1,60 @@
+Z4OS 0.3.7
+================================================
+
+This frontend is the graphical interface for Z4OS and is responsible for
+launching games, emulators, and software.
+It contains no game ROMs, BIOS files, or console firmware; users prepare
+these files themselves on their own devices, and they are stored only on
+the user's memory card.
+
+Open-Source Licenses
+------------------------------------------------
+· Project code: GPL-3.0 (full text in the repository's LICENSE file)
+· Frontend third-party components: SDL2 / SDL2_ttf (zlib), stb_image /
+  stb_image_write (MIT / Public Domain), libdrm (MIT),
+  WenQuanYi Zen Hei (GPLv2 + font embedding exception),
+  DejaVu (Bitstream Vera)
+· Complete third-party list, full license texts, and corresponding source code and patches:
+  see legal/THIRD-PARTY-NOTICES.md and legal/SOURCE-OFFER.md in the
+  source repository
+
+Emulators and Cores (provided with the distribution payload, each under its own license)
+------------------------------------------------
+· Emulators: PPSSPP, ARMSX2 (GPL-3.0), Dolphin, DSperate, Ruffle,
+  Ren'Py, KrKr2, ONScripter, PortMaster, Azahar / Flycast / Ymir
+  (AppImage, GPL), and others
+· libretro cores: FBNeo, FCEUmm, Gambatte, Genesis Plus GX, mGBA, mkxp-z,
+  Mupen64Plus-Next, PCSX-ReARMed, Snes9x, and others
+· Note: FBNeo, Genesis Plus GX, Snes9x, and others are licensed under
+  non-commercial licenses and are for non-commercial use only
+· All emulator binaries are provided with the distribution payload at
+  /apps/emulators; you do not need to supply any additional AppImages
+  yourself (except for Ports apps such as wiliwili)
+· Component versions, licenses, and source origins: see legal/COMPONENT-MANIFEST.tsv
+
+Proprietary Vendor Binaries
+------------------------------------------------
+The system image includes GPU user-space drivers (Mali) and some vendor
+firmware. These are proprietary vendor binaries and are not covered by
+this project's open-source licenses; this repository does not include
+the system image.
+
+Trademark Notice
+------------------------------------------------
+Names and marks such as PlayStation, Nintendo, and SEGA are trademarks
+of their respective owners. This project is not affiliated with the above
+companies; these names are used only to describe compatibility, and no
+official logos or assets of these companies are used.
+
+Asset Notice
+------------------------------------------------
+The emulator icons and no-cover placeholder images were all created by this
+project (AI-assisted generation followed by manual adjustment) and contain
+no characters, logos, or recognizable elements from any existing work.
+
+Saves and Cheats
+------------------------------------------------
+Game saves and cheat databases are prepared by users themselves and are
+not distributed with this project.
+
+English translation for convenience; the Chinese original prevails.

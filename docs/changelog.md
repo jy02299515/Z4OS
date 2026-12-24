@@ -1209,6 +1209,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.7 之后，2026-12-24 深夜）— UI English 多语言 Batch2B（Files / Wi-Fi / About+Dirs 长文；AIS 已验）
+
+- **范围**：`ui_files.c` 41条文件管理字符串、`ui_wifi.c`+`wifi.c`+`action.c` Wi-Fi弹窗/扫描/连接/密码/离线提示、`ui_about.c`/`ui_dirs.c` 英文长文加载+标题hint；M `ui.en-US.txt` **249条/11,264B/md5 6396504ebb4043ac30562832c67c027d**；M README/sync脚本（现在同步 `*.txt` 3文件）/payload（+about、dirs 两个路径）；**新** `about.en-US.txt` 60行/2,892B/`a0969e75…`、`dirs.en-US.txt` 50行/1,875B/`b8678c69…`。**未做**：OSD（内嵌音量、z4os-osd、z4run PNG）、eMMC内部、coreopts_en、cardinit中文README/文件名等；NGP/XF未部署。
+- **安全/语义**：文件管理只译显示，`items[]`/`FM_DIRS`/路径不改；Wi-Fi SSID/密码不译，协议 token `开关`/`开` 未动，`wifi_msg` 128B截断安全；`ui_fmt` 249条占位符顺序0 mismatch；about/dirs英文UTF-8无BOM/LF/无tab、最大92B/行≤110B，about60行(5页)/dirs50行(4页)与中文页数同；en优先读 `/apps/assets/i18n/{about,dirs}.en-US.txt`，缺则回退中文源文件；C fallback仍中文。
+- **法务/owner 审校未完成（重点）**：英文长文为便利译文草稿，about文末加 `English translation for convenience; the Chinese original prevails.`，中文原文为准。需审校项目包括 non-commercial “and others”、发行载荷/distribution payload、Trademark/Asset Notice 措辞、字体名 WenQuanYi Zen Hei、免责声明可访问性、about “项目代码”与README“代码与原创素材”口径差异，dirs的 `Emulator firmware`/`Ports Games`/`Same name as the ROM` 等。法务/owner 定稿前不应把这些英文长文当成最终法律文本发布。
+- **验证**：host/cross0 warning；Docker host tests（含SAN）全过；sync--check OK 3files；check-private/preflight/diff check绿；AIS English active entries=249、UI **4516d42258f39bab7b326a441464e457/501,312B**（旧2A5775347c）；payload apps三文件=源：ui6396504e/abouta0969e75/dirsb8678c69；AIS截图 Files/Wi-Fi真扫(Networks found:3、SSID原文、Encrypted)/About/Dirs English。无dropin无D，AIS English；未打新包。
+- **状态**：基于8f67265（v91已入）；不bump/不tag/不hotfix；v0.3.7 cf12748/6资产未动；下次正常版本前仍需法务审校英文长文。
+
 ### 未发布（v0.3.7 之后，2026-12-24 夜）— 系统 v91：AIS 开机震动 GPIO 修复 + Windows dtbselect.exe
 
 - **交接包**：`z4os-system-20261224-v91.tar.gz` **2,578,748B / 397条目 / SHA-256 1655b9d341933e9285097e994bad9bac18ba69fb0adc78befef79dc8da352a95**，基底 `1c24eb9`，preflight全过、不碰未提交i18n WIP、无wpa.conf仅wpa.conf.example。相对1c24eb9的system/精确MOD2+ADD2；包外层另含kernel-dts-v91参考文件3个（不入repo system）。

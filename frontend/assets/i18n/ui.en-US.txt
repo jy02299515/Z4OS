@@ -222,3 +222,73 @@ SELECT+START 退出=SELECT+START to exit
 
 # ---- Batch 2A: 主 UI 电源键提示（内嵌音量 OSD 属 OSD 阶段）----
 长按 2 秒打开电源菜单=Hold 2s to open the Power menu
+
+# ---- Batch 2B-A: 文件管理（Files；用户数据/文件名/路径不译）----
+正在复制=Copying
+正在移动=Moving
+正在统计大小…=Calculating size…
+准备中…=Preparing…
+请勿关机或拔卡=Do not power off or remove the card
+目录打不开，已返回上级=Cannot open folder; went up one level
+不能复制这个位置=Cannot copy this location
+选择目标目录，X 确认复制=Choose destination, X: Copy
+选择目标目录，X 确认移动=Choose destination, X: Move
+已取消复制=Canceled
+已移动=Moved
+已复制=Copied
+操作失败（空间不足或卡被拔出）=Operation failed (out of space or card removed)
+源和目标是同一个位置=Source and destination are the same
+不能复制/移动到自身目录里=Cannot copy/move into its own folder
+无法启动复制线程=Cannot start copy thread
+名字不合法=Invalid name
+名字没有变化=Name unchanged
+已重命名=Renamed
+重命名失败=Rename failed
+已新建文件夹=Folder created
+新建失败（可能已存在）=Create failed (may already exist)
+删除失败（文件可能被占用）=Delete failed (file may be in use)
+已删除=Deleted
+正在取消…=Canceling…
+ROM 卡 / %s=ROM card / %s
+%d 项=%d items
+（空目录）=(empty folder)
+复制=Copy
+移动=Move
+重命名=Rename
+删除=Delete
+新建文件夹=New folder
+X %s到此   B 取消=X: %s here   B: Cancel
+L1 / R1 切换 ROM / BIOS / SAVES / STATES=L1/R1: ROM / BIOS / SAVES / STATES
+目录及其中所有文件都会被删除，不可恢复=Folder and all its files will be permanently deleted
+文件将被删除，不可恢复=File will be permanently deleted
+A 确认删除    B 取消=A: Delete    B: Cancel
+
+# ---- Batch 2B-A: Wi-Fi 弹窗/连接（SSID/密码/协议 token 不译；wifi_msg 128B）----
+正在扫描…=Scanning…
+仍在扫描…=Still scanning…
+没扫到网络，按 A 重试=No networks found. Press A to retry.
+找到 %d 个网络=Networks found: %d
+SSID 为空=SSID is empty
+密码至少 8 位=Password must be at least 8 characters
+pipe 失败=pipe failed
+无法启动 z4wifi=Cannot start z4wifi
+正在连接 %s …=Connecting to %s…
+已连接 %s（%s）=Connected to %s (%s)
+无 IP=no IP
+连接 %s 失败=Failed to connect to %s
+连接超时（系统仍在回滚，稍后看状态）=Connection timed out (system is still rolling back; check status later)
+当前：%s  %s  %s=Now: %s  %s  %s
+(无 IP)=(no IP)
+当前：未连接=Now: Not connected
+加密=Encrypted
+开放=Open
+Wi-Fi 已关闭：请在「设置 → 网络」打开开关=Wi-Fi is off. Turn it on in Settings → Network.
+（按 A 重新扫描）=(Press A to rescan)
+A 连接   B 关闭   ↑↓ 选择=A: Connect   B: Close   ↑↓: Select
+Wi-Fi 已关闭：请先在设置里打开开关=Wi-Fi is off. Turn it on in Settings first.
+输入「%s」的密码=Enter password for "%s"
+Wi-Fi 已关闭，请先在设置里打开开关=Wi-Fi is off. Turn it on in Settings first.
+
+# ---- Batch 2B-B: 关于/目录帮助页壳（长文在独立 about.en-US.txt / dirs.en-US.txt）----
+关于 Z4OS=About Z4OS
+↑↓ 滚动   B 返回=↑↓ Scroll   B: Back

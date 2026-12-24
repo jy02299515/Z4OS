@@ -73,7 +73,7 @@ void wifi_scan_start(void)
     z4s_wifi->wifi_scanning = 1;
     z4s_wifi->wifi_scan_t0 = SDL_GetTicks();
     z4s_wifi->wifi_n = 0; z4s_wifi->wifi_sel = 0; z4s_wifi->wifi_top = 0;
-    snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "正在扫描…");
+    snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "%s", ui_tr("正在扫描…"));
 }
 
 
@@ -108,13 +108,13 @@ void wifi_scan_read(void)
     }
     /* z4wifi scan 约 4 秒：还没结果就继续等（最多 12 秒），别急着判定为空 */
     if (z4s_wifi->wifi_n == 0 && SDL_GetTicks() - z4s_wifi->wifi_scan_t0 < 12000) {
-        snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "仍在扫描…");
+        snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "%s", ui_tr("仍在扫描…"));
         dirty = 1; page_dirty = 1;
         return;
     }
     z4s_wifi->wifi_scanning = 0;
-    if (z4s_wifi->wifi_n == 0) snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "没扫到网络，按 A 重试");
-    else snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "找到 %d 个网络", z4s_wifi->wifi_n);
+    if (z4s_wifi->wifi_n == 0) snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "%s", ui_tr("没扫到网络，按 A 重试"));
+    else ui_fmt(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "找到 %d 个网络", z4s_wifi->wifi_n);
     dirty = 1; page_dirty = 1;
 }
 
@@ -125,16 +125,16 @@ void wifi_connect(const char *ssid, const char *psk)
 {
     WifiState *z4s_wifi = wifi_ctx();
     if (!ssid || !ssid[0]) {
-        snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "SSID 为空");
+        snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "%s", ui_tr("SSID 为空"));
         dirty = 1; page_dirty = 1; return;
     }
     if (psk && psk[0] && strlen(psk) < 8) {
-        snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "密码至少 8 位");
+        snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "%s", ui_tr("密码至少 8 位"));
         dirty = 1; page_dirty = 1; return;
     }
     int pfd[2];
     if (pipe(pfd) != 0) {
-        snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "pipe 失败");
+        snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "%s", ui_tr("pipe 失败"));
         dirty = 1; page_dirty = 1; return;
     }
     pid_t pid = fork();
@@ -147,7 +147,7 @@ void wifi_connect(const char *ssid, const char *psk)
     close(pfd[0]);
     if (pid < 0) {
         close(pfd[1]);
-        snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "无法启动 z4wifi");
+        snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "%s", ui_tr("无法启动 z4wifi"));
         dirty = 1; page_dirty = 1;
         return;
     }
@@ -161,7 +161,7 @@ void wifi_connect(const char *ssid, const char *psk)
     z4s_wifi->wifi_conn_t0 = SDL_GetTicks();
     z4s_wifi->wifi_poll_t0 = 0;
     snprintf(z4s_wifi->wifi_conn_ssid, sizeof(z4s_wifi->wifi_conn_ssid), "%s", ssid);
-    snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "正在连接 %s …", ssid);
+    ui_fmt(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "正在连接 %s …", ssid);
     dirty = 1; page_dirty = 1;
 }
 
@@ -239,11 +239,11 @@ void wifi_conn_tick(void)
         int ok = (WIFEXITED(cst) && WEXITSTATUS(cst) == 0) &&
                  !strcmp(z4s_wifi->wifi_ssid, z4s_wifi->wifi_conn_ssid);
         if (ok) {
-            snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "已连接 %s（%s）", z4s_wifi->wifi_ssid,
-                     z4s_wifi->wifi_ip[0] ? z4s_wifi->wifi_ip : "无 IP");
+            ui_fmt(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "已连接 %s（%s）", z4s_wifi->wifi_ssid,
+                     z4s_wifi->wifi_ip[0] ? z4s_wifi->wifi_ip : ui_tr("无 IP"));
         } else {
             /* 中性提示：不暴露兜底逻辑与旧网络信息（发布版没有回滚） */
-            snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "连接 %s 失败", z4s_wifi->wifi_conn_ssid);
+            ui_fmt(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "连接 %s 失败", z4s_wifi->wifi_conn_ssid);
         }
         page_dirty = 1;
     } else if (nw - z4s_wifi->wifi_poll_t0 > 2000) {
@@ -254,7 +254,7 @@ void wifi_conn_tick(void)
         z4s_wifi->wifi_connecting = 0;
         if (z4s_wifi->wifi_conn_pid > 0) { waitpid(z4s_wifi->wifi_conn_pid, NULL, WNOHANG); z4s_wifi->wifi_conn_pid = 0; }
         wifi_status_load();
-        snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "连接超时（系统仍在回滚，稍后看状态）");
+        snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "%s", ui_tr("连接超时（系统仍在回滚，稍后看状态）"));
         page_dirty = 1;
     }
 }

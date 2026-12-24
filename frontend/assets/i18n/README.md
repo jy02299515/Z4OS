@@ -42,3 +42,10 @@ text(cnt, x, y, 13, C_DIM);
 - `apps-payload.txt` 必须含 `apps/assets/i18n/ui.en-US.txt`（漏了 → 设备静默回退中文）。
 - 测试：`frontend/tests/unit/test_ui_lang.c`（加载/ctx/format/回退/非法 env/重复/坏行）；`make test`；`make` clean `-Werror`；host/设备截图对比 zh/en（1024×768、1280×720）。
 - 新增条目时建议跑 `python3`/grep 对账：所有 `ui_tr("…")` / `ui_fmt("…"` 的第一参数都应出现在词典（除有意回退的）。
+
+
+## 长文（Batch 2B-B）
+- `about.en-US.txt` — 关于页英文长文（独立 RFC；运行时 `/apps/assets/i18n/about.en-US.txt` 优先，缺则回退 `/apps/assets/legal/about.txt` 中文）
+- `dirs.en-US.txt` — 目录帮助英文长文（运行时 `/apps/assets/i18n/dirs.en-US.txt` 优先，缺则回退 `/apps/assets/help/dirs.txt` 中文）
+- 长文不进短 UI 词典；每行 ≤110 字节（页缓冲 128B/行；about 12 行/页、dirs 13 行/页）；中文原文优先/法务审校待做（英文仅供便利，中文为准）。
+- `tools/i18n/sync-to-apps.sh` 同步目录下所有 `*.txt`（ui/about/dirs）；`apps-payload.txt` 已含三文件。

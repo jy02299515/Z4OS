@@ -51,7 +51,7 @@ static void fm_draw_progress(int move)
     card(panel, px(18), 0x151922);
     card_border(panel, px(18), C_LINE, 2);
 
-    text_b(move ? "正在移动" : "正在复制", panel.x + px(28), panel.y + px(22), 18, C_TXT);
+    text_b(ui_tr(move ? "正在移动" : "正在复制"), panel.x + px(28), panel.y + px(22), 18, C_TXT);
 
     unsigned long long done, totalv;
     char pname[256];
@@ -61,7 +61,7 @@ static void fm_draw_progress(int move)
     pthread_mutex_unlock(&fm_prog_mu);
 
     char fit[256];
-    fm_fit(fit, sizeof(fit), pname[0] ? pname : "正在统计大小…", panel.w - px(56), 12);
+    fm_fit(fit, sizeof(fit), pname[0] ? pname : ui_tr("正在统计大小…"), panel.w - px(56), 12);
     text(fit, panel.x + px(28), panel.y + px(62), 12, C_DIM);
 
     unsigned long long total = totalv ? totalv : 1;
@@ -76,7 +76,7 @@ static void fm_draw_progress(int move)
     }
 
     char sz[96];
-    if (totalv == 0) snprintf(sz, sizeof(sz), "准备中…");
+    if (totalv == 0) snprintf(sz, sizeof(sz), "%s", ui_tr("准备中…"));
     else {
         char a[24], b[24];
         human_size(done, a, sizeof(a));
@@ -84,7 +84,8 @@ static void fm_draw_progress(int move)
         snprintf(sz, sizeof(sz), "%.20s / %.20s   %d%%", a, b, pct);
     }
     text(sz, panel.x + px(28), panel.y + px(132), 12, C_DIM);
-    text("请勿关机或拔卡", panel.x + panel.w - px(28) - text_w("请勿关机或拔卡", 11),
+    const char *warn = ui_tr("请勿关机或拔卡");
+    text(warn, panel.x + panel.w - px(28) - text_w(warn, 11),
          panel.y + px(132), 11, C_DIM);
 }
 
@@ -155,7 +156,7 @@ static void fm_load(void)
         }
         closedir(d);
     } else {
-        toast_set("目录打不开，已返回上级");
+        toast_set(ui_tr("目录打不开，已返回上级"));
         char tmp[FM_PATH];
         snprintf(tmp, sizeof(tmp), "%s", fm_cwd);
         char *s = strrchr(tmp, '/');
@@ -295,13 +296,13 @@ static void fm_start_copy(int move)
     char p[FM_PATH];
     int kind;
     fm_pick_entry(fm_sel, p, sizeof(p), &kind);
-    if (kind < 0 || kind == 2) { toast_set("不能复制这个位置"); return; }
+    if (kind < 0 || kind == 2) { toast_set(ui_tr("不能复制这个位置")); return; }
     snprintf(fm_pending, sizeof(fm_pending), "%s", p);
     fm_pending_dir = (kind == 1);
     fm_mode = move ? 2 : 1;
     fm_menu = 0;
     fm_load();
-    toast_set(move ? "选择目标目录，X 确认移动" : "选择目标目录，X 确认复制");
+    toast_set(ui_tr(move ? "选择目标目录，X 确认移动" : "选择目标目录，X 确认复制"));
     page_dirty = 1;
     dirty = 1;
 }
@@ -335,12 +336,12 @@ void files_tick(void)
     int rc = atomic_load_explicit(&fm_thread_rc, memory_order_relaxed);
     if (rc == -2) {
         fops_delete(fm_thread_dst);        /* 清理半截文件/目录 */
-        toast_set("已取消复制");
+        toast_set(ui_tr("已取消复制"));
     } else if (rc == 0) {
         if (fm_thread_move) fops_delete(fm_thread_src);
-        toast_set(fm_thread_move ? "已移动" : "已复制");
+        toast_set(ui_tr(fm_thread_move ? "已移动" : "已复制"));
     } else {
-        toast_set("操作失败（空间不足或卡被拔出）");
+        toast_set(ui_tr("操作失败（空间不足或卡被拔出）"));
     }
     atomic_store(&fops_cancel, 0);
     atomic_store(&fm_cancel_req, 0);
@@ -358,11 +359,11 @@ static void fm_copy_here(void)
     if (fm_thread_running) return;
     char dst[FM_PATH];
     zu_join(dst, sizeof(dst), fm_cwd, zu_base(fm_pending));
-    if (!strcmp(dst, fm_pending)) { toast_set("源和目标是同一个位置"); return; }
+    if (!strcmp(dst, fm_pending)) { toast_set(ui_tr("源和目标是同一个位置")); return; }
     if (fm_pending_dir) {
         size_t pl = strlen(fm_pending);
         if (!strncmp(dst, fm_pending, pl) && (dst[pl] == '/' || dst[pl] == 0)) {
-            toast_set("不能复制/移动到自身目录里");
+            toast_set(ui_tr("不能复制/移动到自身目录里"));
             return;
         }
     }
@@ -381,7 +382,7 @@ static void fm_copy_here(void)
     fm_prog_name[0] = 0;
     pthread_mutex_unlock(&fm_prog_mu);
     if (pthread_create(&fm_th, NULL, fm_copy_worker, NULL) != 0) {
-        toast_set("无法启动复制线程");
+        toast_set(ui_tr("无法启动复制线程"));
         return;
     }
     fm_thread_running = 1;
@@ -459,14 +460,14 @@ void files_osk_done(void)
     if (z4s_osk->purpose == 12) {
         char dst[FM_PATH];
         zu_join(dst, sizeof(dst), fm_cwd, z4s_osk->text);
-        if (!fm_name_ok(z4s_osk->text)) toast_set("名字不合法");
-        else if (!strcmp(dst, fm_pending)) toast_set("名字没有变化");
-        else toast_set(fops_rename(fm_pending, dst) == 0 ? "已重命名" : "重命名失败");
+        if (!fm_name_ok(z4s_osk->text)) toast_set(ui_tr("名字不合法"));
+        else if (!strcmp(dst, fm_pending)) toast_set(ui_tr("名字没有变化"));
+        else toast_set(ui_tr(fops_rename(fm_pending, dst) == 0 ? "已重命名" : "重命名失败"));
     } else if (z4s_osk->purpose == 13) {
         char dst[FM_PATH];
         zu_join(dst, sizeof(dst), fm_cwd, z4s_osk->text);
-        if (!fm_name_ok(z4s_osk->text)) toast_set("名字不合法");
-        else toast_set(fops_mkdir(dst) == 0 ? "已新建文件夹" : "新建失败（可能已存在）");
+        if (!fm_name_ok(z4s_osk->text)) toast_set(ui_tr("名字不合法"));
+        else toast_set(ui_tr(fops_mkdir(dst) == 0 ? "已新建文件夹" : "新建失败（可能已存在）"));
     }
     z4s_osk->purpose = 0;
     fm_load();
@@ -478,7 +479,7 @@ void files_osk_done(void)
 static void fm_delete_now(void)
 {
     int rc = fops_delete(fm_pending);
-    toast_set(rc == 0 ? "已删除" : "删除失败（文件可能被占用）");
+    toast_set(ui_tr(rc == 0 ? "已删除" : "删除失败（文件可能被占用）"));
     fm_confirm = 0;
     fm_menu = 0;
     fm_load();
@@ -548,7 +549,7 @@ void files_back(void)
     if (fm_thread_running) {
         atomic_store(&fm_cancel_req, 1);
         atomic_store(&fops_cancel, 1);
-        toast_set("正在取消…");
+        toast_set(ui_tr("正在取消…"));
         dirty = 1;
         return;
     }
@@ -691,15 +692,15 @@ void page_files(void)
     card(p, px(18), 0x151922);
     card_border(p, px(18), C_LINE, 2);
 
-    text_b("文件管理", p.x + px(28), p.y + px(20), 20, C_TXT);
+    text_b(ui_tr("文件管理"), p.x + px(28), p.y + px(20), 20, C_TXT);
 
     char path[FM_PATH + 32];
     if (!strcmp(fm_cwd, FM_ROOT)) {
-        snprintf(path, sizeof(path), "ROM 卡");
+        snprintf(path, sizeof(path), "%s", ui_tr("ROM 卡"));
     } else {
         const char *rel = fm_cwd + strlen(FM_ROOT);
         while (*rel == '/') rel++;
-        snprintf(path, sizeof(path), "ROM 卡 / %s", rel);
+        ui_fmt(path, sizeof(path), "ROM 卡 / %s", rel);
     }
     char fitp[FM_PATH + 32];
     fm_fit(fitp, sizeof(fitp), path, p.w - px(320), 12);
@@ -707,7 +708,7 @@ void page_files(void)
 
     int count = fm_n - (strcmp(fm_cwd, FM_ROOT) != 0 ? 1 : 0);
     char cnt[32];
-    snprintf(cnt, sizeof(cnt), "%d 项", count);
+    ui_fmt(cnt, sizeof(cnt), "%d 项", count);
     text(cnt, p.x + p.w - px(28) - text_w(cnt, 12), p.y + px(48), 12, C_DIM);
 
     rectv((R){ p.x + px(20), p.y + px(70), p.w - px(40), 1 }, C_LINE);
@@ -722,14 +723,14 @@ void page_files(void)
         fm_draw_row(row, &fm_ent[idx], idx == fm_sel);
     }
     if (fm_n == 0) {
-        text_cy("（空目录）", p.x + px(28), top + rh / 2, 14, C_DIM);
+        text_cy(ui_tr("（空目录）"), p.x + px(28), top + rh / 2, 14, C_DIM);
     }
 
     char foot[160];
     if (fm_mode) {
-        snprintf(foot, sizeof(foot), "X %s到此   B 取消", fm_mode == 2 ? "移动" : "复制");
+        ui_fmt(foot, sizeof(foot), "X %s到此   B 取消", ui_tr(fm_mode == 2 ? "移动" : "复制"));
     } else {
-        snprintf(foot, sizeof(foot), "L1 / R1 切换 ROM / BIOS / SAVES / STATES");
+        ui_fmt(foot, sizeof(foot), "L1 / R1 切换 ROM / BIOS / SAVES / STATES");
     }
     text(foot, p.x + px(28), p.y + p.h - px(30), 12, C_DIM);
 
@@ -742,7 +743,7 @@ void page_files(void)
         for (int i = 0; i < 6; i++) {
             R r = { m.x + px(8), m.y + px(8) + i * px(44), m.w - px(16), px(40) };
             if (i == fm_menu_sel) { card(r, px(8), C_CARD2); card_border(r, px(8), C_ACC, 2); }
-            text_cy(items[i], r.x + px(14), r.y + r.h / 2, 14, i == fm_menu_sel ? C_TXT : 0xd6dcea);
+            text_cy(ui_tr(items[i]), r.x + px(14), r.y + r.h / 2, 14, i == fm_menu_sel ? C_TXT : 0xd6dcea);
         }
     }
 
@@ -758,12 +759,12 @@ void page_files(void)
         shadow(c, px(18), px(10), 130);
         card(c, px(18), 0x151922);
         card_border(c, px(18), C_ACC, 2);
-        text_b("删除", c.x + px(26), c.y + px(20), 18, C_TXT);
+        text_b(ui_tr("删除"), c.x + px(26), c.y + px(20), 18, C_TXT);
         char nm[240];
         fm_fit(nm, sizeof(nm), zu_base(fm_pending), c.w - px(52), 14);
         text(nm, c.x + px(26), c.y + px(70), 14, C_TXT);
-        text(fm_pending_dir ? "目录及其中所有文件都会被删除，不可恢复" : "文件将被删除，不可恢复",
+        text(ui_tr(fm_pending_dir ? "目录及其中所有文件都会被删除，不可恢复" : "文件将被删除，不可恢复"),
              c.x + px(26), c.y + px(102), 12, C_AMBER);
-        text("A 确认删除    B 取消", c.x + px(26), c.y + chh - px(36), 13, C_DIM);
+        text(ui_tr("A 确认删除    B 取消"), c.x + px(26), c.y + chh - px(36), 13, C_DIM);
     }
 }

@@ -6,7 +6,10 @@ void dirs_load(void)
     UiPagesState *z4s_ui = ui_pages_state();
     if (z4s_ui->dirs_n >= 0) return;
     z4s_ui->dirs_n = 0;
-    FILE *f = fopen("/apps/assets/help/dirs.txt", "r");
+    /* en-US：优先英文目录帮助（独立长文文件）；缺则回退中文 dirs.txt；再缺走内置中文 fallback */
+    FILE *f = NULL;
+    if (ui_lang_is_en()) f = fopen("/apps/assets/i18n/dirs.en-US.txt", "r");
+    if (!f) f = fopen("/apps/assets/help/dirs.txt", "r");
     if (f) {
         char line[160];
         while (z4s_ui->dirs_n < 200 && fgets(line, sizeof(line), f)) {
@@ -89,7 +92,7 @@ void page_dirs(void)
     shadow(p, px(18), px(10), 120);
     card(p, px(18), 0x151922);
     card_border(p, px(18), C_LINE, 2);
-    text_b("目录帮助", p.x + px(28), p.y + px(22), 20, C_TXT);
+    text_b(ui_tr("目录帮助"), p.x + px(28), p.y + px(22), 20, C_TXT);
     rectv((R){ p.x + px(20), p.y + px(62), p.w - px(40), 1 }, C_LINE);
 
     int top = p.y + px(78), bottom = p.y + p.h - px(54);
@@ -101,7 +104,7 @@ void page_dirs(void)
         Uint32 col = (z4s_ui->dirs_lines[idx][0] == ' ') ? 0xb9c2d4 : 0xe6ecf7;
         text(z4s_ui->dirs_lines[idx], p.x + px(28), top + i * row_h, 12, col);
     }
-    text("↑↓ 滚动   B 返回", p.x + px(28), p.y + p.h - px(34), 13, C_DIM);
+    text(ui_tr("↑↓ 滚动   B 返回"), p.x + px(28), p.y + p.h - px(34), 13, C_DIM);
     char fr[32];
     snprintf(fr, sizeof(fr), "%d/%d", z4s_ui->dirs_top + 1, z4s_ui->dirs_n);
     text_cy(fr, p.x + p.w - px(28) - text_w(fr, 12), p.y + p.h - px(30), 12, C_DIM);

@@ -19,7 +19,7 @@ void activate(void)
         int k = z4s_wifi->wifi_sel;
         if (k < 0 || k >= z4s_wifi->wifi_n) return;
         if (!z4s_wifi->wifi_switch_on) {
-            snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "Wi-Fi 已关闭：请先在设置里打开开关");
+            snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "%s", ui_tr("Wi-Fi 已关闭：请先在设置里打开开关"));
             dirty = 1; page_dirty = 1;
             return;
         }
@@ -27,7 +27,7 @@ void activate(void)
             snprintf(z4s_wifi->wifi_pending, sizeof(z4s_wifi->wifi_pending), "%s", z4s_wifi->wifi_aps[k].ssid);
             z4s_osk->text[0] = 0; z4s_osk->len = 0; z4s_osk->focus_key = 0; z4s_osk->layer = 0;
             z4s_osk->purpose = 1; z4s_osk->open = 1;
-            snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "输入「%s」的密码", z4s_wifi->wifi_aps[k].ssid);
+            ui_fmt(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "输入「%s」的密码", z4s_wifi->wifi_aps[k].ssid);
         } else {
             wifi_connect(z4s_wifi->wifi_aps[k].ssid, "");
             z4s_wifi->wifi_open = 0;
@@ -153,7 +153,7 @@ void activate(void)
         wifi_status_load();
         z4s_wifi->wifi_open = 1;
         if (!z4s_wifi->wifi_switch_on) {
-            snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "Wi-Fi 已关闭，请先在设置里打开开关");
+            snprintf(z4s_wifi->wifi_msg, sizeof(z4s_wifi->wifi_msg), "%s", ui_tr("Wi-Fi 已关闭，请先在设置里打开开关"));
             z4s_wifi->wifi_n = 0;
         } else {
             wifi_scan_start();
