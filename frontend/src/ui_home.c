@@ -41,7 +41,7 @@ int home_row(const char *label, int y, int fav_mode, int act)
     text_b(label, x0, y, 20, 0xd8e2f4);
     if (fav_mode) {
         /* 收藏 4 页提示点：当前页 accent 高亮 */
-        int tx = x0 + text_w("收藏", 20) + px(16);
+        int tx = x0 + text_w(ui_tr_ctx("home.favorites", "收藏"), 20) + (ui_lang_is_en() ? px(24) : px(16));
         for (int pg = 0; pg < FAV_PAGES; pg++) {
             int actv = (pg == nav_fav_page_get());
             aa_circle(tx + pg * px(14), y + px(10), actv ? px(4) : px(3), actv ? C_ACC : 0x3d475c);
@@ -76,7 +76,7 @@ int home_row(const char *label, int y, int fav_mode, int act)
         if (!logged) { logged = 1; fprintf(stderr, "z4os-shell: 最近游玩 %d 个（recent.txt %d 条）\n", n, recent_count()); }
     }
     if (!n) {
-        text(fav_mode ? "还没有收藏 · 在游戏上按 X" : "还没有最近游玩的游戏", x0, y + px(60), 14, C_DIM);
+        text(fav_mode ? ui_tr("还没有收藏 · 在游戏上按 X") : ui_tr("还没有最近游玩的游戏"), x0, y + px(60), 14, C_DIM);
         return y + px(96);
     }
     for (int i = 0; i < n; i++) {
@@ -100,8 +100,8 @@ void page_home(void)
 {
     NavState *z4s_nav = nav_state();
     int y = px(82);
-    y = home_row("最近游玩", y, 0, 7);
-    home_row("收藏", y + px(6), 1, 17);
+    y = home_row(ui_tr("最近游玩"), y, 0, 7);
+    home_row(ui_tr_ctx("home.favorites", "收藏"), y + px(6), 1, 17);
     int wf = nav_fav_focus_take();
     if (wf >= 0) {
         int first = -1, last = -1;
@@ -123,15 +123,16 @@ void page_search(void)
     R p = { (P.w - pw) / 2, (P.h - ph) / 2, pw, ph };
     shadow(p, px(20), px(10), 140);
     card(p, px(20), 0x161b28);
-    text("搜索 · 按首字筛选", p.x + px(28), p.y + px(20), 20, C_TXT);
-    text_cy("B 关闭 · A 选择", p.x + pw - px(28) - text_w("B 关闭 · A 选择", 13), p.y + px(32), 13, C_DIM);
+    text(ui_tr("搜索 · 按首字筛选"), p.x + px(28), p.y + px(20), 20, C_TXT);
+    const char *hint = ui_tr("B 关闭 · A 选择");
+    text_cy(hint, p.x + pw - px(28) - text_w(hint, 13), p.y + px(32), 13, C_DIM);
     build_index();
     int cols = 6, gap = px(10);
     int cw = (p.w - px(56) - (cols - 1) * gap) / cols;
     int chh = px(50);
     R all = { p.x + px(28), p.y + px(76), cw, chh };
     card(all, px(10), C_CARD2);
-    text_ccy("全部", all.x + all.w / 2, all.y + all.h / 2, 17, C_TXT);
+    text_ccy(ui_tr("全部"), all.x + all.w / 2, all.y + all.h / 2, 17, C_TXT);
     reg(all, 11, 0);
     for (int i = 0; i < z4s_ui->nidx; i++) {
         int r = i / cols, c = i % cols;
@@ -141,7 +142,9 @@ void page_search(void)
         text_ccy(z4s_ui->idx_labels[i], t2.x + t2.w / 2, t2.y + t2.h / 2, 18, C_TXT);
         reg(t2, 11, i + 1);
     }
-    if (!z4s_ui->nidx)
-        text_cy("没有可索引的游戏", P.w / 2 - text_w("没有可索引的游戏", 14) / 2, p.y + px(120), 14, C_DIM);
+    if (!z4s_ui->nidx) {
+        const char *ni = ui_tr("没有可索引的游戏");
+        text_cy(ni, P.w / 2 - text_w(ni, 14) / 2, p.y + px(120), 14, C_DIM);
+    }
 }
 

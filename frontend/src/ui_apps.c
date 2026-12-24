@@ -17,7 +17,7 @@ void page_apps(void)
     int tw = (P.w - px(72) - (cols - 1) * gap) / cols;
     int th = tw;
     int y0 = px(78);
-    text("软件入口", x0, y0, 15, C_DIM);
+    text(ui_tr("软件入口"), x0, y0, 15, C_DIM);
     y0 += px(34);
     {
         int avail = P.h - px(56) - px(8) - y0;

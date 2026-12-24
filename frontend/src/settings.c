@@ -21,6 +21,16 @@ void settings_load(void)
         z4s_set->set_audio_out = json_int(b, "audio_out", 1);   /* 0=立体声 1=单声道（本机单扬声器默认 mono） */
         z4s_set->set_rgb_mode = json_int(b, "rgb_fx", json_int(b, "rgb_mode", 0));   /* 0关 1彩虹 2呼吸 3静态 */
         z4s_set->set_rgb_bright = json_int(b, "rgb_bright", 100);
+        /* UI 语言：旧 settings.json 无 lang → 保持默认 zh-CN；非白名单值忽略 */
+        {
+            char lb[16];
+            json_str(b, "lang", lb, sizeof lb);
+            if (lb[0] && !ui_lang_valid(lb)) fprintf(stderr, "z4os-shell: ignoring invalid settings.lang=%s\n", lb);
+            if (lb[0]) {
+                char canon[UI_LANG_CODE_MAX];
+                if (ui_lang_normalize(lb, canon, sizeof canon)) ccpy(z4s_set->set_lang, sizeof(z4s_set->set_lang), canon);
+            }
+        }
     }
     if (z4s_set->set_cpu_mode < 0 || z4s_set->set_cpu_mode >= NCPU_MODE) z4s_set->set_cpu_mode = 0;   /* 旧值 2=超频 → 归 0 */
     if (z4s_set->set_audio_out < 0 || z4s_set->set_audio_out > 1) z4s_set->set_audio_out = 1;
@@ -48,9 +58,10 @@ void settings_save(void)
     snprintf(tmp, sizeof(tmp), "/data/config/settings.tmp.%d", (int)getpid());
     FILE *f = fopen(tmp, "w");
     if (!f) return;
-    fprintf(f, "{\"brightness\":%d,\"volume\":%d,\"standby\":%d,\"gamma_r\":%d,\"gamma_g\":%d,\"gamma_b\":%d,\"cpu_mode\":%d,\"sfx_style\":%d,\"audio_out\":%d,\"rgb_fx\":%d,\"rgb_bright\":%d}\n",
+    fprintf(f, "{\"brightness\":%d,\"volume\":%d,\"standby\":%d,\"gamma_r\":%d,\"gamma_g\":%d,\"gamma_b\":%d,\"cpu_mode\":%d,\"sfx_style\":%d,\"audio_out\":%d,\"rgb_fx\":%d,\"rgb_bright\":%d,\"lang\":\"%s\"}\n",
             z4s_set->set_brightness, z4s_set->set_volume, z4s_set->set_standby, z4s_set->set_gamma_r, z4s_set->set_gamma_g, z4s_set->set_gamma_b, z4s_set->set_cpu_mode, z4s_set->set_sfx_style,
-            z4s_set->set_audio_out, z4s_set->set_rgb_mode, z4s_set->set_rgb_bright);
+            z4s_set->set_audio_out, z4s_set->set_rgb_mode, z4s_set->set_rgb_bright,
+            (ui_lang_valid(z4s_set->set_lang) ? z4s_set->set_lang : "zh-CN"));
     fclose(f);
     rename(tmp, "/data/config/settings.json");
 }

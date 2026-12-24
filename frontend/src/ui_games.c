@@ -42,10 +42,10 @@ void search_apply(const char *text)
     dirty = 1;
     if (z4s_ui->search_str[0]) {
         char msg[96];
-        snprintf(msg, sizeof(msg), "搜索「%s」：%d 个", z4s_ui->search_str, z4s_lib->nfilt);
+        ui_fmt(msg, sizeof(msg), "搜索「%s」：%d 个", z4s_ui->search_str, z4s_lib->nfilt);
         toast_set(msg);
     } else {
-        toast_set("已清除搜索");
+        toast_set(ui_tr("已清除搜索"));
     }
 }
 
@@ -81,9 +81,9 @@ void page_games(void)
     if (z4s_ui->search_str[0]) {
         char kw[40];
         snprintf(kw, sizeof(kw), "%s", z4s_ui->search_str);
-        snprintf(cnt, sizeof(cnt), "搜索：%s · 共 %d 个", kw, z4s_lib->nfilt);
+        ui_fmt(cnt, sizeof(cnt), "搜索：%s · 共 %d 个", kw, z4s_lib->nfilt);
     } else {
-        snprintf(cnt, sizeof(cnt), "共 %d 个", z4s_lib->nfilt);
+        ui_fmt(cnt, sizeof(cnt), "共 %d 个", z4s_lib->nfilt);
     }
     text_cy(cnt, P.w - px(34) - text_w(cnt, 13), top + px(6), 13, C_DIM);
 
@@ -118,16 +118,17 @@ void page_games(void)
         }
         /* 色点左移一点、与文字拉开距离；左侧强调条占 it.x+3..+6，别撞上 */
         aa_circle(it.x + px(15), it.y + it.h / 2, px(4), SYSC[i]);
-        text_cy(SYS[i], it.x + px(25), it.y + it.h / 2, 15, i == z4s_nav->sel_chip ? C_TXT : C_DIM);
+        text_cy(ui_tr(SYS[i]), it.x + px(25), it.y + it.h / 2, 15, i == z4s_nav->sel_chip ? C_TXT : C_DIM);
         reg(it, 2, i);
     }
 
     if (!z4s_lib->ngames) {
         int cy = (top + bottom) / 2;
-        text_cy("未检测到游戏库", gx0 + gw / 2 - text_w("未检测到游戏库", 20) / 2, cy - px(20), 20, C_TXT);
+        const char *empty = ui_tr("未检测到游戏库");
+        text_cy(empty, gx0 + gw / 2 - text_w(empty, 20) / 2, cy - px(20), 20, C_TXT);
         const char *sub = P.rom_mounted
-            ? "把 ROM 放进 ROM/<机种>/，或看「其他 → 目录帮助」"
-            : "请插入 TF2 或检查 /media/roms";
+            ? ui_tr("把 ROM 放进 ROM/<机种>/，或看「其他 → 目录帮助」")
+            : ui_tr("请插入 TF2 或检查 /media/roms");
         text_cy(sub, gx0 + gw / 2 - text_w(sub, 14) / 2, cy + px(16), 14, C_DIM);
         return;
     }

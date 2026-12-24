@@ -4,7 +4,7 @@
 void launch_game(int idx)
 {
     LibraryState *z4s_lib = library_state();
-    if (idx < 0 || idx >= z4s_lib->ngames) { toast_set("没有可启动的游戏"); return; }
+    if (idx < 0 || idx >= z4s_lib->ngames) { toast_set(ui_tr("没有可启动的游戏")); return; }
     Game *g = &z4s_lib->games[idx];
     /* 启动用「识别出的引擎」，显示分类用所在目录（两者可不同，比如 r18 目录里放 mkxp 游戏） */
     const char *lsys = (g->eng[0]) ? g->eng : g->sys;
@@ -15,7 +15,7 @@ void launch_game(int idx)
     utf8_display(g->rom, rom_u8, sizeof(rom_u8));
     if (zu_json_escape(jrom, sizeof(jrom), rom_u8) >= sizeof(jrom) ||
         zu_sh_quote(qrom, sizeof(qrom), g->rom) >= sizeof(qrom)) {
-        toast_set("路径过长，无法启动"); return;
+        toast_set(ui_tr("路径过长，无法启动")); return;
     }
     /* Ports / APPS：直接执行目录里的启动脚本（不走 launch.sh 的统一入口） */
     if (!strcmp(lsys, "port")) {
@@ -46,7 +46,7 @@ void launch_game(int idx)
             if (write(fd2, sh, strlen(sh)) < 0) {}
             close(fd2); chmod(tmp2, 0755); rename(tmp2, "/data/config/launch.sh");
         }
-        if (access(g->rom, X_OK) != 0) { toast_set("启动脚本不可执行"); return; }
+        if (access(g->rom, X_OK) != 0) { toast_set(ui_tr("启动脚本不可执行")); return; }
         recent_push(g->rom);
         session_save();
         cpu_boost_for_game();
@@ -77,7 +77,7 @@ void launch_game(int idx)
         close(fd); chmod(tmp, 0755); rename(tmp, "/data/config/launch.sh");
     }
     if (access(emu, X_OK) != 0) {
-        toast_set("该平台模拟器未安装（launch.sh 已写好）");
+        toast_set(ui_tr("该平台模拟器未安装（launch.sh 已写好）"));
         return;
     }
     recent_push(g->rom);    /* 记录"最近游玩" */

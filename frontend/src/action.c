@@ -66,7 +66,7 @@ void activate(void)
             z4s_set->set_rgb_mode = (z4s_set->set_rgb_mode + 1) % 4;
             rgb_apply();
             settings_save();
-            toast_set(RGB_FX_NAME[z4s_set->set_rgb_mode]);
+            toast_set(ui_tr(RGB_FX_NAME[z4s_set->set_rgb_mode]));
             page_dirty = 1; dirty = 1;
             return;
         }
@@ -74,6 +74,14 @@ void activate(void)
             if (z4s_set->setting_lock && z4s_set->setting_lock_idx == 7) { z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1; }
             else { z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = 7; z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r; }
             page_dirty = 1; dirty = 1; return;
+        }
+        if (sf.act == 31) {              /* 语言：zh-CN ↔ en-US；保存后下次启动生效 */
+            const char *cur = z4s_set->set_lang;
+            snprintf(z4s_set->set_lang, sizeof(z4s_set->set_lang), "%s", strcmp(cur, "en-US") ? "en-US" : "zh-CN");
+            settings_save();
+            toast_set(ui_tr("语言已切换，重启后生效"));
+            page_dirty = 1; dirty = 1;
+            return;
         }
         if (sf.act == 10) { z4s_set->set_cat = sf.idx; page_dirty = 1; dirty = 1; return; }
     }
@@ -107,15 +115,15 @@ void activate(void)
     case 17:
         launch_game(f.idx);       /* 收藏行的 idx 已是 games[] 原始下标 */
         break;
-    case 8: z4s_nav->sel_emu = f.idx; toast_set("模拟器设置（未实现）"); break;
+    case 8: z4s_nav->sel_emu = f.idx; toast_set(ui_tr("模拟器设置（未实现）")); break;
     case 26:                      /* Wi-Fi 开关 */
         z4s_wifi->net_wifi_on = !z4s_wifi->net_wifi_on;                 /* 乐观更新，立即反映到界面 */
         if (!z4s_wifi->net_wifi_on) {
             if (system("z4wifi off >/dev/null 2>&1 &") != 0) { }
-            toast_set("Wi-Fi 已关闭（重启后仍关闭）");
+            toast_set(ui_tr("Wi-Fi 已关闭（重启后仍关闭）"));
         } else {
             if (system("z4wifi on >/dev/null 2>&1 &") != 0) { }
-            toast_set("Wi-Fi 已开启（重启后仍开启）");
+            toast_set(ui_tr("Wi-Fi 已开启（重启后仍开启）"));
         }
         z4s_wifi->net_hold_until = SDL_GetTicks() + 8000;     /* 关闭态 status 很慢，先别查 */
         z4s_wifi->net_state_t = 0;
@@ -129,11 +137,11 @@ void activate(void)
         if (!z4s_wifi->net_ssh_on) {
             if (system("systemctl stop dropbear >/dev/null 2>&1") != 0) { }
             if (system("touch /data/config/ssh-off") != 0) { }
-            toast_set("SSH 已关闭（重启后仍关闭）");
+            toast_set(ui_tr("SSH 已关闭（重启后仍关闭）"));
         } else {
             if (system("rm -f /data/config/ssh-off") != 0) { }
             if (system("systemctl start dropbear >/dev/null 2>&1") != 0) { }
-            toast_set("SSH 已开启（重启后仍开启）");
+            toast_set(ui_tr("SSH 已开启（重启后仍开启）"));
         }
         z4s_wifi->net_hold_until = SDL_GetTicks() + 1500;
         z4s_wifi->net_state_t = 0;
@@ -165,7 +173,7 @@ void activate(void)
             if (ok)
                 /* id/system=emmc：supervisor 的 read_needs() 在 sway 下仅对此特例放行 kms（eMMC 工具 kms-only） */
                 launch_script_as("/apps/emmc-install/run.sh", "kms", "emmc", "emmc");
-            else { toast_set("eMMC 工具未安装"); dirty = 1; page_dirty = 1; }
+            else { toast_set(ui_tr("eMMC 工具未安装")); dirty = 1; page_dirty = 1; }
         }
         break;
     case 18:
@@ -236,7 +244,7 @@ void go_back(void)
         return;
     }
     if (z4s_nav->tab != 0) { z4s_nav->tab = 0; z4s_nav->focus_idx = 0; dirty = 1; return; }
-    toast_set("已是最外层");
+    toast_set(ui_tr("已是最外层"));
 }
 
 

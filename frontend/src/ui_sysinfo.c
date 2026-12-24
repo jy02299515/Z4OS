@@ -43,7 +43,7 @@ void page_sysinfo(void)
     shadow(p, px(18), px(10), 120);
     card(p, px(18), 0x151922);
     card_border(p, px(18), C_LINE, 2);
-    text_b("系统信息", p.x + px(28), p.y + px(22), 20, C_TXT);
+    text_b(ui_tr("系统信息"), p.x + px(28), p.y + px(22), 20, C_TXT);
     rectv((R){ p.x + px(20), p.y + px(62), p.w - px(40), 1 }, C_LINE);
 
     /* 采集 */
@@ -52,7 +52,7 @@ void page_sysinfo(void)
     char v[96];
 
     /* 系统版本 */
-    snprintf(rows[n][0], 96, "系统版本");
+    snprintf(rows[n][0], 96, "%s", ui_tr("系统版本"));
     snprintf(rows[n][1], 96, "Z4OS ver0.3.7");
     n++;
 
@@ -61,7 +61,7 @@ void page_sysinfo(void)
     if (stat("/proc/self/exe", &st) == 0) {
         char hs[24];
         human_size((unsigned long long)st.st_size, hs, sizeof(hs));
-        snprintf(rows[n][0], 96, "前端程序");
+        snprintf(rows[n][0], 96, "%s", ui_tr("前端程序"));
         snprintf(rows[n][1], 96, "z4os-shell 0.3.7 (%s)", hs);
         n++;
     }
@@ -69,7 +69,7 @@ void page_sysinfo(void)
     /* 内核 */
     struct utsname un;
     if (uname(&un) == 0) {
-        snprintf(rows[n][0], 96, "内核");
+        snprintf(rows[n][0], 96, "%s", ui_tr("内核"));
         snprintf(rows[n][1], sizeof(rows[n][1]), "%s %s", un.sysname, un.release);
         n++;
     }
@@ -80,9 +80,9 @@ void page_sysinfo(void)
         double up = 0;
         if (f) { if (fscanf(f, "%lf", &up) != 1) up = 0; fclose(f); }
         int d = (int)(up / 86400), h = (int)(up / 3600) % 24, m = (int)(up / 60) % 60;
-        snprintf(rows[n][0], 96, "运行时长");
-        if (d > 0) snprintf(rows[n][1], 96, "%d 天 %d 小时 %d 分", d, h, m);
-        else snprintf(rows[n][1], 96, "%d 小时 %d 分", h, m);
+        snprintf(rows[n][0], 96, "%s", ui_tr("运行时长"));
+        if (d > 0) ui_fmt(rows[n][1], 96, "%d 天 %d 小时 %d 分", d, h, m);
+        else ui_fmt(rows[n][1], 96, "%d 小时 %d 分", h, m);
         n++;
     }
 
@@ -102,23 +102,23 @@ void page_sysinfo(void)
         char a[24], b[24];
         human_size((unsigned long long)avail * 1024, a, sizeof(a));
         human_size((unsigned long long)tot * 1024, b, sizeof(b));
-        snprintf(rows[n][0], 96, "内存");
-        snprintf(rows[n][1], 96, "可用 %s / 共 %s", a, b);
+        snprintf(rows[n][0], 96, "%s", ui_tr("内存"));
+        ui_fmt(rows[n][1], 96, "可用 %s / 共 %s", a, b);
         n++;
     }
 
     /* 存储（只保留 ROM 卡） */
     fs_usage(P.rom_root[0] ? P.rom_root : "/media/roms/ROM", v, sizeof(v));
     if (P.rom_label[0] && P.rom_layout[0])
-        snprintf(rows[n][0], 96, "ROM 卡 (%s·%s)", P.rom_label, P.rom_layout);
+        ui_fmt(rows[n][0], 96, "ROM 卡 (%s·%s)", P.rom_label, P.rom_layout);
     else if (P.rom_label[0])
-        snprintf(rows[n][0], 96, "ROM 卡 (%s)", P.rom_label);
+        ui_fmt(rows[n][0], 96, "ROM 卡 (%s)", P.rom_label);
     else
-        snprintf(rows[n][0], 96, "ROM 卡");
+        snprintf(rows[n][0], 96, "%s", ui_tr("ROM 卡"));
     snprintf(rows[n][1], 96, "%s", v); n++;
 
     /* 屏幕 */
-    snprintf(rows[n][0], 96, "屏幕");
+    snprintf(rows[n][0], 96, "%s", ui_tr("屏幕"));
     snprintf(rows[n][1], 96, "%d×%d @%dHz · %s", P.w, P.h, P.hz, P.video_mode);
     n++;
 
@@ -130,7 +130,7 @@ void page_sysinfo(void)
         if (mode < 0 || mode >= NCPU_MODE) mode = 0;
         snprintf(rows[n][0], 96, "CPU");
         int mhz = z4s_cpu->cpu_nominal_khz > 0 ? z4s_cpu->cpu_nominal_khz / 1000 : (cur > 0 ? cur / 1000 : 0);
-        snprintf(rows[n][1], 96, "4×A53 %.2f GHz · %s", mhz / 1000.0, CPU_MODE_NAME[mode]);
+        snprintf(rows[n][1], 96, "4×A53 %.2f GHz · %s", mhz / 1000.0, ui_tr(CPU_MODE_NAME[mode]));
         n++;
     }
 
@@ -143,15 +143,15 @@ void page_sysinfo(void)
             int t = read_int_file(path);
             if (t > maxt) maxt = t;
         }
-        snprintf(rows[n][0], 96, "温度");
+        snprintf(rows[n][0], 96, "%s", ui_tr("温度"));
         if (maxt > 0) snprintf(rows[n][1], 96, "%.1f°C", maxt / 1000.0);
         else snprintf(rows[n][1], 96, "—");
         n++;
     }
 
     /* 游戏库 */
-    snprintf(rows[n][0], 96, "游戏库");
-    snprintf(rows[n][1], 96, "%d 个游戏 · 收藏 %d", z4s_lib->ngames, fav_count());
+    snprintf(rows[n][0], 96, "%s", ui_tr("游戏库"));
+    ui_fmt(rows[n][1], 96, "%d 个游戏 · 收藏 %d", z4s_lib->ngames, fav_count());
     n++;
 
     int top = p.y + px(78), bottom = p.y + p.h - px(54);
@@ -162,7 +162,7 @@ void page_sysinfo(void)
         text_cy(rows[i][0], p.x + px(28), y + row_h / 2, 13, C_DIM);
         text_cy(rows[i][1], p.x + p.w - px(28) - text_w(rows[i][1], 13), y + row_h / 2, 13, 0xcfe6ff);
     }
-    text("B 返回", p.x + px(28), p.y + p.h - px(34), 13, C_DIM);
+    text(ui_tr("B 返回"), p.x + px(28), p.y + p.h - px(34), 13, C_DIM);
 }
 
 

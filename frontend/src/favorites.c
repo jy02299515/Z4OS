@@ -60,19 +60,19 @@ void fav_toggle_focused(void)
     if (z4s_osk->open) { z4s_osk->layer = !z4s_osk->layer; dirty = 1; return; }
     if (z4s_nav->nfocus == 0) return;
     Focus *f = &z4s_nav->focus[z4s_nav->focus_idx];
-    if ((f->act != 7 && f->act != 17) || f->idx < 0 || f->idx >= z4s_lib->ngames) { toast_set("选中一个游戏再收藏"); return; }
+    if ((f->act != 7 && f->act != 17) || f->idx < 0 || f->idx >= z4s_lib->ngames) { toast_set(ui_tr("选中一个游戏再收藏")); return; }
     int gi = f->idx;
     int k = fav_find(z4s_lib->games[gi].rom);
     if (k >= 0) {
         for (int i = k; i < nfav - 1; i++) snprintf(favs[i], 300, "%s", favs[i + 1]);
         nfav--;
-        toast_set("已取消收藏");
+        toast_set(ui_tr("已取消收藏"));
     } else if (nfav < fav_cap()) {
         ccpy(favs[nfav++], 300, z4s_lib->games[gi].rom);
-        toast_set("已收藏");
+        toast_set(ui_tr("已收藏"));
     } else {
         char msg[64];
-        snprintf(msg, sizeof(msg), "收藏已满（最多 %d 个）", fav_cap());
+        ui_fmt(msg, sizeof(msg), "收藏已满（最多 %d 个）", fav_cap());
         toast_set(msg);
         return;
     }

@@ -21,6 +21,7 @@ typedef struct {
     int set_rgb_mode;          /* 0关 1彩虹 2呼吸 3静态 */
     int set_rgb_bright;        /* RGB 亮度 0..100 */
     int set_sfx_style;         /* 0=圆润 1=清脆 */
+    char set_lang[8];          /* UI 语言：zh-CN（默认）/ en-US；下次启动生效；不含核心词典 */
 } SettingsState;
 
 SettingsState *settings_state(void);

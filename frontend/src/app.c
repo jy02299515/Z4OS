@@ -173,6 +173,9 @@ int main(int argc, char **argv)
     recent_load();
     favs_load();
     settings_load();
+    /* UI i18n：有效 Z4OS_LANG（调试）> settings.lang > 默认 zh-CN；与 coreopts i18n.c 独立。
+     * 首期 next-launch 生效；必须在首帧/早期 settings_save 之前初始化（避免音量同步早写丢 lang）。 */
+    ui_lang_init(z4s_set->set_lang, getenv("Z4OS_LANG"));
     /* 全局音量键守护（独立模拟器/串流期间）会改 /data/config/volume → 前端启动时同步，
      * 避免旧 settings.json 里的 set_volume 再把系统音量覆盖回去。 */
     {
@@ -219,7 +222,12 @@ int main(int argc, char **argv)
     color_apply();
     brightness_apply();
     if (gamma_apply() != 0) { P.gamma_size = 0; color_apply(); brightness_apply(); }
-    if (getenv("Z4OS_OVERLAY")) z4s_set->overlay = 1;
+    if (getenv("Z4OS_OVERLAY")) {
+        z4s_set->overlay = 1;
+        /* 调试/截图：Z4OS_SETCAT=0..3 指定设置分类（仅与 Z4OS_OVERLAY 配合；不写设置） */
+        const char *sc = getenv("Z4OS_SETCAT");
+        if (sc && sc[0]) { int c = atoi(sc); if (c >= 0 && c < 4) z4s_set->set_cat = c; }
+    }
     if (getenv("Z4OS_POWER")) { z4s_ui->power_open = 1; z4s_ui->want_power_cancel = 1; }
     if (getenv("Z4OS_OSK")) { z4s_osk->open = 1; z4s_osk->focus_key = 100; }
     {

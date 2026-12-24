@@ -143,6 +143,7 @@ extern const Uint32 SYSC[NSYS];
 #include "proto_ui.h"
 #include "proto_core.h"
 
+#include "ui_lang.h"
 #include "settings_state.h"
 #include "ui_pages_state.h"
 #include "toast_state.h"

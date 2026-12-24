@@ -1209,6 +1209,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.7 之后，2026-12-24 深夜）— UI English 多语言 Batch1（AIS 已上线；其它机后续）
+
+- **范围**：用户“开搞，先以 AIS 为主，其他机子后面再说”；Batch1 纵向切片：独立 UI 词典 `ui_lang`、设置→系统→语言 next-launch、HUD/设置/其他/系统信息/电源/空卡/空态/toast/首页/游戏/搜索基础/软件标题英文化；**不包含**核心设置/模拟器页、文件管理、Wi-Fi 弹窗、关于/目录帮助长文、OSD、eMMC内部、输入测试等 Batch2。与 `i18n.c/coreopts_zh` 独立，未改 `display.c`/`ui_emu.c`。
+- **新增 tracked**：`frontend/include/ui_lang.h`、`frontend/src/ui_lang.c`、`frontend/assets/i18n/ui.en-US.txt`（128条/5,714B/md5 `45edebf6bef15580efacd1a6200dd9a6`）、`frontend/assets/i18n/README.md`、`frontend/tests/unit/test_ui_lang.c`、`tools/i18n/sync-to-apps.sh`。改24文件（Makefile/state/lang settings/action/app/ui_*等），payload加 `apps/assets/i18n/ui.en-US.txt`。`Z4OS_SETCAT` 调试仅配合 `Z4OS_OVERLAY`。
+- **行为**：`settings.json "lang"` 白名单 zh-CN/en-US（旧JSON/非法→zh-CN）；`Z4OS_LANG` 有效env>saved>默认，不写回；`Z4OS_I18N_DIR` 测试；加载UTF-8 flat key=value、ctx|source、BOM/CRLF/坏行/重复/上限512；缺文件/缺条目回退中文源。设置页语言行 act31：A切换保存+toast，**重启后生效**；其它设置保留。字典缺/错不改保存值。`--check`/`--preview`/服务路径无影响。
+- **验证**：host Docker build/tests+SAN全过（含 test_ui_lang）；catalog 128条 printf 占位符顺序/类型核对0 mismatch；sync--check OK；check-private/preflight/diff check全绿；cross `make dev` 0 warnings，新UI **fc7898f4778c77e5e15d1f20f28d527b / 501,312B**（旧v0.3.7 UI89bde26e…/492,544B）；AIS真机默认中文→临时uinput真实A切英文→lang="en-US"重启active=en-US→往返切回再切英正常（Home真实38游戏/Other/Sysinfo/Settings english截图）；AIS当前English。NGP/XF未部署（用户后续）。
+- **未发布状态**：本批仅工作树→提交 main，**v0.3.7 tag cf12748/6资产未动，不bump/不hotfix**；下部工作树 `apps/frontend/z4os-ui` 尚为旧89bde（AIS从build-dev部署fc7898），下次正常版本打包前必须同步新UI+catalog/README。Batch2待用户反馈继续。
+
 ### 未发布（v0.3.7 之后，2026-12-24 晚）— eMMC 工具 KMS 旋转修复（XF55H）
 
 - **背景**：eMMC 工具是当前唯一的真 KMS 独占路径（`system=emmc && needs=kms`）；KMSDRM 无 sway transform，XF55H native 720×1280、rotation=90 时工具界面侧倒。SDL2 kmsdrm 无 rotation、RK3562 VOP2 无 ROTATE_90/270、ST7703 无 MV → 应用层旋转。

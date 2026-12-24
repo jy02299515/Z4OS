@@ -305,7 +305,7 @@ int nav(int dx, int dy)
     if (z4s_set->overlay && !z4s_set->setting_lock && dx != 0 && z4s_nav->nfocus > 0 && z4s_nav->focus_idx < z4s_nav->nfocus) {
         int a = z4s_nav->focus[z4s_nav->focus_idx].act;
         if (dx < 0 && (a == 12 || a == 13 || a == 14 || a == 25 || a == 26 || a == 27 ||
-                       a == 28 || a == 29 || a == 30)) {
+                       a == 28 || a == 29 || a == 30 || a == 31)) {
             /* 右侧选项按左 → 回到当前分类标签（set_cat） */
             int t = focus_find(10, z4s_set->set_cat);
             if (t >= 0) {

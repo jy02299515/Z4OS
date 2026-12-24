@@ -48,8 +48,8 @@ void render(void)
         hud_top(); hud_bottom();
         int cy = P.h / 2;
         card((R){ px(200), cy - px(90), P.w - px(400), px(180) }, px(16), C_CARD);
-        text_ccy("未检测到 ROM 卡", P.w / 2, cy - px(40), 24, C_TXT);
-        text_ccy("请把 TF2 插入，或检查 /media/roms 是否挂载", P.w / 2, cy + px(6), 15, C_DIM);
+        text_ccy(ui_tr("未检测到 ROM 卡"), P.w / 2, cy - px(40), 24, C_TXT);
+        text_ccy(ui_tr("请把 TF2 插入，或检查 /media/roms 是否挂载"), P.w / 2, cy + px(6), 15, C_DIM);
         text_ccy(P.rom_root, P.w / 2, cy + px(38), 13, C_DIM);
         maybe_shot();
         SDL_RenderPresent(ren);

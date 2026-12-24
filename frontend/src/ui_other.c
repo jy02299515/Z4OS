@@ -24,15 +24,17 @@ void page_other(void)
         card_border(t, px(20), 0x2a3242, 1);
         R ico = { t.x + px(14), t.y + px(14), px(38), px(38) };
         card(ico, px(8), C_CARD2);
+        const char *title = ui_tr(items[i][0]);
+        const char *sub = ui_tr(items[i][1]);
         char ch1[8];
-        int cl = utf8_len((unsigned char)items[i][0][0]);
+        int cl = utf8_len((unsigned char)title[0]);
         if (cl > 6) cl = 6;
         if (cl < 1) cl = 1;
-        memcpy(ch1, items[i][0], cl);
+        memcpy(ch1, title, cl);
         ch1[cl] = 0;
         text_ccy(ch1, ico.x + ico.w / 2, ico.y + ico.h / 2, 18, C_ACC);
-        text(items[i][0], t.x + px(64), t.y + px(20), 14, C_TXT);
-        text(items[i][1], t.x + px(64), t.y + px(44), 10, C_DIM);
+        text(title, t.x + px(64), t.y + px(20), 14, C_TXT);
+        text(sub, t.x + px(64), t.y + px(44), 10, C_DIM);
         if (focus_is(19, i)) card_border(t, px(20), C_ACC, 2);
         reg(t, 19, i);
     }

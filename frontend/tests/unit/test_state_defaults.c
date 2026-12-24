@@ -19,6 +19,7 @@ int main(int argc, char **argv)
     CHECK(st->set_gamma_r == 100 && st->set_gamma_g == 100 && st->set_gamma_b == 100);
     CHECK(st->set_audio_out == 1 && st->set_rgb_mode == 0 && st->set_rgb_bright == 100 && st->set_sfx_style == 0);
     CHECK(st->setting_lock_rect.w == 0 && st->setting_lock_rect.h == 0);
+    CHECK(strcmp(st->set_lang, "zh-CN") == 0);
     st->set_volume = 33; st->set_brightness = 55;
     CHECK(settings_state()->set_volume == 33 && settings_state()->set_brightness == 55);
     CHECK(settings_state()->set_gamma_r == 100);        /* 字段互不串扰 */

@@ -420,13 +420,13 @@ static int ci_do_create(const char *root, const char *mode)
     /* 先写 marker/README（O_EXCL）。失败则一个目录都还没建，卡保持原样可重试。 */
     if (ci_write_marker(root) != 0) {
         fprintf(stderr, "z4os-cardinit: 写 %s 失败，未创建目录: %s\n", CI_MARKER, strerror(errno));
-        toast_set("创建失败：无法写入 TF 卡");
+        toast_set(ui_tr("创建失败：无法写入 TF 卡"));
         return -1;
     }
     if (ci_write_readme(root) != 0) {
         fprintf(stderr, "z4os-cardinit: 写 README 失败，回滚 marker: %s\n", strerror(errno));
         (void)unlink(mpath);
-        toast_set("创建失败：无法写入说明文件");
+        toast_set(ui_tr("创建失败：无法写入说明文件"));
         return -1;
     }
     if (ci_create_dirs(root, created, &ncreated, CI_CREATED_MAX) != 0) {
@@ -436,7 +436,7 @@ static int ci_do_create(const char *root, const char *mode)
         (void)unlink(mpath);
         (void)unlink(rpath);
         fprintf(stderr, "z4os-cardinit: 创建失败，已回滚 %d 个新目录 + marker/README（root=%s）\n", ncreated, root);
-        toast_set("创建失败，已回滚（请检查 TF 卡后重试）");
+        toast_set(ui_tr("创建失败，已回滚（请检查 TF 卡后重试）"));
         return -1;
     }
 
@@ -457,14 +457,14 @@ static int ci_do_create(const char *root, const char *mode)
     }
     if (!remount_ok) {
         fprintf(stderr, "z4os-cardinit: 目录已创建但重挂失败（root=%s）；保留已写目录，请重启后生效\n", root);
-        toast_set("目录已创建，但重挂载失败，请重启");
+        toast_set(ui_tr("目录已创建，但重挂载失败，请重启"));
         return 1;
     }
     fprintf(stderr, "z4os-cardinit: 标准目录已创建并生效 root=%s mode=%s\n", root, mode ? mode : "");
     P.rom_mounted = 1;
     snprintf(P.rom_layout, sizeof(P.rom_layout), "z4os");
     scan_library();
-    toast_set("已创建 Z4OS 标准目录");
+    toast_set(ui_tr("已创建 Z4OS 标准目录"));
     return 0;
 }
 

@@ -20,6 +20,7 @@ apps/assets/covers/pool/pixel-smile-2.png
 apps/assets/covers/pool/pixel-smug-1.png
 apps/assets/covers/pool/pixel-smug-2.png
 apps/assets/help/dirs.txt
+apps/assets/i18n/ui.en-US.txt
 apps/assets/icons/3ds.png
 apps/assets/icons/README.txt
 apps/assets/icons/dc.png

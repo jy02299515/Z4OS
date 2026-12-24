@@ -40,7 +40,7 @@ void hud_top(void)
     const int pl = px(14), pr = px(14);
     int l1w = px(42), r1w = px(42);
     int tw[NTABS];
-    for (int i = 0; i < NTABS; i++) tw[i] = text_w_b(TABS[i], 18) + px(24);
+    for (int i = 0; i < NTABS; i++) tw[i] = text_w_b(ui_tr(TABS[i]), 18) + px(24);
     int total = pl + l1w + px(12);
     for (int i = 0; i < NTABS; i++) total += tw[i] + px(6);
     total += px(6) + r1w + pr;
@@ -58,7 +58,7 @@ void hud_top(void)
 
     for (int i = 0; i < NTABS; i++) {
         int act = (i == z4s_nav->tab);
-        text_ccy_b(TABS[i], x + tw[i] / 2, ymid - px(3), 18, act ? 0xffffff : 0x8e99ae);
+        text_ccy_b(ui_tr(TABS[i]), x + tw[i] / 2, ymid - px(3), 18, act ? 0xffffff : 0x8e99ae);
         if (act) rectv((R){ x + px(8), left.y + left.h - px(9), tw[i] - px(16), px(3) }, C_ACC);
         x += tw[i] + px(6);
     }
@@ -97,10 +97,10 @@ void hud_bottom(void)
     int cy = bar.y + bar.h / 2;
 
     int x = bar.x + px(18), r = px(12);
-    const char *la = z4s_ui->viewer_open ? (viewer_is_text() ? "下一页" : "返回") : (z4s_ui->files_open ? "进入" : "确认");
-    const char *lb = "返回";
-    const char *ly = z4s_ui->files_open ? "新建" : "搜索";
-    const char *lx = z4s_ui->files_open ? "操作" : "收藏";
+    const char *la = z4s_ui->viewer_open ? (viewer_is_text() ? ui_tr("下一页") : ui_tr("返回")) : (z4s_ui->files_open ? ui_tr("进入") : ui_tr("确认"));
+    const char *lb = ui_tr("返回");
+    const char *ly = z4s_ui->files_open ? ui_tr("新建") : ui_tr("搜索");
+    const char *lx = z4s_ui->files_open ? ui_tr("操作") : ui_tr_ctx("hud.action.favorite", "收藏");
     struct { Uint32 col, fg; const char *key; const char *lbl; } keys[4] = {
         { 0x54c07a, 0x0b1a10, "A", la },
         { 0xe0605f, 0x1a0b0b, "B", lb },

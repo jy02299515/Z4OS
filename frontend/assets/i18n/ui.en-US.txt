@@ -1,0 +1,155 @@
+# Z4OS UI English (en-US) — tracked source: frontend/assets/i18n/ui.en-US.txt
+# 格式：UTF-8，一行一条 key=value；key 是 zh-CN 源码里的精确 UI 源串（含标点/空格）。
+# 只把行首 # 当注释；空行忽略；按第一个 '=' 分割；不支持转义/多行（长文另文件）。
+# 上下文歧义：ctx|source=value（调用点 ui_tr_ctx()；先查 ctx，再查 source）。
+# 带 % 的是 printf 模板：%s/%d/%% 的顺序、类型、数量必须与中文模板完全一致。
+# 只收 UI 调用点显式 ui_tr()/ui_fmt() 的文案；不收 coreopts 核心选项词典、用户数据/路径/日志。
+# 缺条目 → 回退中文源串；文件缺失/损坏 → 回退中文源串；zh-CN 直接使用源码中文。
+# 维护：改这里 → sh tools/i18n/sync-to-apps.sh → 提交；不要直接改 apps/（被 gitignore）。
+# 范围：Batch 1（壳层/设置/其他/系统信息/电源/空卡/eMMC 入口/空态/toast + 首页/游戏/搜索基础）。
+
+# ---- 顶部栏 / HUD ----
+首页=Home
+游戏=Games
+软件=Apps
+模拟器=Emulators
+其他=Other
+确认=Confirm
+返回=Back
+搜索=Search
+收藏=Favorites
+home.favorites|收藏=Favorites
+hud.action.favorite|收藏=Favorite
+新建=New
+操作=Actions
+进入=Open
+下一页=Next page
+
+# ---- 首页 / 游戏页 / 搜索 ----
+最近游玩=Recently Played
+还没有收藏 · 在游戏上按 X=No favorites yet · Press X on a game
+还没有最近游玩的游戏=No recent games yet
+搜索 · 按首字筛选=Search · filter by initial
+B 关闭 · A 选择=B: Close · A: Select
+全部=All
+街机=Arcade
+没有可索引的游戏=No games to index
+搜索「%s」：%d 个=Search "%s": %d
+已清除搜索=Search cleared
+搜索：%s · 共 %d 个=Search: %s · %d total
+共 %d 个=%d total
+未检测到游戏库=No game library detected
+把 ROM 放进 ROM/<机种>/，或看「其他 → 目录帮助」=Put ROMs in ROM/<system>/, or see Other → Folder Guide
+请插入 TF2 或检查 /media/roms=Insert TF2 or check /media/roms
+未检测到 ROM 卡=No ROM card detected
+请把 TF2 插入，或检查 /media/roms 是否挂载=Insert TF2, or check that /media/roms is mounted
+
+# ---- 软件页 ----
+软件入口=Apps
+
+# ---- 设置：分类 / 显示 / 声音 / 网络 / 系统 ----
+设置=Settings
+显示=Display
+声音=Sound
+网络=Network
+系统=System
+亮度=Brightness
+伽马 R=Gamma R
+伽马 G=Gamma G
+伽马 B=Gamma B
+待机时间=Standby
+永不=Never
+%d 分钟=%d min
+音量=Volume
+音频输出=Audio Output
+单声道=Mono
+立体声=Stereo
+开=On
+关=Off
+当前网络：%s=Network: %s
+未连接=Not connected
+IP 地址：%s=IP address: %s
+扫描并连接 Wi-Fi …=Scan & connect Wi-Fi…
+SSH 登录=SSH Login
+账号 root · 密码 z4os=Account root · Password z4os
+Z4OS 0.3.7 · 前端 z4os-shell=Z4OS 0.3.7 · Frontend z4os-shell
+游戏库 %d 个 · 收藏 %d 个=Games: %d · Favorites: %d
+CPU 模式=CPU Mode
+默认 1.8GHz=Default 1.8GHz
+高频 2.0GHz=High 2.0GHz
+RGB 灯效=RGB Lighting
+彩虹流光=Rainbow
+呼吸=Breathing
+静态=Static
+RGB 亮度=RGB Brightness
+语言=Language
+语言已切换，重启后生效=Language changed. Restart to apply
+
+# ---- 其他页 ----
+系统信息=System Info
+版本与硬件=Version & hardware
+目录帮助=Folder Guide
+文件放哪里=Where files go
+按键测试=Controller Test
+手柄按键与摇杆=Buttons & sticks
+关于=About
+开源协议与声明=Licenses
+文件管理=Files
+ROM 卡文件=ROM card files
+eMMC 工具=eMMC Tool
+写入/备份系统=Write / Back up
+
+# ---- 系统信息页 ----
+系统版本=System version
+前端程序=Frontend
+内核=Kernel
+运行时长=Uptime
+%d 天 %d 小时 %d 分=%dd %dh %dm
+%d 小时 %d 分=%dh %dm
+内存=Memory
+可用 %s / 共 %s=%s free / %s total
+ROM 卡 (%s·%s)=ROM card (%s·%s)
+ROM 卡 (%s)=ROM card (%s)
+ROM 卡=ROM card
+屏幕=Screen
+温度=Temperature
+游戏库=Game library
+%d 个游戏 · 收藏 %d=Games: %d · Favorites: %d
+B 返回=B: Back
+
+# ---- 电源菜单 ----
+电源=Power
+关机=Power off
+重启=Restart
+待机=Standby
+取消=Cancel
+再按 A 确认=Press A again to confirm
+
+# ---- 空卡确认框 / 创建结果 ----
+新 TF 卡=New TF Card
+检测到新TF卡，是否创建Z4OS标准目录？=New TF card detected. Create Z4OS folders?
+创建=Create
+不用=Not now
+创建失败：无法写入 TF 卡=Create failed: cannot write to the TF card
+创建失败：无法写入说明文件=Create failed: cannot write the readme file
+创建失败，已回滚（请检查 TF 卡后重试）=Create failed and rolled back. Check the TF card and try again.
+目录已创建，但重挂载失败，请重启=Folders created, but remount failed. Please restart.
+已创建 Z4OS 标准目录=Z4OS folders created
+
+# ---- Toast / 错误 / 确认 ----
+选中一个游戏再收藏=Select a game first
+已取消收藏=Removed from Favorites
+已收藏=Added to Favorites
+收藏已满（最多 %d 个）=Favorites full (max %d)
+没有可启动的游戏=No game to launch
+路径过长，无法启动=Path too long to launch
+启动脚本不可执行=Launch script is not executable
+该平台模拟器未安装（launch.sh 已写好）=Emulator not installed for this system (launch.sh written)
+显示栈启动失败：%s（请检查日志）=Display stack failed to start: %s (check logs)
+已是最外层=Already at the top level
+eMMC 工具未安装=eMMC tool is not installed
+模拟器设置（未实现）=Emulator settings (not implemented)
+Wi-Fi 已关闭（重启后仍关闭）=Wi-Fi off (persists after restart)
+Wi-Fi 已开启（重启后仍开启）=Wi-Fi on (persists after restart)
+SSH 已关闭（重启后仍关闭）=SSH off (persists after restart)
+SSH 已开启（重启后仍开启）=SSH on (persists after restart)

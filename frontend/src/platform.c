@@ -77,7 +77,7 @@ void check_stack_error(void)
             while (*e && *e != '"' && *e != '}' && i < sizeof(msg) - 1) msg[i++] = *e++;
             msg[i] = 0;
             char t[256];
-            snprintf(t, sizeof(t), "显示栈启动失败：%s（请检查日志）", msg);
+            ui_fmt(t, sizeof(t), "显示栈启动失败：%s（请检查日志）", msg);
             toast_set(t);
         }
     }

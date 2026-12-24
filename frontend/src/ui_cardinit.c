@@ -14,15 +14,15 @@ void page_cardinit(void)
     shadow(p, px(18), px(10), 120);
     card(p, px(18), 0x151922);
     card_border(p, px(18), C_LINE, 2);
-    text_b("新 TF 卡", p.x + px(28), p.y + px(22), 20, C_TXT);
+    text_b(ui_tr("新 TF 卡"), p.x + px(28), p.y + px(22), 20, C_TXT);
     rectv((R){ p.x + px(20), p.y + px(62), p.w - px(40), 1 }, C_LINE);
 
-    const char *msg = "检测到新TF卡，是否创建Z4OS标准目录？";
+    const char *msg = ui_tr("检测到新TF卡，是否创建Z4OS标准目录？");
     text_cy(msg, p.x + (p.w - text_w(msg, 18)) / 2, p.y + px(108), 18, C_TXT);
 
     int bw = px(220), bh = px(52), gap = px(28);
     int bx = p.x + (p.w - (bw * 2 + gap)) / 2, by = p.y + px(156);
-    static const char *const labels[2] = { "创建", "不用" };
+    const char *labels[2] = { ui_tr("创建"), ui_tr("不用") };
     for (int i = 0; i < 2; i++) {
         R r = { bx + i * (bw + gap), by, bw, bh };
         int sel = (z4s_ui->cardinit_sel == i);
