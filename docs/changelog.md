@@ -1209,6 +1209,17 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.7 之后，2026-12-25 凌晨）— Sway 过渡图第三轮（30fps录屏定位·最小过渡最终版）
+
+- **录屏定位**：设备ffmpeg仅kmsgrab跨DRM plane重建会断，自写30fps `z4grab2`（workspace emmc-work，逐帧短开card0、动态active plane→PRIME mmap→NOFB，open后drmDropMaster避免抢master制造假黑帧）。视频 `ais-clean-baseline-30fps.mp4` / `ais-minimal-transition-30fps.mp4`，联系表 ais-clean2/min2。
+- **clean基线**：去掉全部过渡机制+umount wrapper回无bg原版+清fb0→UI f1–45→黑f47–235→UI，**0 splash帧**（用户“干净了”）；清fb0前仍见splash f51–75=旧z4splash在/dev/fb0的残留，并非当前写入 → **UI启动必须清fb0**。
+- **最小过渡**：旧Sway背景→splash（`sway_bg_sh`用`ls -t`最新socket快选）；新Sway由已bind的wrapper配置首帧bg splash；**彻底去掉生成launch.sh的sway preamble**（launch.c/apps_scan.c恢复纯`#!/bin/sh
+exec...`）；paint_splash仅sway_splash_bg，不写fb0/z4splash；`vt_set_graphics(1)` fbcon unbind+`vt_clear_fb0`（`/dev/fb0` O_WRONLY写64KB零块至16MB，失败忽略）；保留bind wrapper（cf614883）与launch.sh Sway跳过z4splash（a09e6659，未变）。
+- **30fps结果（min2）**：UI f1–49 → splash f50–54 → **NOFB黑 f55–80约0.85s（无active plane）** → splash f81–223 → **游戏内容f224**；其它黑帧0（早先Flycast f97-98/f240-253黑帧经查是录制器抢DRM master的伪影，drmDropMaster后消失）。clean长黑是加载；最小过渡把黑缩为仅新Sway启动空窗，其余全程splash。尝试z4splash写一次/后台循环40次fb0也无法覆盖NOFB（仍黑0.83–0.87s）。
+- **系统侧待办**：此~0.85s是新Sway启动空窗（旧Sway已停、新Sway首帧未现），前端/fb背景/fb0均无法覆盖；**要彻底0黑需supervisor让UI↔游戏复用同一Sway会话（不stop/start）或等价预热**，需系统侧配合。否则选项：保留最小过渡（仅0.85s黑，其余splash连续到游戏）或回clean基线（无过渡图，加载期黑）；代码当前=最小过渡。
+- **验证/部署**：host/cross0warnings、make test+SAN、sync29/check-private/preflight/diff check全过。UI **0e7276aa5453edbbfcf51d486b65fc60/501,552B**（catalog b0ecb29f/251不变；wrapper cf614883/launch a09e6659不变；无payload新行）；apps=build-dev。AIS ui50485/NGP ui48828，en-US/251、vtcon1=0、dropin0、mount0（下次launch再bind）、无D；AIS APPS恢复Moonlight wiliwili，settings保留；XF未动。
+- **状态/限制**：基于ae68eda，3 tracked M；不bump/tag/hotfix，v0.3.7 cf12748/6资产未动。仍未逐一测所有模拟器；KMS/eMMC过渡未单独录屏（本最小版不再由前端paint_splash写fb0/z4splash：普通KMS模拟器靠公共launch.sh的z4splash；eMMC工具路径不经过它，可能无前端过渡图/黑到工具首帧，待用户/后续确认是否可接受）。用户可能更喜欢clean观感；若明确要clean，可再移除旧Sway背景+wrapper bg保留fb0清理。
+
 ### 未发布（v0.3.7 之后，2026-12-25 凌晨）— Sway 过渡图第二轮：新 Sway 首帧带 splash + 公共 launch.sh 去 z4splash
 
 - **反馈/根因**：用户“还是会闪两下”，序列 splash→黑→splash→黑→splash→应用。a6516ac只改前端，还有两处真实游戏路径残留：① 新Sway启动默认黑底，直到launch.sh才设splash→黑1；② `/apps/emulators/launch.sh` 仍Sway下调用 `z4splash`写fb0（DC/GBA等真实游戏走它，PortMaster/APPS不走，之前无窗口APPS测不到）→黑2/重画splash。AIS DC和NGP PortMaster日志复现。

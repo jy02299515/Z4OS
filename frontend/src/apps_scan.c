@@ -321,7 +321,7 @@ void launch_script_as(const char *script, const char *needs, const char *id, con
              "{\"id\":\"%s\",\"system\":\"%s\",\"needs\":\"%s\",\"rom\":\"%.2500s\"}\n",
              (id && id[0]) ? id : "app", (system && system[0]) ? system : "port",
              (needs && needs[0]) ? needs : "wayland", jscript);
-    snprintf(sh, sizeof(sh), "#!/bin/sh\n%s\nexec %.1800s\n", sway_bg_sh(), qscript);
+    snprintf(sh, sizeof(sh), "#!/bin/sh\nexec %.1800s\n", qscript);
     char tmp[64];
     snprintf(tmp, sizeof(tmp), "/data/config/launch.json.tmp.%d", (int)getpid());
     int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
