@@ -1209,6 +1209,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.7 之后，2026-12-25 凌晨）— 电源菜单“重启前端” + Sway 过渡图修复（去 fbcon 闪字）
+
+- **电源菜单**：`POWERS[]` 5项，顺序按用户：**关机、重启、待机、重启前端、取消**；`ui_power.c` acts `{20,21,22,24,23}`，取消idx4，高380；`action.c` 二段确认后act24：`sway_splash_bg()`→`SDL_Quit()`→`_exit(0)`→supervisor rc0立即重启UI+sway（不重启机器，语言等下次启动生效）；原20/21/22逻辑不变。`ui.en-US.txt`+`重启前端=Restart frontend`→**251条/11,444B/md5 b0ecb29fa9bc6934de80b92651739e8f**。
+- **过渡图**：根因 Sway下旧z4splash写fb0不可见，且Sway/wlroots绕过KD_GRAPHICS致fbcon把dmesg画到屏幕盖住splash。新增 `frontend/src/vt.c`：`vt_unbind_fbcon()`仅对name含`frame buffer`的vtconsole写bind=0（每次UI启动`vt_set_graphics(1)`调用，串口日志不受影响，重启恢复）；`sway_bg_sh()`仅Z4OS_STACK=sway时逐socket试当前Sway `swaymsg output '*' bg /apps/emulators/splash.png fit`；`sway_splash_bg()`执行+80ms。`paint_splash()` Sway普通游戏/APP只设背景、**去掉旧z4splash/fb0**（仅eMMC/kms目标额外写fb0；KMS回退仍z4splash）。`launch.c`/`apps_scan.c` 三条launch.sh开头插入同一 `sway_bg_sh` preamble，sh缓存2600→4096。proto_sys.h声明。**未改 run.sh/supervisor/z4os-sway/rootfs/payload路径**。
+- **验证**：host/cross0 warnings、make test+SAN通过；251条词典占位符0 mismatch；sync--check29files/check-private/preflight/diff check绿。UI **fb7fc89eec98eed82f27b321e14f9ecf/501,496B**（旧26960a6b）、catalog b0ecb29f；apps=build-dev同步。NGP真机：`ngp-power5-en.png`电源5项；Act重启前端：旧UI21128→新21465，frontend.log rc0→正常退出重启，active en-US entries251，settings不变、uptime连续。过渡图：修复前ngp-tr-contact有dmesg；解绑后ngp-tr2纯splash；最终UI高频32帧ngp-trf-contact：UI f01→Now Loading f02-f10无黑帧无文字→回UI；launch.sh.done preamble确认、rc200/栈sway/游戏结束；临时测试APPS/dropin清理。AIS/NGP自动vtcon1 bind 1→0、dropins0、无D、无ARMSX2；XF未SSH未改（暂缓）。旧UI备份.bak.pre-power/.bak.pre-fbcon/.bak.pre-nosplash。
+- **未实测/限制**：真实游戏/应用窗口首帧遮罩未实测（用无窗口APPS sleep3，splash持续到退出；标准全屏窗口首帧应盖住）；eMMC工具KMS过渡未帧抓（仅eMMC保留fb0+旧Sway背景+fbcon unbind）；过渡图仍是现有splash.png（Now Loading），不是前端最后一帧截图。待用户实机确认游戏/应用/eMMC过渡。
+- **状态**：基于f6dab7f，8 tracked M；不bump/tag/hotfix；v0.3.7 cf12748/6资产未动；下次正常版本收录。XF暂缓统一补验。
+
 ### 未发布（v0.3.7 之后，2026-12-24 深夜）— NGP45H 部署验收；XF55H 暂缓（工程机）
 
 - **范围政策**：用户决定“55H暂时不动、每次推三台太慢、等系统差不多再一并推55测试”；后续每批只以 **AIS+NGP45H** 部署验收，**XF55H 本轮未SSH/未改动，暂缓后续统一补验**（工程机、无用户）。

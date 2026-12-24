@@ -92,11 +92,20 @@ void activate(void)
                 f.act, f.idx, z4s_nav->tab, z4s_nav->nfocus, z4s_nav->focus_idx);
     switch (f.act) {
     case 1: z4s_nav->tab = f.idx; tab_focus_sync(); dirty = 1; break;
-    case 20: case 21: case 22:
+    case 20: case 21: case 22: case 24:
         if (z4s_ui->power_arm == f.act) {
             if (f.act == 20) (void)!system("z4os-power poweroff >/dev/null 2>&1 &");
             else if (f.act == 21) (void)!system("z4os-power reboot >/dev/null 2>&1 &");
-            else (void)!system("z4os-power suspend >/dev/null 2>&1 &");
+            else if (f.act == 22) (void)!system("z4os-power suspend >/dev/null 2>&1 &");
+            else {
+                /* 重启前端（只重启 UI+sway 会话，不重启机器）：exit 0 → supervisor 立即重启前端。
+                 * 先把当前 Sway 背景切过渡图，重启期间不露黑底/命令行；语言设置在下次启动生效。 */
+                z4s_ui->power_arm = -1;
+                dirty = 1; page_dirty = 1;
+                sway_splash_bg();
+                SDL_Quit();
+                _exit(0);
+            }
             z4s_ui->power_arm = -1;
         } else {
             z4s_ui->power_arm = f.act;

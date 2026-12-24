@@ -121,6 +121,7 @@ B 返回=B: Back
 电源=Power
 关机=Power off
 重启=Restart
+重启前端=Restart frontend
 待机=Standby
 取消=Cancel
 再按 A 确认=Press A again to confirm

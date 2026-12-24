@@ -309,7 +309,7 @@ void launch_script(const char *script, const char *needs)
 /* 同 launch_script，但可指定 launch.json 的 id/system（供 eMMC 工具等需要 supervisor 特例路由的项使用）。 */
 void launch_script_as(const char *script, const char *needs, const char *id, const char *system)
 {
-    char json[4096], sh[2600];
+    char json[4096], sh[4096];
     char jscript[4096], qscript[2600], script_u8[2048];
     /* JSON 的 rom 字段用 UTF-8 显示路径（GBK 自动转码）；launch.sh 仍用原始字节 script */
     utf8_display(script, script_u8, sizeof(script_u8));
@@ -321,7 +321,7 @@ void launch_script_as(const char *script, const char *needs, const char *id, con
              "{\"id\":\"%s\",\"system\":\"%s\",\"needs\":\"%s\",\"rom\":\"%.2500s\"}\n",
              (id && id[0]) ? id : "app", (system && system[0]) ? system : "port",
              (needs && needs[0]) ? needs : "wayland", jscript);
-    snprintf(sh, sizeof(sh), "#!/bin/sh\nexec %.1800s\n", qscript);
+    snprintf(sh, sizeof(sh), "#!/bin/sh\n%s\nexec %.1800s\n", sway_bg_sh(), qscript);
     char tmp[64];
     snprintf(tmp, sizeof(tmp), "/data/config/launch.json.tmp.%d", (int)getpid());
     int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);

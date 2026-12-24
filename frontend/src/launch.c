@@ -8,7 +8,7 @@ void launch_game(int idx)
     Game *g = &z4s_lib->games[idx];
     /* 启动用「识别出的引擎」，显示分类用所在目录（两者可不同，比如 r18 目录里放 mkxp 游戏） */
     const char *lsys = (g->eng[0]) ? g->eng : g->sys;
-    char json[4096], sh[2600], emu[320];
+    char json[4096], sh[4096], emu[320];
     char jrom[4096], qrom[2600], rom_u8[2048];
     /* launch.json 必须是严格 UTF-8 JSON：rom 字段用显示用 UTF-8（GBK 自动转码）；
      * 真正启动仍用 launch.sh 里 zu_sh_quote(g->rom) 的原始字节路径。 */
@@ -26,7 +26,7 @@ void launch_game(int idx)
         /* PortMaster 移植游戏：需要 PM 环境 + 它自带的 bash（镜像无 /bin/bash）+ ALSA 音频。
          * 实测：kms 栈下 gptokeyb/mono/FNA3D 都正常；wayland 下 FNA3D 拿不到 GL。 */
         snprintf(sh, sizeof(sh),
-                 "#!/bin/sh\n"
+                 "#!/bin/sh\n%s"
                  "T=/apps/emulators/portmaster\n"
                  "export controlfolder=$T/PortMaster\n"
                  "export HOME=/data/portmaster\n"
@@ -35,7 +35,7 @@ void launch_game(int idx)
                  "export LD_LIBRARY_PATH=\"$T/runtime/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\"\n"
                  "export SDL_AUDIODRIVER=alsa\n"
                  "mkdir -p \"$HOME\" \"$XDG_DATA_HOME\" 2>/dev/null\n"
-                 "exec \"$T/runtime/bin/bash\" %.2200s\n", qrom);
+                 "exec \"$T/runtime/bin/bash\" %.2200s\n", sway_bg_sh(), qrom);
         char tmp2[64];
         snprintf(tmp2, sizeof(tmp2), "/data/config/launch.json.tmp.%d", (int)getpid());
         int fd2 = open(tmp2, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -64,7 +64,7 @@ void launch_game(int idx)
     else
         snprintf(json, sizeof(json), "{\"id\":\"%s\",\"system\":\"%s\",\"needs\":\"%s\",\"rom\":\"%.3200s\"}\n",
                  lsys, lsys, need_of_sys(lsys), jrom);
-    snprintf(sh, sizeof(sh), "#!/bin/sh\nexec \"%s\" %s %.2200s\n", emu, lsys, qrom);
+    snprintf(sh, sizeof(sh), "#!/bin/sh\n%s\nexec \"%s\" %s %.2200s\n", sway_bg_sh(), emu, lsys, qrom);
 
     char tmp[64];
     snprintf(tmp, sizeof(tmp), "/data/config/launch.json.tmp.%d", (int)getpid());

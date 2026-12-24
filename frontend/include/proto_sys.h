@@ -25,6 +25,8 @@ void pad_open(void);
 void pad_read(void);
 void pad_repeat_tick(void);
 void paint_splash(void);
+const char *sway_bg_sh(void);
+void sway_splash_bg(void);
 void power_open_dev(void);
 void power_read(void);
 void power_tick(void);

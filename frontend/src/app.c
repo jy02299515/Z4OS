@@ -60,7 +60,7 @@ const int STANDBY_MIN[5] = { 1, 5, 10, 30, 0 };
 const char *CPU_MODE_NAME[NCPU_MODE] = { "默认 1.8GHz", "高频 2.0GHz" };
 const char *GPU_DEV = "/sys/class/devfreq/ff320000.gpu";
 const char *DDR_DEV = "/sys/class/devfreq/dmc";
-const char *POWERS[] = { "关机", "重启", "待机", "取消" };
+const char *POWERS[] = { "关机", "重启", "待机", "重启前端", "取消" };
 int page_dirty = 1;
 static const OskKey O0[] = {
     {"`","`",1,0},{"1","1",1,0},{"2","2",1,0},{"3","3",1,0},{"4","4",1,0},{"5","5",1,0},
