@@ -23,7 +23,7 @@
 
 - **系统 v92**：交接包 2,583,980B/398条目/SHA `4f25ddcc…`，相对7483ca2 system MOD1；临时preflight6/6；AIS/NGP v92 rootfs（ea83f2e4…）已推、supervisor同Sway验证：AIS DC PIDs不变/nofb0/连续splash1.43–7.17→0.47s应用窗黑→内容；NGP PortMaster PIDs不变/nofb0/1.53–7.13→0.60s应用窗黑→内容；eMMC→kms正常。正式包合入时修复tar内脚本mode644→755，内容md5 `3582c21d…`（设备验证注释差 `6af27099…`，执行代码一致）。
 - **v91**：initramfs+DTB GPIO103 AIS实测6下✓、NGP新initramfs缺省15✓（均已推/boot；XF未推）；dtbselect.exe 6,656B/md5 `d36c9743…`+source；DTS旧副本由系统侧独立repo commit56f3e02同步，20-kernel拷贝no-op。
-- **i18n/OSD/eMMC**：用户确认OSD英文（Sway，AIS）与实际eMMC英文界面OK；AIS+NGP均部署English entries251、26 en PNG、z4run/osd更新；eMMC真机字体预览23张0 miss/0 overflow（AIS/NGP）、用户确认实际英文；OSD z4run KMS PNG与eMMC实际KMS写入未在本批重跑。英文长文需法务/owner审校。NGP部署后 active en-US。
+- **i18n/OSD/eMMC**：用户确认OSD英文（Sway，AIS）与实际eMMC英文界面OK；AIS+NGP均部署English UI/词典/26 en PNG更新z4run/osd；AIS当前zh-CN、NGP当前en-US（settings各自保留，均可切换）。eMMC真机字体预览23张0 miss/0 overflow（AIS/NGP）、用户确认实际英文；OSD z4run KMS PNG与eMMC实际KMS写入未在本批重跑。英文长文需法务/owner审校。
 - **ARMSX2/电源/过渡**：host/cross0 warnings、make test+SAN；AIS/NGP真机电源5项、重启前端 rc0 uptime连续；过渡录屏30fps z4grab2；AIS/NGP ARMSX2 config-only（AIS恢复3464144c/自定义StandardVolume保留；未实际启动ARMSX2）。证据见工作区记录与i18n-shots/。
 - **其它**：kmsgrab无法跨plane连续录屏，30fps z4grab2用drmDropMaster避免抓帧伪影；未逐一测所有模拟器/Ports；XF55H工程机未推送/未验（暂缓，后续统一补验）。
 
@@ -45,11 +45,15 @@
 4. WiFi：boot只有`wpa.conf.example`，无凭据；自行创建 `/boot/wpa.conf` 或前端网络设置。
 5. apps：刷后 `/apps` 空；在PC/WSL用GNU tar+zstd解 `z4os-apps-v0.3.8.tar.zst` 到挂载的设备根（顶层apps/，保留权限/软链）：`zstd -dc z4os-apps-v0.3.8.tar.zst | tar -xpf - -C <设备根挂载点>`；设备BusyBox tar无zstd，不建议设备上直接解。
 6. **启动栈**：v90起新刷/空数据 seed 默认 `frontend.mode=sway`，无需手工echo。旧数据若为kmsdrm，设置保留；想用Sway请写sway并重启前端/设备；连续快速失败3次会自动回退kmsdrm。
-7. **界面语言**：设置→系统→语言（简体中文/English），A切换保存，重启后生效；AIS/NGP现English。英文长文为便利稿，中文原文为准。
+7. **界面语言**：设置→系统→语言（简体中文/English），A切换保存，重启后生效；AIS当前简体中文（用户设置）、NGP当前English；均可切换。英文长文为便利稿，中文原文为准。
 8. **Moonlight**：首次运行自动从旧 `/apps/emulators/moonlight/etc/moonlight.conf` 迁移/模板seed到 `/data/moonlight/moonlight.conf`，分辨率按platform派生（AIS/NGP1024×768；XF55待统一补验）；旧卡APPS/Moonlight被内置入口忽略。
 9. **eMMC工具**：其他→eMMC工具，从TF启动接外接电源；写入/还原会覆盖目标盘；支持English（语言跟随设置）；AIS已实测写入+回读校验+冷启动。v0.3.8在XF工程机上新增KMS旋正显示（未推）。
 10. **PS2/ARMSX2**：其他设置不强制，仅固化大屏/全屏/手柄三组；首次启动或PCSX2.ini重置时从模板恢复；模板/overlay已含。实际ARMSX2启动效果尚待确认。
 11. **回滚**：可回v0.3.7 assets/镜像（刷镜像同样清卡；v0.3.7 apps资源仍可用）；本次v0.3.8为未移动旧tag/new release。`v0.3.7` Release资产未动。
+
+- **v0.3.8 版本收尾**：clean host `make`/cross `make dev` 0 warnings、`make test` 与 `SAN=1` 全过；最终 UI **842cc0d18c2aa86c8bdfdd15dbb280a1/501,552B**（strings仅0.3.8、0.3.7计数0）；ui.en-US `7d5a5aef…`/11,444B/251条、about.en-US `7b96da40…`、中文about `5f177338…`；AIS/NGP实际部署并核 About `Z4OS 0.3.8`、系统信息 `Z4OS ver0.3.8`/`z4os-shell 0.3.8 (489.8KB)`（AIS zh-CN、NGP en-US，settings保留）；旧UI备份`.bak.pre-v038`=0e7276aa；XF未动。
+
+- **v0.3.8 final verification**: clean host `make` / cross `make dev` 0 warnings, `make test` and `SAN=1` pass; final UI **842cc0d18c2aa86c8bdfdd15dbb280a1/501,552B** (strings only 0.3.8; 0.3.7 count 0); ui.en-US `7d5a5aef…`/11,444B/251 entries, about.en-US `7b96da40…`, Chinese about `5f177338…`; deployed on AIS/NGP and confirmed About `Z4OS 0.3.8`, System Info `Z4OS ver0.3.8`/`z4os-shell 0.3.8 (489.8KB)` (AIS zh-CN, NGP en-US; settings preserved); old UI backup `.bak.pre-v038`=0e7276aa; XF untouched.
 
 ---
 
@@ -74,7 +78,7 @@
 
 - **System v92**: package 2,583,980B/398 entries/SHA `4f25ddcc…`, system MOD1 vs 7483ca2; temp preflight6/6; AIS/NGP v92 rootfs (ea83f2e4…) pushed; same-Sway validation: AIS DC PIDs unchanged/nofb0/continuous splash1.43–7.17s→0.47s app-window black→content; NGP PortMaster PIDs unchanged/nofb0/1.53–7.13→0.60s app-window black→content; eMMC KMS normal. Formal package file mode644 fixed to755; content md5 `3582c21d…` (device test comment-only diff `6af27099…`, execution identical).
 - **v91**: initramfs/package GPIO103 AIS real 6-shake test ✓, NGP new initramfs default15 ✓ (pushed /boot; XF not pushed); dtbselect.exe 6,656B/MD5 `d36c9743…` + source; old DTS copies synced in external repo commit56f3e02 (20-kernel copy no-op).
-- **i18n/OSD/eMMC**: user confirmed English OSD (AIS Sway) and actual English eMMC UI; AIS+NGP deployed English entries251, 26 en PNGs, updated z4run/osd; eMMC real-device font preview23 states0 miss/0 overflow; actual eMMC KMS write flow not rerun here; KMS z4run PNG not separately triggered. Legal review of English long docs pending. NGP active en-US after deployment.
+- **i18n/OSD/eMMC**: user confirmed English OSD (AIS Sway) and actual English eMMC UI; AIS+NGP deployed English UI/catalogs and 26 en PNGs, updated z4run/osd; AIS currently zh-CN, NGP en-US (settings preserved, both switchable). eMMC real-device font preview23 states0 miss/0 overflow; actual eMMC KMS write flow not rerun here; KMS z4run PNG not separately triggered. Legal review of English long docs pending.
 - **ARMSX2/power/transition**: host/cross0 warnings, make test+SAN; AIS/NGP real power5 menu, restart frontend rc0 uptime continuous; 30fps z4grab2 recordings; ARMSX2 config-only (AIS3464144c, custom StandardVolume preserved; actual launch not run). Evidence in workspace records/i18n-shots.
 - **Other**: kmsgrab cannot record continuously across DRM plane; custom30fps z4grab2 uses drmDropMaster; no per-emulator exhaustive test; XF55H engineering unit not pushed/tested (deferred).
 
@@ -96,7 +100,7 @@
 4. WiFi: boot has only `wpa.conf.example`, no credentials; create `/boot/wpa.conf` with own SSID/PSK or use frontend.
 5. Apps: `/apps` empty after flashing; on PC/WSL extract `z4os-apps-v0.3.8.tar.zst` to mounted device root with GNU tar+zstd: `zstd -dc z4os-apps-v0.3.8.tar.zst | tar -xpf - -C <mounted-device-root>`. Device BusyBox tar no zstd; on-device extraction not recommended.
 6. **Startup stack**: v90+ fresh/empty data seeds `frontend.mode=sway`, no manual echo needed. Existing data set to kmsdrm preserved; write sway and restart frontend/device to use Sway; 3 quick failures auto-fallback to kmsdrm.
-7. **UI language**: Settings→System→Language (简体中文/English), A toggles & saves, applies next launch; AIS/NGP currently English. English long documents are convenience; Chinese original prevails.
+7. **UI language**: Settings→System→Language (简体中文/English), A toggles & saves, applies next launch; AIS currently Simplified Chinese (user setting), NGP English; both switchable. English long documents are convenience; Chinese original prevails.
 8. **Moonlight**: first run migrates old `/apps/emulators/moonlight/etc/moonlight.conf` or template-seeds `/data/moonlight/moonlight.conf`; resolution derived from platform (AIS/NGP1024×768; XF pending unified validation); old card APPS/Moonlight ignored by built-in entry.
 9. **eMMC tool**: Other→eMMC tool, booted from TF with external power; write/restore overwrites target; English follows settings; AIS real write+verify+cold boot verified at v0.3.7. v0.3.8 adds KMS-rotated display only for XF engineering unit (not pushed).
 10. **PS2/ARMSX2**: only three groups enforced (Big Picture/Fullscreen/gamepad); template/overlay restore on reset; actual ARMSX2 launch to be confirmed.
