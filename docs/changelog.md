@@ -1209,6 +1209,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.7 之后，2026-12-24 深夜）— NGP45H 部署验收；XF55H 暂缓（工程机）
+
+- **范围政策**：用户决定“55H暂时不动、每次推三台太慢、等系统差不多再一并推55测试”；后续每批只以 **AIS+NGP45H** 部署验收，**XF55H 本轮未SSH/未改动，暂缓后续统一补验**（工程机、无用户）。
+- **NGP45H 部署（23:48–23:49，在AIS已验之后）**：UI `26960a6be0bd6b633fcb3e0a00745c6f`/501,312B；z4run `3e6d325bdef20f8d0a4c5f826f1ea275`/190,304B；z4os-osd `8d6742d9d6b47572595371d70ac5debb`/49,992B；i18n `ui 728a6a41ed6db1ec6d534e8c12a7eb95`/250条 + about `a0969e75…` + dirs `b8678c69…`；26张英文OSD PNG→`/apps/frontend/ui/en/`；eMMC `62c69d31f19fdf359e0f090ca0febdb0`/124,856B + catalog `4ea41757…`/28,137B；PS2固化 run.sh `93f257b0…` + 模板`3464144c…`+overlay`3cbfa150…`+helper`f6c90e10…`（PCSX2.ini保持3464144c，already applied）；settings新增lang=en-US，原brightness80/volume50/standby4/gamma/audio等全保留。旧UI/OSD/z4run/eMMC/run.sh/settings/PCSX2.ini均`.bak.*`。
+- **NGP验证**：ui=15535/osd=15625 active、mode=sway；`ui-lang: active=en-US entries=250`、en_pngs=26、12项md5全OK；eMMC真机字体`--preview`23张、entries=310、0 miss/0 overflow（dummy只写/tmp，不进KMS/不写eMMC）；OSD `State saved`/`Volume 50%`真机截图+log；Home英文截图`ngp-i18n-home-en.png`；PS2 config-only changed=0 added=0（未启动ARMSX2）；无D。AIS继续English active已验；NGP English生效。
+- **未做/后续**：本轮无tracked代码变更（仅docs）；未实际跑ARMSX2、未做eMMC实际KMS交互/写入备份还原（用户已确认AIS英文界面）；KMS z4run英文PNG仍未单独真机触发；XF全未动。剩余：cardinit中文README/文件名、C fallback仅缺英文文件时、英文长文审校、XF统一补验。v0.3.7 cf12748/6资产未动，不bump。
+
 ### 未发布（v0.3.7 之后，2026-12-24 深夜）— eMMC 工具英文（310条 + TAB词典 + 自检/格式安全）
 
 - **范围**：`tools/emmc-install/src/z4os_emmc_install.c` 全量英文310条（302条 `T("中文源串")` +8阶段名显示处T(names[idx])），含UI/预检错误/确认/进度/结果/帮助/日志；`T()`缺词典/缺词回退中文；语言 `Z4OS_EMMC_LANG` > `Z4OS_LANG` > `/data/config/settings.json lang`（en-US/en_US/en），启动读一次；`Z4OS_EMMC_I18N`覆盖词典路径、`Z4OS_EMMC_I18N_DEBUG` 打entries/MISS、`Z4OS_EMMC_CHECK_OVERFLOW` 检查56..968单行溢出（诊断）。
