@@ -1209,6 +1209,15 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.7 之后，2026-12-24 深夜）— eMMC 工具英文（310条 + TAB词典 + 自检/格式安全）
+
+- **范围**：`tools/emmc-install/src/z4os_emmc_install.c` 全量英文310条（302条 `T("中文源串")` +8阶段名显示处T(names[idx])），含UI/预检错误/确认/进度/结果/帮助/日志；`T()`缺词典/缺词回退中文；语言 `Z4OS_EMMC_LANG` > `Z4OS_LANG` > `/data/config/settings.json lang`（en-US/en_US/en），启动读一次；`Z4OS_EMMC_I18N`覆盖词典路径、`Z4OS_EMMC_I18N_DEBUG` 打entries/MISS、`Z4OS_EMMC_CHECK_OVERFLOW` 检查56..968单行溢出（诊断）。
+- **词典**：新 `tools/emmc-install/emmc.en-US.txt` **310条+1注释=311行 / 28,137B / md5 4ea417576e96f2fbde3ee5de238b9911**；**TAB分隔 Key<TAB>Value**（9个key含`=`：root=%s、errno=%d、`备份文件大小 = …` 等不能按=切）；C解析TAB优先、无TAB兼容`=`、key不trim；UTF-8无BOM、占位符顺序/类型0 mismatch。M README English UI节；M apps-payload +`apps/emmc-install/emmc.en-US.txt`（binary路径已有）。**run.sh/KMS/旋转/锁/预检/写入/备份/还原/GPT/校验逻辑与emmc_gpt.c/emmc_sha256.c未动**；无i18n/UI/OSD改动。
+- **版式/格式安全**：英文text_wrap按最后空格断行（不拆eMMC/ROM等单词），中文仍逐字原版不变；英文文案精简但保留安全语义；`preview_logpath`改现行 `/run/z4os/emmc-install.log`；`snprintf(...,T("..."))`无参35处改`"%s",T(...)`，`FAIL(T("..."))`无参30处改`FAIL("%s",T(...))`（跨gcc -Werror=format-security）。修text_wrap调用时tail由snprintf复制，复查无未初始化。
+- **验证**：独立 `OUT=/tmp/... tools/emmc-install/build.sh` 0 warning，md5 **62c69d31f19fdf359e0f090ca0febdb0 /124,856B**与apps一致；host cc 0 warning，emmc_sha256_test OK；仓库侧校验310条/keys引用唯一302条全部命中；`--help`中英正常；host `--preview`23状态en-US 0 miss/0 overflow，zh-CN23张（仅日志路径改变11张，其余12张逐像素一致）；AIS真机字体`--preview`（dummy视频只写/tmp，不进KMS/不碰eMMC）23张0 miss/0 overflow，日志en=1 entries=310 path…；回传23张+contact总览。diff check/check-private/preflight绿。AIS已部署新binary+catalog+README（旧binary备份.bak.i18n-pre；emmc进程无、无D、lang=en-US、UI/OSD/PS2未动）。
+- **未验证**：**未进入实际KMS入口交互，未执行任何写入/备份/还原**（破坏性；AIS当前eMMC启动态也会被预检拒绝）；仅preview全23状态验证。待用户Other→eMMC工具看实际英文界面
+- **状态**：基于bb27339，不bump/tag/hotfix；v0.3.7 cf12748/6资产未动；下次正常版本收录。剩余coreopts_en/cardinit README/中文名/C fallback/长文审校等。
+
 ### 未发布（v0.3.7 之后，2026-12-24 深夜）— ARMSX2（PS2）大屏/全屏/手柄设置固化（通用，AIS已恢复配置；实际启动待用户）
 
 - **背景**：`/data` 快照回退使 AIS `PCSX2.ini` 回到首次向导默认（窗口化、无BigPicture、Pad1键盘、Bios=bios）；NGP好配置仍在。用户要求只固化**大屏/全屏/手柄**三项、其它设置不强制，通用非AIS专属。

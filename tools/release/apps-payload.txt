@@ -63,6 +63,7 @@ apps/cores/snes9x_libretro.so
 apps/emmc-install/README.md
 apps/emmc-install/build.sh
 apps/emmc-install/config.json
+apps/emmc-install/emmc.en-US.txt
 apps/emmc-install/icon.jpg
 apps/emmc-install/run.sh
 apps/emmc-install/src/emmc_gpt.c

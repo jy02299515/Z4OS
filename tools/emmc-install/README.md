@@ -265,3 +265,16 @@ gcc -O2 -Wall -Wextra -Werror -Wmissing-prototypes -Wstrict-prototypes \
   - 日志：`DISPLAY: KMS rotation=90 window=720x1280 target=1024x768`、`ROTATE: target 1024x768 -> window 720x1280 angle=90`。
 - 二进制：`z4os-emmc-install` **最终 md5 `37b6d2fb411477378ccd0dc73f5ff63f` / 120,672B**（旧 `a0ec6cd9…`/116,136B；改动仅显示层，写入/回读/GPT/备份/还原逻辑未动）。首版旋转 `6b95c47f…` 因 `SDL_RenderCopyEx` dstrect 是**旋转前**矩形，90° 时裁切/放大；修正：rotation 90/270 时 dst 宽高对调并居中（XF: `x=-280,y=280,w=1280,h=720`，日志 `dst_pre=(-280,280,1280,720)`）后完整全屏。
 - 验证：host gcc（`-Wno-unused-result`）`--preview` 23 BMP OK；假 platform rotation=90 → offscreen UI 日志/`Z4OS_EMMC_SHOT` OK；rotation=0 走旧窗口；**XF55H 真机（kmsdrm）截屏验证**：`DISPLAY: KMS rotation=90 window=720×1280 target=1024×768` / `ROTATE: ... ang=90 dst_pre=(-280,280,1280,720)`，旋正后标题/三选项/备份区/底部按键提示完整、无裁切（工作区 `xf-emmc-rot2-raw.png` / `xf-emmc-rot2-rot.png`）；4:3→16:9 轻微横向拉伸（全屏方案，可接受）。
+
+
+## English UI (i18n) — 2026-12-24
+
+- **Runtime catalog**：`emmc.en-US.txt`（tracked 源 `tools/emmc-install/emmc.en-US.txt` → 部署 `/apps/emmc-install/emmc.en-US.txt`，payload 已列）。**310 条**；UTF-8；格式 **`Key<TAB>Value`**（key = 精确中文源串；key 可能含 `=`（如 `备份文件大小 = ...`、`root=...`），不能按 `=` 切；不 trim key）。占位符 `%s/%d/%llu/%.2f/...` 顺序/类型与中文一致。
+- **语言**：`Z4OS_EMMC_LANG` > `Z4OS_LANG` > `/data/config/settings.json` 的 `lang`；仅 `en-US`/`en_US`/`en` 为英文；工具启动时读一次（由 UI 启动，随 UI 的“下次启动生效”）。词典缺失/某 key 缺失→回退中文（不会空白/崩溃）。`Z4OS_EMMC_I18N` 可覆盖词典路径（host `--preview` 用）。
+- **实现**：`T("中文源串")` 运行时查表（302 条 T 参数 + 8 个阶段名在 `draw_phase_chip` 里 `T(names[idx])`）；`usage()` 双语硬编码。`text_wrap` 英文模式按**单词边界**断行（中文仍原逐字断行，中文版式不变；仅预览日志路径更新为 `/run/z4os/emmc-install.log`）。所有破坏性警告/确认/错误提示均翻译（措辞按 1024×768 精简，但保留“不可恢复/不要断电/未写入”等安全语义）。
+- **自检**：
+  - `Z4OS_EMMC_I18N_DEBUG=1`：stderr 打印 `entries=310` 及未命中的 key；
+  - `Z4OS_EMMC_CHECK_OVERFLOW=1`：`text_at` 对超出 56..968 安全区的单行文案打 `OVERFLOW` 日志（仅预览/自检用）；
+  - `--preview <dir>`：host 或设备上以 dummy 视频驱动渲染 23 个 UI 状态（不读写 eMMC）；`Z4OS_LANG=en-US` 出英文图；`Z4OS_LANG=zh-CN` 出中文图。
+- **验证（2026-12-24）**：catalog 310/310、占位符 0 错；host `--preview` 23 张 0 miss/0 overflow；中文预览除日志路径外逐像素不变；cross `build.sh` 0 warning（二进制 `62c69d31…`/124,856B）；AIS 真机字体 `--preview` 23 张 0 miss/0 overflow（未进入 KMS、未写 eMMC；未实机跑写入/备份/还原流程）。英文 UI 文案为简洁版，可在 `emmc.en-US.txt` 直接微调（改后重新部署/打包；保持 key 与占位符顺序）。
+- **入口不变**：其他 → eMMC 工具（KMS-only，`run.sh` 未改）；源/中文回退都在。

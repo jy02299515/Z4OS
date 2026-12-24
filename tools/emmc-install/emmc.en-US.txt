@@ -1,0 +1,311 @@
+# Z4OS eMMC tool English catalog: key<TAB>value (keys are exact Chinese source strings; do not trim)
+AC 电源	AC power
+USB 供电	USB power
+未接外接电源	No external power
+%.100s 挂载在 %.100s	%.100s mounted at %.100s
+pid %d (%.24s) 打开了 %.120s	pid %d (%.24s) opened %.120s
+无法读取根挂载信息（/proc/mounts）	Cannot read root mount info (/proc/mounts)
+当前系统是从内置 eMMC 启动的（root=%s），不能再写 eMMC。请插入 TF 系统卡并从 TF 启动后运行本工具。	Current system booted from internal eMMC (root=%s); cannot write eMMC. Insert the TF system card, boot from it, then run this tool.
+当前系统不是标准的 TF Z4OS 布局（root=%s boot=%s apps=%s data=%s；期望 mmcblk1p1..p4）。为安全起见拒绝写入。	Not the standard TF Z4OS layout (root=%s boot=%s apps=%s data=%s; expected mmcblk1p1..p4). Refusing write for safety.
+找不到源 TF 设备 %s	Source TF device %s not found
+找不到目标 eMMC 设备 %s	Target eMMC device %s not found
+源设备与目标设备相同，拒绝写入	Source and target are the same device; refusing write
+%s 不像内置 eMMC（缺少 boot0/boot1），为安全起见拒绝写入	%s does not look like internal eMMC (no boot0/boot1); refusing write for safety
+eMMC 容量不足：实际 %llu 扇区（%.2f GiB）；Z4OS 标准布局至少需要 7,733,248 扇区（3776 MiB），无法安装。	eMMC too small: %llu sectors (%.2f GiB); standard Z4OS layout needs at least 7,733,248 sectors (3776 MiB); cannot install.
+eMMC 容量过大（%llu 扇区），超出本工具支持范围	eMMC too large (%llu sectors); outside this tool's supported range
+源 TF 容量不足（%llu 扇区）；无法提供 Z4OS 标准分区布局（至少需要 7,733,248 扇区）	Source TF too small (%llu sectors); cannot provide standard Z4OS layout (needs at least 7,733,248 sectors)
+eMMC 或其分区正被挂载（%s），拒绝写入	eMMC or its partitions are mounted (%s); refusing write
+eMMC 正被用作 swap（%s）	eMMC is in use as swap (%s)
+eMMC 正被内核其他驱动占用（holder: %s）	eMMC is held by another kernel driver (holder: %s)
+eMMC 正被其它进程打开（%s），拒绝写入	eMMC is open by another process (%s); refusing write
+无法读取源 TF 磁盘 %s: %s	Cannot read source TF disk %s: %s
+源 TF 的 GPT 校验失败：%s（紧凑 3.77GiB 布局校验也失败：%s）	Source TF GPT check failed: %s (compact 3.77 GiB layout also failed: %s)
+无法只读打开 eMMC %s: %s	Cannot open eMMC %s read-only: %s
+eMMC 处于只读状态，无法写入	eMMC is read-only; cannot write
+无法识别当前根文件系统设备	Cannot identify current root filesystem device
+当前系统是从内置 eMMC 启动的（root=%s），不能备份/还原 eMMC；请从 TF 系统卡启动后运行。	Current system booted from internal eMMC (root=%s); cannot back up/restore eMMC. Boot from the TF system card and run.
+当前系统不是从 TF 系统卡启动的（root=%s），为安全起见拒绝。	Current system did not boot from the TF system card (root=%s); refusing for safety.
+源设备与目标设备相同，拒绝	Source and target are the same device; refusing
+%s 不像内置 eMMC（缺少 boot0/boot1），为安全起见拒绝	%s does not look like internal eMMC (no boot0/boot1); refusing for safety
+无法读取 eMMC 容量	Cannot read eMMC capacity
+eMMC 仍被挂载（%s），请从 TF 启动、不挂载 eMMC 后再运行	eMMC is still mounted (%s); boot from TF and unmount eMMC before running
+eMMC 正被其它进程打开（%s），拒绝	eMMC is open by another process (%s); refusing
+eMMC 处于只读状态，无法备份/还原	eMMC is read-only; cannot back up/restore
+备份元数据不存在（%s）	Backup metadata missing (%s)
+备份文件/元数据不完整或损坏（%s）	Backup image/metadata incomplete or corrupt (%s)
+Z4OS · eMMC 工具	Z4OS · eMMC Tool
+验证系统	Verify system
+冻结数据	Freeze data
+写入 eMMC	Write eMMC
+刷新缓存	Flush cache
+整盘校验	Verify disk
+适配并检查 GPT	Fit & check GPT
+读取 EMMC 并写入备份	Read eMMC, write backup
+校验备份	Verify backup
+写入元数据	Write metadata
+完成检查	Final checks
+未检测到可写的 ROM 卡（/media/roms）；请插好 ROM 卡后重试。	No writable ROM card (/media/roms). Insert the ROM card and retry.
+ROM 卡可用空间不足（可用 %.2f GiB，需要 ≥ %.2f GiB；备份整盘 eMMC 需 %.2f GiB，已有备份时需同时容纳新旧备份）	Not enough free space on ROM card (free %.2f GiB, need ≥ %.2f GiB; whole eMMC backup needs %.2f GiB; keep old+new if a backup exists)
+没有找到 EMMC 备份（%s）；请先在主菜单执行「备份 EMMC 系统到 ROM 卡」。	No eMMC backup found (%s). Use Back up eMMC to ROM card from the main menu first.
+备份来自 %llu 扇区 eMMC（%llu 字节），当前 eMMC 为 %llu 扇区（%llu 字节）；整盘原样还原要求容量完全一致，未写入 eMMC。	Backup is from a %llu-sector eMMC (%llu bytes); current eMMC has %llu sectors (%llu bytes). Whole-disk restore requires identical capacity; eMMC was not written.
+完成	Done
+进行中	Active
+等待	Waiting
+把当前 TF 系统写入内置 eMMC，作为兜底快照	Write the current TF system to internal eMMC as a fallback snapshot
+源系统	Source system
+目标磁盘	Target disk
+克隆容量	Clone size
+分区布局	Partition layout
+TF 系统卡 %s（当前启动）	TF system card %s (current boot)
+内置 eMMC %s · 3776 MiB	Internal eMMC %s · 3776 MiB
+内置 eMMC %s · %.2f GiB	Internal eMMC %s · %.2f GiB
+3,959,422,976 字节（标准布局 3776 MiB）	3,959,422,976 bytes (standard 3776 MiB)
+boot / system / apps / data（全部克隆）	boot / system / apps / data (all cloned)
+eMMC 将被完整覆盖	eMMC will be completely overwritten
+eMMC 内现有系统与全部数据将被替换，无法恢复。	Current system and all data on eMMC will be replaced. This cannot be undone.
+TF 系统卡不会被修改；写入/校验期间必须保持外接电源、不要拔插 TF 卡或 ROM 卡。	TF card is not modified. Keep power on; do not remove TF/ROM cards during write/verify.
+安全预检	Safety preflight
+未连接 — 请接上外接电源	Not connected — connect external power
+外接电源	External power
+电池 %d%%%s%s	Battery %d%%%s%s
+电池状态不可用	Battery status unavailable
+eMMC 状态	eMMC state
+未挂载 · 未被占用 · 非只读	Unmounted · unused · not read-only
+TF %s · GPT 与 4 分区校验通过	TF %s · GPT and 4 partitions verified
+目标容量	Target capacity
+7,733,248 扇区 · 3776 MiB（标准 eMMC）	7,733,248 sectors · 3776 MiB (standard eMMC)
+%llu 扇区 · %.2f GiB（≥ 最小 3776 MiB，GPT 按实际容量适配）	%llu sectors · %.2f GiB (≥ 3776 MiB min; GPT fitted to actual size)
+预检结果	Preflight result
+未通过 — 请查看错误详情	Failed — see error details
+请接上外接电源（工具会自动检测）；未接电源时不能开始写入。	Connect external power (auto-detected). Writing cannot start without it.
+确认开始	Start
+返回主菜单	Main menu
+Z4OS eMMC 工具	Z4OS eMMC Tool
+写入系统到 EMMC	Write system to eMMC
+备份 EMMC 系统到 ROM 卡	Back up eMMC to ROM card
+还原备份系统	Restore backup
+把当前 TF 系统写入 eMMC（全量写入 + 整盘校验）	Write the current TF system to eMMC (full write + disk verify)
+把 eMMC 当前系统保存为 ROM 卡备份镜像（约 3.69 GiB，SHA-256 校验）	Save the current eMMC system as a ROM card backup image (~3.69 GiB, SHA-256)
+把 ROM 卡备份镜像写回 eMMC（覆盖 eMMC 现有系统与数据）	Write the ROM card backup image back to eMMC (overwrites eMMC system/data)
+已找到备份 · %s · %.2f GiB（SHA-256 完整）	Backup found · %s · %.2f GiB (SHA-256 verified)
+时间未知	unknown time
+尚无备份（可先备份 EMMC 系统）	No backup yet (back up the eMMC system first)
+备份位置：%s   ROM 卡可用 %.2f GiB	Backup location: %s   ROM card free %.2f GiB
+备份位置：%s   ROM 卡不可用？	Backup location: %s   ROM card unavailable?
+十字键 上下选择    A 进入    B 退出	D-pad: Select   A: Enter   B: Exit
+进入	Enter
+退出	Exit
+请接上外接电源（工具会自动检测）；未接电源时不能开始。	Connect external power (auto-detected). Cannot start without it.
+内置 eMMC %s · %s（整盘）	Internal eMMC %s · %s (whole disk)
+%llu 字节（%s）	%llu bytes (%s)
+%s · %s（新备份校验通过后才替换）	%s · %s (replaced only after new backup verifies)
+已有备份	Existing backup
+尚无备份（新建）	No backup yet (new)
+可用 %.2f GiB ≥ 需要 %.2f GiB	%.2f GiB free ≥ %.2f GiB needed
+目标文件	Target file
+备份大小	Backup size
+启动来源	Boot source
+ROM 空间	ROM space
+TF 启动（eMMC 离线）	TF boot (eMMC offline)
+未挂载 · 未被占用 · 可读（任意系统）	Unmounted · unused · readable (any OS)
+把内置 eMMC 原系统整盘备份到 ROM 卡（任意系统/分区布局）	Whole-disk backup of the internal eMMC system to ROM card (any OS/layout)
+将保存 EMMC 整盘备份到 ROM 卡	Full eMMC backup will be saved to ROM card
+备份原 EMMC 系统（任意系统/布局）；不改 eMMC/TF；旧备份在新备份通过校验前不变。	Backs up original eMMC; eMMC/TF untouched; old backup kept until verified.
+备份文件大小 = eMMC 实际容量；请确保 ROM 卡空间足够，期间保持电源与 ROM 卡。	Backup size = actual eMMC size. Ensure ROM card space; keep power and card connected.
+开始备份	Start backup
+未知	Unknown
+%llu 字节（%s）· 源 eMMC %llu 扇区	%llu bytes (%s) · source eMMC %llu sectors
+内置 eMMC /dev/mmcblk0 · %s	Internal eMMC /dev/mmcblk0 · %s
+备份文件	Backup file
+备份时间	Backup time
+与备份一致（%llu 扇区）· 未挂载占用非只读	Matches backup (%llu sectors) · unmounted, unused, writable
+存在 · 元数据完整（SHA-256 写入前校验）	Present · metadata OK (SHA-256 checked before write)
+把 ROM 卡上的整盘备份原样写回内置 eMMC	Write the whole-disk backup from ROM card back to internal eMMC
+eMMC 将被备份覆盖	eMMC will be overwritten by backup
+TF 系统卡不会被修改；备份 SHA-256 将在写入前校验，不通过绝不写 eMMC。	TF card untouched. Backup SHA-256 is verified first; eMMC is not written on failure.
+开始还原	Start restore
+备份	backup
+还原	restore
+写入	writing
+备份开始后不能取消，直到备份校验完成	Backup cannot be canceled once started, until backup verification finishes
+%s开始后不能取消，直到整盘回读校验完成	Once started, %s cannot be canceled until full read-back verification finishes
+请按住 A 键 1.5 秒开始%s	Hold A for 1.5 s to start %s
+旧备份在新备份校验通过前保持不变；TF 卡保持不动	Old backup stays unchanged until the new one verifies; keep the TF card inserted.
+eMMC 原内容将不可恢复；TF 卡保持不动	Original eMMC contents will be unrecoverable; keep the TF card inserted.
+再次确认	Confirm again
+不要关闭电源，不要拔插 TF 系统卡 / ROM 卡	Do not power off; do not remove TF / ROM cards
+提前松开 A 将取消并返回上一页	Release A early to cancel and go back
+取消并返回	Cancel & Back
+正在备份 EMMC 到 ROM 卡	Backing up eMMC to ROM card
+全程禁止断电或拔出 ROM 卡 / TF 系统卡	Do not power off or remove the ROM / TF card during this process
+正在还原备份到 eMMC	Restoring backup to eMMC
+全程禁止断电或拔出 TF 系统卡 / ROM 卡	Do not power off or remove the TF / ROM card during this process
+正在写入 eMMC	Writing to eMMC
+准备中…	Preparing…
+设备仍在处理 I/O… 已 %d 秒未更新进度（这是正常的落盘/读写等待，请勿断电）	Still processing I/O… no progress for %d s (normal flush/wait; do not power off)
+工具运行中%s  已用 %02d:%02d	Working%s  elapsed %02d:%02d
+⚠ 外接电源已断开！请立即重新接上（继续执行中）	⚠ External power lost! Reconnect now (still running)
+外接电源：%s	External power: %s
+ · 电池 %d%%	 · Battery %d%%
+进度来自实际读取 / 写入 / 回读字节数（不用缓存假进度，也不跳格）	Progress = real bytes read/written/read back (no fake or skipped progress)
+正在运行… 期间不响应取消；中止/失败时不会显示成功。	Running… cancel is ignored; no success is shown on abort/failure.
+详细日志：%s	Log: %s
+(未设置)	(not set)
+备份完成	Backup complete
+EMMC 整盘系统已备份到 ROM 卡并通过校验	Whole eMMC system backed up to ROM card and verified
+无法备份 EMMC	Cannot back up eMMC
+预检未通过，未对 eMMC / ROM 卡做任何写入	Preflight failed; nothing was written to eMMC / ROM card
+备份失败	Backup failed
+eMMC 与 TF 系统未被修改，旧备份保持不变	eMMC and TF unchanged; old backup kept
+还原完成	Restore complete
+eMMC 已整盘还原为备份系统并通过校验	eMMC restored from backup and verified
+无法还原备份	Cannot restore backup
+预检未通过，未对 eMMC 做任何写入	Preflight failed; nothing was written to eMMC
+还原失败	Restore failed
+TF 系统卡未被修改，可继续从 TF 使用	TF card unchanged; keep using TF
+写入完成	Write complete
+eMMC 兜底快照已写入，整盘回读与 GPT 校验通过	eMMC fallback snapshot written; read-back and GPT verified
+无法写入 eMMC	Cannot write eMMC
+写入失败	Write failed
+EMMC 整盘系统已备份到 ROM 卡并通过 SHA-256 校验。	Whole eMMC system backed up to ROM card and SHA-256 verified.
+备份文件：%s	Backup file: %s
+备份时间：%s · %llu 字节（%s）	Backup time: %s · %llu bytes (%s)
+备份的是原 EMMC 系统（任意系统/分区布局）；「还原备份系统」可整盘原样写回。	Original eMMC system (any OS/layout); use Restore to write it back.
+eMMC 已整盘还原为备份系统（原 EMMC 全部内容，逐字节一致）。	eMMC restored to backup system (byte-for-byte original contents).
+备份时间：%s；当前仍从 TF 启动，TF 未被修改。	Backup time: %s; still booted from TF; TF unchanged.
+可关机 → 拔出 TF 系统卡 → 开机从 eMMC 启动验证/兜底。	Power off → remove TF system card → boot from eMMC to verify.
+eMMC 容量与备份完全一致（整盘原样写回）；TF 后续修改不会自动同步 eMMC。	Backup matches eMMC size; later TF changes are not synced to eMMC.
+eMMC 已写入并校验，可作为 TF 系统的兜底快照。	eMMC written and verified; usable as a TF fallback snapshot.
+日常仍在 TF 系统卡上启动和修改；插着 TF 时会优先从 TF 启动。	Daily use stays on TF; the TF card boots first when inserted.
+需要兜底启动：关机后拔出 TF 系统卡，再开机从 eMMC 启动。	Fallback: power off, remove TF card, then boot from eMMC.
+TF 上的后续修改不会自动同步到 eMMC；改完可再次运行本工具刷新兜底。	Later TF changes are not synced; re-run this tool to refresh.
+接下来：A 返回主菜单 · B 返回前端；备份文件可拷到 PC 保存	Next: A Main menu · B Frontend; backup can be copied to a PC.
+旧备份已在新备份校验通过后被替换；失败时旧备份保持不变。	Old backup replaced after new one verified; unchanged on failure.
+接下来：A 关机 → 拔 TF 系统卡 → 开机从 eMMC 启动（验完插回 TF 日常用）	Next: A Power off → remove TF card → boot from eMMC (reinsert TF for daily use)
+eMMC 原有系统与数据已被备份覆盖；TF 卡未被修改，保留作主系统/救援盘。	eMMC data replaced by backup; TF card untouched, kept as main/rescue system.
+eMMC 原有系统与数据已被覆盖；TF 卡保留作主系统/救援盘。	eMMC system/data overwritten; TF card kept as main/rescue system.
+预检未通过	Preflight failed
+操作未完成	Operation incomplete
+请确认从 TF 系统卡启动 Z4OS、eMMC 未被占用；备份/还原还需检查 ROM 卡与备份文件（还原要求 eMMC 容量与备份完全一致）。	Ensure Z4OS boots from the TF card and eMMC is unused; for backup/restore check ROM card and backup (restore needs exact eMMC size).
+TF 系统卡未受影响，可继续正常使用。	TF system card is unaffected; you can keep using it.
+旧备份（若存在）保持不变；临时文件已清理；eMMC 与 TF 未被修改。	Old backup (if any) kept; temp files cleaned; eMMC and TF untouched.
+可重新运行备份重试；无需重新启动设备。	Run backup again to retry; no need to reboot.
+eMMC 可能处于未完成状态：请勿从 eMMC 启动，保持 TF 卡插入。	eMMC may be incomplete: do not boot from eMMC; keep the TF card inserted.
+可重新运行本工具重试：会重新完整写入并校验。	Re-run this tool to retry; it will rewrite and verify the whole disk.
+返回前端	Frontend
+关机	Power off
+重新检查	Retry
+验证系统与目标…	Verifying system & target…
+复查源 TF、eMMC 占用与 GPT	Recheck TF source, eMMC use and GPT
+外接电源未连接（请接上电源适配器后再试）	External power not connected (connect adapter and retry)
+已中止（收到终止信号）	Aborted (termination signal)
+系统与目标校验通过	System and target verified
+准备冻结源数据	Preparing to freeze source data
+eMMC 正被占用（挂载或其它进程使用中），拒绝写入	eMMC is in use (mounted or open); refusing write
+无法独占打开 eMMC %s（%s），拒绝写入	Cannot open eMMC %s exclusively (%s); refusing write
+eMMC 容量校验失败（读到 %llu 字节，至少需要 %llu 字节 / 7,733,248 扇区）	eMMC size check failed (read %llu bytes; need at least %llu bytes / 7,733,248 sectors)
+无法打开源 TF 磁盘 %s: %s	Cannot open source TF disk %s: %s
+源 TF 容量在启动后发生变化，拒绝写入	Source TF size changed after boot; refusing write
+冻结源数据…	Freezing source data…
+sync + FIFREEZE /data、/apps；/boot 只读	sync + FIFREEZE /data, /apps; remount /boot read-only
+冻结 /data 失败: %s（未写入 eMMC）	Freeze /data failed: %s (eMMC not written)
+冻结 /apps 失败: %s（未写入 eMMC）	Freeze /apps failed: %s (eMMC not written)
+已中止（收到终止信号，未写入 eMMC）	Aborted (termination signal; eMMC not written)
+源数据已冻结	Source data frozen
+写入与校验期间 TF 数据保持不变	TF data stays unchanged during write/verify
+内存不足，无法分配 IO 缓冲区	Out of memory for I/O buffer
+正在写入 eMMC…	Writing to eMMC…
+已中止（收到终止信号），eMMC 可能未写完；请保持 TF 卡并重新运行本工具	Aborted (signal); eMMC may be incomplete; keep TF card and re-run this tool
+读取 TF 失败（偏移 0x%llx）: %s	Read TF failed (offset 0x%llx): %s
+写入 eMMC 失败（偏移 0x%llx）: %s	Write eMMC failed (offset 0x%llx): %s
+已写	Written
+刷新 eMMC 缓存…	Flushing eMMC cache…
+fsync + 丢弃块设备缓存，确保回读来自 eMMC 介质	fsync + invalidate block device cache so read-back comes from eMMC media
+fsync eMMC 失败: %s	fsync eMMC failed: %s
+目标块设备缓存失效失败（BLKFLSBUF）: %s；无法保证回读来自介质	Invalidate target block cache failed (BLKFLSBUF): %s; cannot guarantee media read-back
+缓存已刷新	Cache flushed
+开始整盘回读校验	Starting full read-back verify
+整盘回读校验…	Verifying full read-back…
+已中止（整盘校验阶段停止）；eMMC 可能未通过校验，请保持 TF 卡并重新运行本工具	Aborted during verify; eMMC may be invalid; keep TF card and re-run this tool
+校验时读取 TF 失败（偏移 0x%llx）: %s	Read TF failed during verify (offset 0x%llx): %s
+校验时读取 eMMC 失败（偏移 0x%llx）: %s	Read eMMC failed during verify (offset 0x%llx): %s
+整盘回读校验失败：偏移 0x%llx（扇区 %llu）处不一致（eMMC 与 TF 不同）	Read-back verify failed: mismatch at 0x%llx (sector %llu) (eMMC differs from TF)
+已核对	Verified
+整盘回读校验通过	Full read-back verify passed
+3,959,422,976 字节逐字节一致	3,959,422,976 bytes match byte-for-byte
+适配并检查 GPT…	Fitting and checking GPT…
+保留 entries / 分区 GUID / 磁盘 GUID / MBR 引导区，仅改 eMMC 尺寸相关字段	Keep entries / partition GUIDs / disk GUID / MBR boot area; only change eMMC size fields
+fsync 目标 GPT 失败: %s	fsync target GPT failed: %s
+目标块设备缓存失效失败（GPT 回读前）: %s	Invalidate target block cache failed (before GPT read-back): %s
+eMMC GPT 校验通过	eMMC GPT verified
+写入与校验全部完成	Write and verify complete
+已中止（完成前收到终止信号）；请保持 TF 卡并重新运行本工具	Aborted before completion; keep TF card and re-run this tool
+写入与校验已完成，但源分区解冻 / 恢复 /boot 可写失败；请立即重启（TF 卡仍是救援盘）	Write/verify done, but thawing source or remounting /boot failed; reboot now (TF card is still the rescue disk)
+写入并校验完成	Write and verify complete
+安装失败（errno=%d: %s）	Install failed (errno=%d: %s)
+无法创建备份元数据文件: %s	Cannot create backup metadata file: %s
+写入备份元数据失败: %s	Write backup metadata failed: %s
+验证系统与备份目标…	Verifying system and backup target…
+复查 TF 启动 / eMMC 状态 / ROM 卡空间	Recheck TF boot, eMMC state and ROM card space
+未检测到可写的 ROM 卡（/media/roms）	No writable ROM card (/media/roms)
+无法创建备份目录 %s: %s	Cannot create backup directory %s: %s
+ROM 卡可用空间不足（可用 %.2f GiB，需要 ≥ %.2f GiB；已有备份时需同时容纳新旧备份）	Not enough free space on ROM card (free %.2f GiB, need ≥ %.2f GiB; keep old+new backup)
+eMMC 容量在启动后发生变化（读到 %llu 字节，期望 %llu）	eMMC size changed after boot (read %llu bytes, expected %llu)
+系统与备份目标校验通过	System and backup target verified
+整盘读取 eMMC（任意系统/分区布局），不解析分区	Whole-disk read of eMMC (any OS/layout; no partition parse)
+无法创建备份临时文件 %s: %s	Cannot create backup temp file %s: %s
+读取 EMMC 并写入备份…	Reading eMMC and writing backup…
+已中止（收到终止信号）；旧备份保持不变，临时文件将清理	Aborted (signal); old backup kept; temp files will be cleaned
+读取 eMMC 失败（偏移 0x%llx）: %s	Read eMMC failed (offset 0x%llx): %s
+写入 ROM 卡备份失败（偏移 0x%llx）: %s	Write ROM card backup failed (offset 0x%llx): %s
+已读取	Read
+fsync 备份文件失败: %s	fsync backup file failed: %s
+校验备份…	Verifying backup…
+已校验	Verified
+回读备份文件失败: %s	Read-back of backup file failed: %s
+备份回读校验失败：SHA-256 不一致（临时文件未替换旧备份）	Backup read-back failed: SHA-256 mismatch (old backup not replaced)
+备份回读校验通过	Backup read-back verified
+SHA-256 与 eMMC 读取数据一致	SHA-256 matches eMMC read data
+写入元数据…	Writing metadata…
+记录 eMMC 容量扇区 / SHA-256 / 时间；校验通过后才替换旧备份	Record eMMC size sectors / SHA-256 / time; replace old backup only after verify
+fsync 备份镜像失败: %s	fsync backup image failed: %s
+替换备份镜像失败: %s	Replace backup image failed: %s
+备份完成并通过校验	Backup complete and verified
+整盘镜像 / SHA-256 / 元数据全部通过	Disk image / SHA-256 / metadata all verified
+备份失败（errno=%d: %s）	Backup failed (errno=%d: %s)
+验证系统与备份…	Verifying system and backup…
+复查 TF 启动 / eMMC 占用 / 备份元数据	Recheck TF boot, eMMC use and backup metadata
+备份来自 %llu 扇区 eMMC（%llu 字节），当前 eMMC 为 %llu 扇区；整盘原样还原要求容量完全一致，未写入 eMMC。	Backup is from a %llu-sector eMMC (%llu bytes); current eMMC has %llu sectors. Whole-disk restore requires identical capacity; eMMC was not written.
+无法打开备份镜像 %s: %s	Cannot open backup image %s: %s
+备份镜像大小异常（期望 %llu 字节）	Backup image size invalid (expected %llu bytes)
+eMMC 容量校验失败（读到 %llu 字节，备份为 %llu 字节）	eMMC size check failed (read %llu bytes; backup is %llu bytes)
+系统与备份预检通过	System and backup preflight passed
+开始校验备份完整性（不通过绝不写 eMMC）	Verifying backup integrity (never writes eMMC on failure)
+校验备份 SHA-256…	Verifying backup SHA-256…
+读取备份镜像失败: %s	Read backup image failed: %s
+备份文件 SHA-256 与元数据不一致（备份可能损坏；未写入 eMMC）	Backup SHA-256 differs from metadata (backup may be corrupt; eMMC not written)
+备份校验通过	Backup verified
+SHA-256 一致；备份为整盘镜像（任意系统/分区布局）	SHA-256 matches; backup is a whole-disk image (any OS/layout)
+写入 eMMC…	Writing to eMMC…
+读取备份镜像失败（偏移 0x%llx）: %s	Read backup image failed (offset 0x%llx): %s
+目标块设备缓存失效失败（BLKFLSBUF）: %s	Invalidate target block cache failed (BLKFLSBUF): %s
+校验时读取 eMMC 失败: %s	Read eMMC failed during verify: %s
+整盘回读校验失败：eMMC 回读 SHA-256 与备份不一致（eMMC 未通过校验，请勿从 eMMC 启动）	Read-back verify failed: eMMC SHA-256 differs from backup (eMMC invalid; do not boot from eMMC)
+SHA-256 与备份一致（整盘逐字节校验）	SHA-256 matches backup (whole-disk byte-for-byte verify)
+整盘原样还原：未修改备份中的分区表 / 引导区	Whole-disk as-is restore: partition table / boot area from backup unchanged
+还原失败（errno=%d: %s）	Restore failed (errno=%d: %s)
+另一个写入 eMMC 的工具正在运行（pid %d）；请等它结束或重启设备后再试。	Another eMMC writer is running (pid %d); wait or reboot and retry.
+无法获取安装锁（%s）	Cannot acquire install lock (%s)
+已写 1.70 / 3.69 GiB · 19.8 MB/s	Written 1.70 / 3.69 GiB · 19.8 MB/s
+已核对 2.32 / 3.69 GiB · 84.0 MB/s	Verified 2.32 / 3.69 GiB · 84.0 MB/s
+整盘回读校验失败：偏移 0x5a3c1000（扇区 3690368）处不一致（eMMC 与 TF 不同）	Read-back verify failed: mismatch at 0x5a3c1000 (sector 3690368) (eMMC differs from TF)
+当前系统是从内置 eMMC 启动的（root=/dev/mmcblk0p2），不能写入 eMMC。请插入 TF 系统卡并从 TF 启动后运行本工具。	Current system booted from internal eMMC (root=/dev/mmcblk0p2); cannot write eMMC. Insert TF system card, boot from it, then run this tool.
+已读取 1.55 / 3.69 GiB · 18.4 MB/s	Read 1.55 / 3.69 GiB · 18.4 MB/s
+已写 2.03 / 3.69 GiB · 19.2 MB/s	Written 2.03 / 3.69 GiB · 19.2 MB/s
+写入 ROM 卡备份失败（偏移 0x40000000）: No space left on device（旧备份保持不变，临时文件已清理）	Write ROM card backup failed (offset 0x40000000): No space left on device (old backup kept; temp files cleaned)
+没有找到 EMMC 备份（/media/roms/EMMC-BACKUP/emmc-system.img）；请先在主菜单执行「备份 EMMC 系统到 ROM 卡」。	No eMMC backup found (/media/roms/EMMC-BACKUP/emmc-system.img). Use Back up eMMC to ROM card from the main menu first.
+备份进程异常退出（状态 %d）；旧备份保持不变，eMMC / TF 未被修改。可重新运行本工具重试。	Backup process exited abnormally (status %d); old backup kept; eMMC / TF untouched. Re-run to retry.
+任务进程异常退出（状态 %d）；eMMC 可能未写完，请保持 TF 卡并重新运行本工具。	Task process exited abnormally (status %d); eMMC may be incomplete; keep TF card and re-run this tool.
+外接电源已断开，已取消开始；请接上电源后重试。	External power lost; start canceled. Reconnect power and retry.
+无法启动任务子进程：%s	Cannot start task process: %s
+关机命令执行失败；请手动长按电源键关机，然后拔出 TF 系统卡并从 eMMC 启动。	Poweroff failed; long-press power to shut down, then remove TF card and boot from eMMC.
