@@ -34,5 +34,6 @@ Z4OS 启动卡说明
    掌机上（SSH 或串口）：
        /boot/dtbselect              （或 rootfs 里的 z4os-dtbselect）
    Windows 电脑（插卡后）：
-       powershell -ExecutionPolicy Bypass -File .\dtbselect.ps1
+       双击 dtbselect.exe            （推荐，免 PowerShell；.NET Framework 自带）
+       或 powershell -ExecutionPolicy Bypass -File .\dtbselect.ps1
    按提示输入编号即可，重启生效。选择器只改 DEFAULT 一行。

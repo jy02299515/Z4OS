@@ -1209,6 +1209,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.7 之后，2026-12-24 夜）— 系统 v91：AIS 开机震动 GPIO 修复 + Windows dtbselect.exe
+
+- **交接包**：`z4os-system-20261224-v91.tar.gz` **2,578,748B / 397条目 / SHA-256 1655b9d341933e9285097e994bad9bac18ba69fb0adc78befef79dc8da352a95**，基底 `1c24eb9`，preflight全过、不碰未提交i18n WIP、无wpa.conf仅wpa.conf.example。相对1c24eb9的system/精确MOD2+ADD2；包外层另含kernel-dts-v91参考文件3个（不入repo system）。
+- **initramfs init**：开机震动GPIO缺省15（NGP45H原行为）；读DT属性 `/proc/device-tree/z4os-boot-moto-line`（大端cell：`od -An -tx1`→`00000067`→`$((0x67))=103`），有则用103（AIS/XF55H，gpio3_7）；`trap`改用运行期`$GPIO`，避免退出震动不停。AIS真机实测震动下（DTB→103），NGP45H实测（新initramfs无属性→15）；两者均已推/boot。initramfs md5 `c0e4fbefc5882d5692c22cc18d1df4b2`；DTB md5 AIS `f2df8e77…`、XF `04ec2e01…`（XF未推，用户暂缓）；v90 rootfs未改（只动initramfs/dtb/文件）。
+- **Windows dtbselect.exe**：ADD `system/board/z4os/boot-extras/dtbselect.exe`（PE32/.NET Framework4，6,656B，md5 `d36c9743353937eca07edc53e00d8f68`）与源码 `system/board/z4os/src/dtbselect-win.cs`（C#，写extlinux.conf DEFAULT，同ps1行为）；`boot-extras/README.txt`第5节加“双击 dtbselect.exe（推荐，免PowerShell）或ps1”。已推AIS+NGP /boot。属项目自编小工具且源码tracked（main此前无.exe；非第三方）。
+- **内核DTS（外部源，不在repo system）**：AIS/XF55H DTS根节点加 `z4os-boot-moto-line = <103>;`，NGP45H不加。**重建注意**：外部 `src/dts/...` 另有旧副本，`20-kernel.sh` 会把其拷回内核树，可能覆盖较新的DTS（丢此属性→回退15）；本包未处理，后续重建内核前必须同步/清理旧副本或修20-kernel。repo只跟踪`system/dts/fix-board-dts.py`，不跟踪kernel DTS源。
+- **状态**：本批独立于前端i18n Batch2B WIP；只合system/ + docs。未bump/未tag/未上传，v0.3.7 cf12748/6资产未动；v91是否发布待后续正常版本/用户决定。
+
 ### 未发布（v0.3.7 之后，2026-12-24 深夜）— UI English 多语言 Batch2A（模拟器/核心设置壳、OSK、Viewer、InputTest；AIS 已验）
 
 - **范围**：在 Batch1 基线上补 UI 英文：`display.c` 32个宿主显示标签/值（@scale/@filter/@overlay/@alpha/@afill/@asamp/@asave/@state/@swapab/@swapxy/@stick/@hotkey；**仅展示层 ui_tr，存储 token/JSON不变**）；`ui_emu.c` 模拟器页头（Emulator Settings/Arcade）、核心设置壳（`%s Settings`、`%d items · Common/Core settings`、hint、空态、toasts）；**en-US 时 zh_key()/zh_val() 旁路→核心项显示英文原文**（`fbneo-allow-patched-romsets enabled`），zh-CN保持原行为，`i18n.c/coreopts_zh`未动；`input.c`核心视图X切换/长按电源toast（内嵌音量OSD未动仍中文）；`ui_inputtest.c`7条（Controller Test等）；`ui_viewer.c`9条（Reading/Image/Line/像素/提示，用户文本不译）；`osk.c`键名 Del/Done/Space（数组/out token未改）。**2B未做**：Files、Wi-Fi弹窗、About/Dirs长文、OSD（z4os-osd/z4run PNG/内嵌音量）、eMMC内部、coreopts_en；NGP/XF未部署。

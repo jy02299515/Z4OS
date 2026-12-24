@@ -5,10 +5,10 @@
 
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
 
-# ── 震动：rumble-gpio = gpio0_15 → 全局编号 15 ─────────────
+# ── 震动：GPIO 缺省 15（NGP45H gpio0_15）；其余机型由 DTB 属性 z4os-boot-moto-line 指定 ──
 GPIO=15
 # 任何退出路径都保证马达关掉（之前出现过"震动不停"）
-trap 'echo 0 > /sys/class/gpio/gpio15/value 2>/dev/null' EXIT INT TERM
+trap 'echo 0 > "/sys/class/gpio/gpio$GPIO/value" 2>/dev/null' EXIT INT TERM
 buzz() {
   n="${1:-1}"; ms="${2:-120}"
   [ -e "/sys/class/gpio/gpio$GPIO" ] || echo "$GPIO" > /sys/class/gpio/export 2>/dev/null
@@ -30,6 +30,13 @@ mount -t sysfs    sys  /sys      2>/dev/null
 mount -t devtmpfs dev  /dev      2>/dev/null
 mkdir -p /dev/pts /tmp /run /boot
 mount -t devpts devpts /dev/pts 2>/dev/null
+
+# 2026-12-24: DTB 里带的开机震动马达全局 GPIO 号（AIS/XF55H=103 gpio3_7；缺省 15=NGP45H）
+if [ -r /proc/device-tree/z4os-boot-moto-line ]; then
+  # DT cell 大端：od -tx1 得字节串 00000067 → $((0x67)) = 103
+  _h=$(od -An -tx1 /proc/device-tree/z4os-boot-moto-line 2>/dev/null | tr -d ' \n')
+  case "$_h" in ''|*[!0-9a-fA-F]*) ;; *) GPIO=$((0x$_h)) ;; esac
+fi
 
 buzz 1   # 1 下 = 内核起来了，init 开始跑
 
