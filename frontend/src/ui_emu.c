@@ -214,7 +214,7 @@ void coreopts_reset(void)
     snprintf(sysname, sizeof(sysname), "%s", z4s_core->core_sys);
     coreopts_load(sysname);
     z4s_core->core_sel = 0; z4s_core->core_top = 0;
-    toast_set("已恢复本机种默认");
+    toast_set(ui_tr("已恢复本机种默认"));
     dirty = 1; page_dirty = 1;
 }
 
@@ -263,7 +263,7 @@ void coreopts_step(int dir)
     snprintf(c->cur, sizeof(c->cur), "%s", items[idx]);
     coreopts_save();
     if (!strcmp(c->key, "@state") && !strcmp(c->cur, "1"))
-        toast_set_ms("SELECT+L2 存档 / SELECT+R2 读档", 2000);
+        toast_set_ms(ui_tr("SELECT+L2 存档 / SELECT+R2 读档"), 2000);
 }
 
 /* 核心设置界面 */
@@ -284,17 +284,17 @@ void page_coreopts(void)
     card_border(p, px(18), C_LINE, 2);
 
     char title[64];
-    snprintf(title, sizeof(title), "%s 设置", sys_label(z4s_core->core_sys));
+    ui_fmt(title, sizeof(title), "%s 设置", ui_tr(sys_label(z4s_core->core_sys)));
     text_b(title, p.x + px(28), p.y + px(22), 20, C_TXT);
     char cnt[64];
-    snprintf(cnt, sizeof(cnt), "%d 项 · %s", z4s_core->n_copt_vis,
-             z4s_core->core_view == 0 ? "通用设置" : "核心设置");
+    ui_fmt(cnt, sizeof(cnt), "%d 项 · %s", z4s_core->n_copt_vis,
+             ui_tr(z4s_core->core_view == 0 ? "通用设置" : "核心设置"));
     text_cy(cnt, p.x + p.w - px(28) - text_w(cnt, 13), p.y + px(34), 13, C_DIM);
     rectv((R){ p.x + px(20), p.y + px(62), p.w - px(40), 1 }, C_LINE);
 
-    const char *hint = "A 确认   B 返回   X 通用/核心   Y 恢复默认";
+    const char *hint = ui_tr("A 确认   B 返回   X 通用/核心   Y 恢复默认");
     if (z4s_core->n_copt_vis == 0) {
-        text("该机种没有常用项 —— 按 X 显示全部选项", p.x + px(28), p.y + px(110), 15, C_DIM);
+        text(ui_tr("该机种没有常用项 —— 按 X 显示全部选项"), p.x + px(28), p.y + px(110), 15, C_DIM);
         text(hint, p.x + px(28), p.y + p.h - px(34), 13, C_DIM);
         return;
     }
@@ -328,8 +328,9 @@ void page_coreopts(void)
             card_alpha(r, px(10), 0xffffff, 20);   /* 只是焦点：淡提示 */
         }
         zh_load();
+        /* en-US：核心项名/值显示核心英文原文（不经过 coreopts_zh 词典）；zh-CN 维持原行为 */
         const char *zk = (z4s_core->copts[idx].key[0] == '@') ? disp_label_of(z4s_core->copts[idx].key)
-                                                     : zh_key(z4s_core->copts[idx].key);
+                                                     : (ui_lang_is_en() ? NULL : zh_key(z4s_core->copts[idx].key));
         static char fallback[80];
         const char *lbl = zk;
         if (!lbl) {
@@ -344,7 +345,7 @@ void page_coreopts(void)
 
         const char *zv = (z4s_core->copts[idx].key[0] == '@')
                              ? disp_val_of(z4s_core->copts[idx].key, z4s_core->copts[idx].cur)
-                             : zh_val(z4s_core->copts[idx].cur);
+                             : (ui_lang_is_en() ? NULL : zh_val(z4s_core->copts[idx].cur));
         const char *v = zv ? zv : z4s_core->copts[idx].cur;
         int vw = text_w(v, 14);
         int changed = strcmp(z4s_core->copts[idx].cur, z4s_core->copts[idx].def) != 0;
@@ -397,7 +398,7 @@ void page_emu(void)
     int tw = (P.w - px(72) - (cols - 1) * gap) / cols;
     int th = tw;
     int y0 = px(78);
-    text("模拟器设置选项", x0, y0, 15, C_DIM);
+    text(ui_tr("模拟器设置选项"), x0, y0, 15, C_DIM);
     y0 += px(34);
     {
         int avail = P.h - px(56) - px(8) - y0;
@@ -431,7 +432,7 @@ void page_emu(void)
 
             const char *line1, *line2;
             if (i < NEMUS) { line1 = EMUS[i].sub; line2 = EMUS[i].label; }
-            else { line1 = sys_label(z4s_core->copts_index[i - NEMUS]); line2 = core_label(z4s_core->copts_index[i - NEMUS]); }
+            else { line1 = ui_tr(sys_label(z4s_core->copts_index[i - NEMUS])); line2 = core_label(z4s_core->copts_index[i - NEMUS]); }
 
             char ip[160];
             const char *key = (i < NEMUS) ? EMUS[i].label : z4s_core->copts_index[i - NEMUS];

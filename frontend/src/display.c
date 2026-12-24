@@ -3,18 +3,18 @@
 
 const char *disp_label_of(const char *key)
 {
-    if (!strcmp(key, "@scale")) return "显示模式";
-    if (!strcmp(key, "@filter")) return "缩放过滤";
-    if (!strcmp(key, "@overlay")) return "显示滤镜";
-    if (!strcmp(key, "@alpha")) return "滤镜强度";
-    if (!strcmp(key, "@afill")) return "音频延迟";
-    if (!strcmp(key, "@asamp")) return "音频缓冲";
-    if (!strcmp(key, "@asave")) return "自动存档";
-    if (!strcmp(key, "@state")) return "即时存档";
-    if (!strcmp(key, "@swapab")) return "AB 反向";
-    if (!strcmp(key, "@swapxy")) return "XY 反向";
-    if (!strcmp(key, "@stick")) return "左摇杆";
-    if (!strcmp(key, "@hotkey")) return "快捷键";
+    if (!strcmp(key, "@scale")) return ui_tr("显示模式");
+    if (!strcmp(key, "@filter")) return ui_tr("缩放过滤");
+    if (!strcmp(key, "@overlay")) return ui_tr("显示滤镜");
+    if (!strcmp(key, "@alpha")) return ui_tr("滤镜强度");
+    if (!strcmp(key, "@afill")) return ui_tr("音频延迟");
+    if (!strcmp(key, "@asamp")) return ui_tr("音频缓冲");
+    if (!strcmp(key, "@asave")) return ui_tr("自动存档");
+    if (!strcmp(key, "@state")) return ui_tr("即时存档");
+    if (!strcmp(key, "@swapab")) return ui_tr("AB 反向");
+    if (!strcmp(key, "@swapxy")) return ui_tr("XY 反向");
+    if (!strcmp(key, "@stick")) return ui_tr("左摇杆");
+    if (!strcmp(key, "@hotkey")) return ui_tr("快捷键");
     return key;
 }
 
@@ -23,33 +23,33 @@ const char *disp_label_of(const char *key)
 const char *disp_val_of(const char *key, const char *val)
 {
     if (!strcmp(key, "@scale")) {
-        if (!strcmp(val, "integer")) return "倍数缩放";
-        if (!strcmp(val, "fit") || !strcmp(val, "full")) return "全屏显示";
-        if (!strcmp(val, "stretch")) return "拉伸填满";
+        if (!strcmp(val, "integer")) return ui_tr("倍数缩放");
+        if (!strcmp(val, "fit") || !strcmp(val, "full")) return ui_tr("全屏显示");
+        if (!strcmp(val, "stretch")) return ui_tr("拉伸填满");
     } else if (!strcmp(key, "@filter")) {
-        if (!strcmp(val, "linear")) return "线性缩放";
-        if (!strcmp(val, "nearest")) return "像素点缩放";
+        if (!strcmp(val, "linear")) return ui_tr("线性缩放");
+        if (!strcmp(val, "nearest")) return ui_tr("像素点缩放");
     } else if (!strcmp(key, "@overlay")) {
-        if (!strcmp(val, "none")) return "关闭";
-        if (!strcmp(val, "scanline")) return "扫描线";
-        if (!strcmp(val, "lcd")) return "液晶网格";
-        if (!strcmp(val, "crt")) return "显像管";
+        if (!strcmp(val, "none")) return ui_tr("关闭");
+        if (!strcmp(val, "scanline")) return ui_tr("扫描线");
+        if (!strcmp(val, "lcd")) return ui_tr("液晶网格");
+        if (!strcmp(val, "crt")) return ui_tr("显像管");
     } else if (!strcmp(key, "@afill")) {
-        if (!strcmp(val, "20")) return "低延迟";
-        if (!strcmp(val, "40")) return "标准";
-        if (!strcmp(val, "80")) return "高（更稳）";
+        if (!strcmp(val, "20")) return ui_tr("低延迟");
+        if (!strcmp(val, "40")) return ui_tr("标准");
+        if (!strcmp(val, "80")) return ui_tr("高（更稳）");
     } else if (!strcmp(key, "@asamp")) {
-        if (!strcmp(val, "1024")) return "小";
-        if (!strcmp(val, "2048")) return "中";
-        if (!strcmp(val, "4096")) return "大";
+        if (!strcmp(val, "1024")) return ui_tr("小");
+        if (!strcmp(val, "2048")) return ui_tr("中");
+        if (!strcmp(val, "4096")) return ui_tr("大");
     } else if (!strcmp(key, "@state") || !strcmp(key, "@swapab") ||
                !strcmp(key, "@swapxy") || !strcmp(key, "@stick")) {
-        if (!strcmp(val, "1")) return "开";
-        if (!strcmp(val, "0")) return "关";
+        if (!strcmp(val, "1")) return ui_tr("开");
+        if (!strcmp(val, "0")) return ui_tr("关");
     } else if (!strcmp(key, "@asave")) {
-        if (!strcmp(val, "0")) return "关闭";
-        if (!strcmp(val, "60")) return "每 1 分钟";
-        if (!strcmp(val, "120")) return "每 2 分钟";
+        if (!strcmp(val, "0")) return ui_tr("关闭");
+        if (!strcmp(val, "60")) return ui_tr("每 1 分钟");
+        if (!strcmp(val, "120")) return ui_tr("每 2 分钟");
     }
     return val;
 }

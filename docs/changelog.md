@@ -1209,6 +1209,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.7 之后，2026-12-24 深夜）— UI English 多语言 Batch2A（模拟器/核心设置壳、OSK、Viewer、InputTest；AIS 已验）
+
+- **范围**：在 Batch1 基线上补 UI 英文：`display.c` 32个宿主显示标签/值（@scale/@filter/@overlay/@alpha/@afill/@asamp/@asave/@state/@swapab/@swapxy/@stick/@hotkey；**仅展示层 ui_tr，存储 token/JSON不变**）；`ui_emu.c` 模拟器页头（Emulator Settings/Arcade）、核心设置壳（`%s Settings`、`%d items · Common/Core settings`、hint、空态、toasts）；**en-US 时 zh_key()/zh_val() 旁路→核心项显示英文原文**（`fbneo-allow-patched-romsets enabled`），zh-CN保持原行为，`i18n.c/coreopts_zh`未动；`input.c`核心视图X切换/长按电源toast（内嵌音量OSD未动仍中文）；`ui_inputtest.c`7条（Controller Test等）；`ui_viewer.c`9条（Reading/Image/Line/像素/提示，用户文本不译）；`osk.c`键名 Del/Done/Space（数组/out token未改）。**2B未做**：Files、Wi-Fi弹窗、About/Dirs长文、OSD（z4os-osd/z4run PNG/内嵌音量）、eMMC内部、coreopts_en；NGP/XF未部署。
+- **文件**：7 tracked M：display.c/input.c/osk.c/ui_emu.c/ui_inputtest.c/ui_viewer.c/assets/i18n/ui.en-US.txt；词典 **185条/8,134B/md5 13d126db41e3b365fb7e4260ae0149bc**（+69行）。ignored payload 已同步：apps/frontend/z4os-ui `5775347c0860d8e39584c11518776ad7`/501,312B（旧Batch1 fc7898同大小，代码替换）；apps/assets/i18n/ui.en-US.txt `13d126db…`；cmp=YES；未打新包。
+- **验证**：host/cross 0 warnings；Docker host build/unit全部通过；catalog185条 printf占位符顺序/类型0 mismatch；sync--check/check-private/preflight/diff check绿。AIS真机 English（ui3713, lang=en-US, active=en-US entries=185）截图 `ais-i18n-b2a-{home,emu,osk,core}-en.png`：Emulators/OSK(Del/Done/Space,38 total,游戏名保留)/Core视图 `Arcade Settings`、`30 items · Core settings`、`fbneo-allow-patched-romsets enabled` 原文；dropin已撤，无D；两次整机重启是系统侧推新底层+用户手动重启（此前中文是旧设置态非持久化bug）。
+- **未发布**：基于 d65b760，仅提交 main；**v0.3.7 tag cf12748/6资产未动，不bump/不hotfix**；下次正常版本收录。Batch2B待用户反馈继续。
+
 ### 未发布（v0.3.7 之后，2026-12-24 深夜）— UI English 多语言 Batch1（AIS 已上线；其它机后续）
 
 - **范围**：用户“开搞，先以 AIS 为主，其他机子后面再说”；Batch1 纵向切片：独立 UI 词典 `ui_lang`、设置→系统→语言 next-launch、HUD/设置/其他/系统信息/电源/空卡/空态/toast/首页/游戏/搜索基础/软件标题英文化；**不包含**核心设置/模拟器页、文件管理、Wi-Fi 弹窗、关于/目录帮助长文、OSD、eMMC内部、输入测试等 Batch2。与 `i18n.c/coreopts_zh` 独立，未改 `display.c`/`ui_emu.c`。

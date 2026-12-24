@@ -13,9 +13,9 @@ void page_input_test(void)
     shadow(p, px(18), px(10), 120);
     card(p, px(18), 0x151922);
     card_border(p, px(18), C_LINE, 2);
-    text_b("按键测试", p.x + px(28), p.y + px(22), 20, C_TXT);
+    text_b(ui_tr("按键测试"), p.x + px(28), p.y + px(22), 20, C_TXT);
     char cnt[48];
-    snprintf(cnt, sizeof(cnt), "SELECT+START 退出");
+    snprintf(cnt, sizeof(cnt), "%s", ui_tr("SELECT+START 退出"));
     text_cy(cnt, p.x + p.w - px(28) - text_w(cnt, 13), p.y + px(34), 13, C_DIM);
     rectv((R){ p.x + px(20), p.y + px(62), p.w - px(40), 1 }, C_LINE);
 
@@ -50,7 +50,7 @@ void page_input_test(void)
     int ay = y0 + ((nbtn + cols - 1) / cols) * (bh + px(8)) + px(24);
     for (int i = 0; i < 4; i++) {
         int y = ay + i * px(24);
-        text_cy(axn[i], p.x + px(28), y, 12, C_DIM);
+        text_cy(ui_tr(axn[i]), p.x + px(28), y, 12, C_DIM);
         int bx = p.x + px(140), bwid = p.w - px(200);
         rectv((R){ bx, y - px(4), bwid, px(8) }, 0x1b2231);
         int mid = bx + bwid / 2;
@@ -64,7 +64,7 @@ void page_input_test(void)
         snprintf(vb, sizeof(vb), "%d", input_pad_ax(i));
         text_cy(vb, p.x + p.w - px(28) - text_w(vb, 12), y, 12, C_TXT);
     }
-    text("按任意键测试 · SELECT + START 退出", p.x + px(28), p.y + p.h - px(34), 13, C_DIM);
+    text(ui_tr("按任意键测试 · SELECT + START 退出"), p.x + px(28), p.y + p.h - px(34), 13, C_DIM);
 }
 
 

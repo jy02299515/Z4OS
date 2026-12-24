@@ -153,3 +153,72 @@ Wi-Fi 已关闭（重启后仍关闭）=Wi-Fi off (persists after restart)
 Wi-Fi 已开启（重启后仍开启）=Wi-Fi on (persists after restart)
 SSH 已关闭（重启后仍关闭）=SSH off (persists after restart)
 SSH 已开启（重启后仍开启）=SSH on (persists after restart)
+
+# ---- Batch 2A: 模拟器 / 核心设置 UI（核心项名/值在 en-US 下显示核心英文原文；本包只译 UI 外壳/显示项）----
+模拟器设置选项=Emulator Settings
+%s 设置=%s Settings
+%d 项 · %s=%d items · %s
+通用设置=Common settings
+核心设置=Core settings
+核心设置（全部核心选项）=Core settings (all core options)
+A 确认   B 返回   X 通用/核心   Y 恢复默认=A: Confirm   B: Back   X: Common/Core   Y: Restore defaults
+该机种没有常用项 —— 按 X 显示全部选项=No common options for this system — press X to show all options
+已恢复本机种默认=Restored defaults for this system
+SELECT+L2 存档 / SELECT+R2 读档=SELECT+L2 Save state / SELECT+R2 Load state
+
+# display.c 宿主显示项（存储 token 不译，只译展示）
+显示模式=Display mode
+缩放过滤=Scaling filter
+显示滤镜=Display filter
+滤镜强度=Filter strength
+音频延迟=Audio latency
+音频缓冲=Audio buffer
+自动存档=Auto save
+即时存档=Save states
+AB 反向=Swap A/B
+XY 反向=Swap X/Y
+左摇杆=Left stick
+快捷键=Hotkeys
+倍数缩放=Integer
+全屏显示=Fullscreen
+拉伸填满=Stretch
+线性缩放=Linear
+像素点缩放=Nearest
+关闭=Off
+扫描线=Scanlines
+液晶网格=LCD grid
+显像管=CRT
+低延迟=Low latency
+标准=Standard
+高（更稳）=High (stable)
+小=Small
+中=Medium
+大=Large
+每 1 分钟=Every 1 min
+每 2 分钟=Every 2 min
+
+# ---- Batch 2A: 按键测试 ----
+SELECT+START 退出=SELECT+START to exit
+左摇杆 X=Left stick X
+左摇杆 Y=Left stick Y
+右摇杆 X=Right stick X
+右摇杆 Y=Right stick Y
+按任意键测试 · SELECT + START 退出=Press any button to test · SELECT + START to exit
+
+# ---- Batch 2A: 查看器（用户文本内容不译）----
+无法读取文件=Cannot read file
+无法解码图片=Cannot decode image
+阅读：%s=Reading: %s
+图片：%s=Image: %s
+第 %d 行 / 共 %d 行  %d%%%s=Line %d / %d  %d%%%s
+（超长，仅显示前 1MB）=(Too long; showing first 1MB only)
+↑↓ 滚动   L1 / R1 翻页   A 下一页   B 返回=↑↓ Scroll   L1/R1 Page   A: Next page   B: Back
+%d × %d 像素=%d × %d px
+
+# ---- Batch 2A: OSK 键名（数组/插入 token 不变；退格键用 Del 以适配 1.2u 键宽）----
+退格=Del
+完成=Done
+空格=Space
+
+# ---- Batch 2A: 主 UI 电源键提示（内嵌音量 OSD 属 OSD 阶段）----
+长按 2 秒打开电源菜单=Hold 2s to open the Power menu

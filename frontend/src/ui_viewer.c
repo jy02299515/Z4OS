@@ -179,10 +179,10 @@ int viewer_open_path(const char *path)
 
     /* 图片也可能是 GBK 文件名，但 stbi_load 用原始路径，没问题 */
     if (is_text) {
-        if (vw_load_text(path) != 0) { toast_set("无法读取文件"); vw_mode = 0; return 1; }
+        if (vw_load_text(path) != 0) { toast_set(ui_tr("无法读取文件")); vw_mode = 0; return 1; }
         vw_mode = 1;
     } else {
-        if (vw_load_image(path) != 0) { toast_set("无法解码图片"); vw_mode = 0; return 1; }
+        if (vw_load_image(path) != 0) { toast_set(ui_tr("无法解码图片")); vw_mode = 0; return 1; }
         vw_mode = 2;
     }
     z4s_ui->viewer_open = 1;
@@ -243,7 +243,7 @@ void page_viewer(void)
     card_border(p, px(18), C_LINE, 2);
 
     char title[300];
-    snprintf(title, sizeof(title), "%s%s", vw_mode == 1 ? "阅读：" : "图片：", vw_name);
+    ui_fmt(title, sizeof(title), vw_mode == 1 ? "阅读：%s" : "图片：%s", vw_name);
     char fit[300];
     int tw = p.w - px(56);
     snprintf(fit, sizeof(fit), "%.200s", title);
@@ -266,10 +266,10 @@ void page_viewer(void)
         int rows = (body_bot - body_top) / px(VW_LINE);
         if (rows < 1) rows = 1;
         vw_rows = rows;
-        char pg[96];
+        char pg[128], warn[96] = "";
         int pct = vw_nlines > 0 ? (vw_top * 100 / vw_nlines) : 100;
-        snprintf(pg, sizeof(pg), "第 %d 行 / 共 %d 行  %d%%%.30s", vw_top + 1, vw_nlines, pct,
-                 vw_warn ? "  （超长，仅显示前 1MB）" : "");
+        if (vw_warn) snprintf(warn, sizeof(warn), "  %s", ui_tr("（超长，仅显示前 1MB）"));
+        ui_fmt(pg, sizeof(pg), "第 %d 行 / 共 %d 行  %d%%%s", vw_top + 1, vw_nlines, pct, warn);
         text(pg, bx, p.y + px(44), 11, C_DIM);
 
         for (int r = 0; r < rows; r++) {
@@ -282,7 +282,7 @@ void page_viewer(void)
             buf[len] = 0;
             text(buf, bx, body_top + r * px(VW_LINE), VW_FONT, C_TXT);
         }
-        text("↑↓ 滚动   L1 / R1 翻页   A 下一页   B 返回", bx, p.y + p.h - px(30), 12, C_DIM);
+        text(ui_tr("↑↓ 滚动   L1 / R1 翻页   A 下一页   B 返回"), bx, p.y + p.h - px(30), 12, C_DIM);
     } else if (vw_mode == 2) {
         int iw = vw_iw > 0 ? vw_iw : 1, ih = vw_ih > 0 ? vw_ih : 1;
         int bh = body_bot - body_top;
@@ -294,8 +294,8 @@ void page_viewer(void)
         SDL_Rect dst = { p.x + (p.w - dw) / 2, body_top + (bh - dh) / 2, dw, dh };
         SDL_RenderCopy(ren, vw_img, NULL, &dst);
         char pg[64];
-        snprintf(pg, sizeof(pg), "%d × %d 像素", vw_iw, vw_ih);
+        ui_fmt(pg, sizeof(pg), "%d × %d 像素", vw_iw, vw_ih);
         text(pg, bx, p.y + px(44), 11, C_DIM);
-        text("B 返回", bx, p.y + p.h - px(30), 12, C_DIM);
+        text(ui_tr("B 返回"), bx, p.y + p.h - px(30), 12, C_DIM);
     }
 }

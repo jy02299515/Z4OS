@@ -60,8 +60,9 @@ void osk_draw(void)
             int active = (k->kind == 1 && z4s_osk->layer);
             card(kr, px(8), active ? C_ACC : (special ? C_CARD : 0x232A3A));
             if (special) card_border(kr, px(8), 0x2a3242, 1);
-            int tw = text_w(k->label, 15);
-            text_cy(k->label, kr.x + (kr.w - tw) / 2, kr.y + kr.h / 2, 15,
+            const char *kl = ui_tr(k->label);   /* 退格/完成/空格 → Del/Done/Space；字符键不变 */
+            int tw = text_w(kl, 15);
+            text_cy(kl, kr.x + (kr.w - tw) / 2, kr.y + kr.h / 2, 15,
                     active ? 0x10141c : (special ? 0xb9c2d4 : 0xe6ecf7));
         }
     }

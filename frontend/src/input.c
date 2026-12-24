@@ -127,7 +127,7 @@ void pad_read(void)
                     z4s_core->core_view = !z4s_core->core_view;
                     coreopts_visible();
                     z4s_core->core_sel = 0; z4s_core->core_top = 0;
-                    toast_set(z4s_core->core_view ? "核心设置（全部核心选项）" : "通用设置");
+                    toast_set(z4s_core->core_view ? ui_tr("核心设置（全部核心选项）") : ui_tr("通用设置"));
                     dirty = 1; page_dirty = 1;
                     break;
                 }
@@ -200,7 +200,7 @@ void power_read(void)
             if (ev[i].value == 1) {
                 pwr_down_at = now;
             } else if (ev[i].value == 0) {
-                if (pwr_down_at && now - pwr_down_at < 1500) toast_set("长按 2 秒打开电源菜单");
+                if (pwr_down_at && now - pwr_down_at < 1500) toast_set(ui_tr("长按 2 秒打开电源菜单"));
                 pwr_down_at = 0;
             }
         }
