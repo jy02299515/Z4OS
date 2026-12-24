@@ -54,6 +54,13 @@ void sway_splash_bg(void)
     const char *st = getenv("Z4OS_STACK");
     if (!st || strcmp(st, "sway") != 0) return;
     if (access("/usr/bin/swaymsg", X_OK) != 0 || access("/apps/emulators/splash.png", R_OK) != 0) return;
+    /* 让下一次 Sway（新游戏会话/重启前端）从第一帧就带 splash 背景：
+     * tracked z4os-sway wrapper 在生成的 sway 配置里追加 output * bg splash fit；
+     * rootfs 是只读 squashfs，用 bind-mount 覆盖 /usr/bin/z4os-sway（仅本次开机；
+     * 重启后原 wrapper 启动首个前端会话，UI 首次退出/重启前再绑）。失败不影响旧逻辑。 */
+    if (access("/apps/emulators/z4os-sway", X_OK) == 0) {
+        (void)!system("grep -q ' /usr/bin/z4os-sway ' /proc/mounts || mount --bind /apps/emulators/z4os-sway /usr/bin/z4os-sway 2>/dev/null");
+    }
     (void)!system(sway_bg_sh());
     usleep(80000);   /* 等 swaybg 画出一帧再让 UI 退出，避免旧 Sway 露黑底 */
 }

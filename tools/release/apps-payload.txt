@@ -3922,6 +3922,7 @@ apps/emulators/wolf/wolf-probe.js
 apps/emulators/wolf/wolf-shim.js
 apps/emulators/wolf/z4serve
 apps/emulators/ws/run.sh
+apps/emulators/z4os-sway
 apps/emulators/z4splash
 apps/fonts/fonts.conf
 apps/frontend/shot-run.sh

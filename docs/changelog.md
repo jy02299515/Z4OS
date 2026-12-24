@@ -1209,6 +1209,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.7 之后，2026-12-25 凌晨）— Sway 过渡图第二轮：新 Sway 首帧带 splash + 公共 launch.sh 去 z4splash
+
+- **反馈/根因**：用户“还是会闪两下”，序列 splash→黑→splash→黑→splash→应用。a6516ac只改前端，还有两处真实游戏路径残留：① 新Sway启动默认黑底，直到launch.sh才设splash→黑1；② `/apps/emulators/launch.sh` 仍Sway下调用 `z4splash`写fb0（DC/GBA等真实游戏走它，PortMaster/APPS不走，之前无窗口APPS测不到）→黑2/重画splash。AIS DC和NGP PortMaster日志复现。
+- **修复**：`frontend/src/vt.c` `sway_splash_bg()` 在Sway时若 `/apps/emulators/z4os-sway` 可执行则 `grep -q ' /usr/bin/z4os-sway ' /proc/mounts || mount --bind /apps/emulators/z4os-sway /usr/bin/z4os-sway`（rootfs只读；仅本次开机；失败不影响旧逻辑），让下一次Sway用tracked wrapper。M `system/board/z4os/overlay/usr/bin/z4os-sway`（md5 `cf614883ae2388700695c369557dfd7f`/1,574B）在rotation后追加 `output * bg /apps/emulators/splash.png fit`（保留transform）→新Sway第一帧就有splash。**新 tracked** `tools/emulators/launch.sh`（canonical，`a09e66592f1ea6757db17be2f3eaba15`/10,601B）+README：`if Z4OS_STACK != sway` 才调用z4splash；Sway跳过旧fb0铺帧，KMS回退保留。apps/emulators/launch.sh同步；M payload +`apps/emulators/z4os-sway`（line3925；launch.sh原已有line440）。README Layout/SOURCE-OFFER注明tools/emulators。**未改frontend paint_splash/sway背景逻辑本身，supervisor/rootfs未改**。
+- **验证**：host/cross0 warnings、make test+SAN全过；sh -n wrapper/launch、sync --check29、check-private/preflight/diff check绿。新UI **604a5ed4a9edc6b570fe84b304857b52/501,496B**（catalog b0ecb29f不变251条）；wrapper cf614883；launch a09e6659；apps=build-dev/源同步。NGP PortMaster真机：swaybg已是 `-o * -i /apps/emulators/splash.png -m fit`；before+15延迟并发快照 D0.05–0.50 UI→D0.65–2.60连续splash(11点mean1.6)→PortMaster Loading 36.5，**0纯黑帧/无回跳**（ngp-pmseq-contact.png）。AIS DC/Flycast真机经新launch.sh→dc-flycast/run.sh→z4watch→Flycast：采样仅UI(40.4)或splash(1.6)，**0黑帧**；6s+加载仍splash，~28s到Flycast首画面（ais-dc-late.png）；ais-dc2seq-contact.png。最终AIS/NGP active English entries251、vtcon1=0、dropin0、无D/无ARMSX2；`/usr/bin/z4os-sway`均bind到apps wrapper；临时APPS/dropin全清；XF未动。
+- **限制**：设备ffmpeg只有kmsgrab（跨DRM plane重建会中断）无法60fps连续视频，用多延迟并发单帧采样（16采样点无黑帧）+两处源头修复；未逐一测所有模拟器/Ports；请用户再测（应只剩一段连续Now Loading直到游戏/应用画面）。eMMC KMS过渡仍未帧抓；过渡图仍splash.png。
+- **状态**：基于a6516ac，3 tracked M+新tools/emulators 2文件；不bump/tag/hotfix；v0.3.7 cf12748/6资产未动；下次正常版本收录。
+
 ### 未发布（v0.3.7 之后，2026-12-25 凌晨）— 电源菜单“重启前端” + Sway 过渡图修复（去 fbcon 闪字）
 
 - **电源菜单**：`POWERS[]` 5项，顺序按用户：**关机、重启、待机、重启前端、取消**；`ui_power.c` acts `{20,21,22,24,23}`，取消idx4，高380；`action.c` 二段确认后act24：`sway_splash_bg()`→`SDL_Quit()`→`_exit(0)`→supervisor rc0立即重启UI+sway（不重启机器，语言等下次启动生效）；原20/21/22逻辑不变。`ui.en-US.txt`+`重启前端=Restart frontend`→**251条/11,444B/md5 b0ecb29fa9bc6934de80b92651739e8f**。

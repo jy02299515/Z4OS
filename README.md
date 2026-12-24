@@ -62,6 +62,7 @@ frontend/   z4os-ui C sources (src/, include/) + z4run + assets + tools + tests
 docker/     host developer container (no device required)
 tools/emmc-install/  source for the built-in eMMC installer (write/backup/restore; SDL2 KMSDRM)
 tools/launchers/  canonical sources for 7 KMS-group launchers, shared stack helper and per-model Moonlight config derivation
+tools/emulators/  canonical common emulator launch.sh (tracked; synchronized to /apps/emulators/launch.sh)
 tools/release/  device payload and compact image packaging helpers
 system/     buildroot-external / board / patches / overlay / device / scripts
 docs/       architecture, UI spec, build & deploy, ROM card, z4run, PS2 Vulkan, roadmap
@@ -164,6 +165,7 @@ frontend/   z4os-ui C 源码（src/、include/）+ z4run + 素材/工具/测试
 docker/     主机开发容器（不需要真机）
 tools/emmc-install/  内置 eMMC 工具源码（写入/备份/还原；SDL2 KMSDRM）
 tools/launchers/  7 个 KMS 组自有 launcher 的规范源码、共享显示栈 helper 与 Moonlight 按机型配置派生
+tools/emulators/  通用模拟器公共 launch.sh 的规范源（同步到 /apps/emulators/launch.sh）
 tools/release/  设备载荷与紧凑镜像打包工具
 system/     buildroot-external / board / patches / overlay / device / scripts
 docs/       架构、UI 规格、构建部署、ROM 卡、z4run、PS2 Vulkan、路线图

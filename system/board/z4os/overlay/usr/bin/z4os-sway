@@ -21,4 +21,9 @@ cp /etc/sway/z4os.conf "$CFG" 2>/dev/null
 case "$ROT" in
     90|180|270) echo "output DSI-1 transform $ROT" >> "$CFG" ;;
 esac
+# 过渡图：新 Sway 从第一帧就用 splash 作背景（UI/游戏全屏窗口盖住）。
+# 前端/launch.sh 的 swaymsg 背景设置继续作为老会话/兜底；这里消掉“新 Sway 启动黑一帧”。
+if [ -r /apps/emulators/splash.png ]; then
+    echo "output * bg /apps/emulators/splash.png fit" >> "$CFG"
+fi
 exec /usr/bin/sway -c "$CFG" "$@"
