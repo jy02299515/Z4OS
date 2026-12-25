@@ -161,6 +161,63 @@ static void nav_impl(int dx, int dy)
         if (z4s_set->setting_lock) {
             if (dx) {
                 int *v = NULL;
+                if (z4s_set->setting_lock_idx == SET_LOCK_AUDIO_OUT) {   /* 音频输出：立体声/单声道 */
+                    z4s_set->set_audio_out = !z4s_set->set_audio_out;
+                    audio_out_apply();
+                    settings_save();
+                    dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
+                    return;
+                }
+                if (z4s_set->setting_lock_idx == SET_LOCK_RGB_FX) {      /* RGB 灯效：关→彩虹→呼吸→静态→关（左反向） */
+                    z4s_set->set_rgb_mode = (z4s_set->set_rgb_mode + (dx > 0 ? 1 : 3)) % 4;
+                    rgb_apply();
+                    settings_save();
+                    toast_set(ui_tr(RGB_FX_NAME[z4s_set->set_rgb_mode]));
+                    dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
+                    return;
+                }
+                if (z4s_set->setting_lock_idx == SET_LOCK_WIFI) {        /* Wi-Fi 开/关（沿用原直切逻辑，左/右都翻转） */
+                    WifiState *z4s_wifi = wifi_ctx();
+                    z4s_wifi->net_wifi_on = !z4s_wifi->net_wifi_on;
+                    if (!z4s_wifi->net_wifi_on) {
+                        if (system("z4wifi off >/dev/null 2>&1 &") != 0) { }
+                        toast_set(ui_tr("Wi-Fi 已关闭（重启后仍关闭）"));
+                    } else {
+                        if (system("z4wifi on >/dev/null 2>&1 &") != 0) { }
+                        toast_set(ui_tr("Wi-Fi 已开启（重启后仍开启）"));
+                    }
+                    z4s_wifi->net_hold_until = SDL_GetTicks() + 8000;
+                    z4s_wifi->net_state_t = 0;
+                    z4s_wifi->net_pending = 1;
+                    z4s_wifi->net_pending_until = SDL_GetTicks() + 6000;
+                    dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
+                    return;
+                }
+                if (z4s_set->setting_lock_idx == SET_LOCK_SSH) {         /* SSH 开/关（持久 ssh-off 标记，左/右都翻转） */
+                    WifiState *z4s_wifi = wifi_ctx();
+                    z4s_wifi->net_ssh_on = !z4s_wifi->net_ssh_on;
+                    if (!z4s_wifi->net_ssh_on) {
+                        if (system("systemctl stop dropbear >/dev/null 2>&1") != 0) { }
+                        if (system("touch /data/config/ssh-off") != 0) { }
+                        toast_set(ui_tr("SSH 已关闭（重启后仍关闭）"));
+                    } else {
+                        if (system("rm -f /data/config/ssh-off") != 0) { }
+                        if (system("systemctl start dropbear >/dev/null 2>&1") != 0) { }
+                        toast_set(ui_tr("SSH 已开启（重启后仍开启）"));
+                    }
+                    z4s_wifi->net_hold_until = SDL_GetTicks() + 1500;
+                    z4s_wifi->net_state_t = 0;
+                    z4s_wifi->net_pending = 1;
+                    z4s_wifi->net_pending_until = SDL_GetTicks() + 6000;
+                    dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
+                    return;
+                }
+                if (z4s_set->setting_lock_idx == SET_LOCK_LANG) {        /* 语言：仅改待确认值，A 确定才保存+重启；B 取消 */
+                    const char *cur = z4s_set->set_lang;
+                    snprintf(z4s_set->set_lang, sizeof(z4s_set->set_lang), "%s", strcmp(cur, "en-US") ? "en-US" : "zh-CN");
+                    dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
+                    return;
+                }
                 if (z4s_set->setting_lock_idx == 5) {
                     z4s_set->set_standby = (z4s_set->set_standby + (dx > 0 ? 1 : NSTANDBY - 1)) % NSTANDBY;
                     idle_apply();

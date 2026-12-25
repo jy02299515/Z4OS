@@ -6,6 +6,15 @@
 
 #include "z4types.h"
 
+/* setting_lock_idx 编码：0..7 既有（0亮度 1音量 2..4伽马 5待机 6CPU 7RGB亮度）。
+ * 2026-12-26 统一设置页右侧选项为“模式1”：A 进入/确认，←→ 修改，A 确定；
+ * 以下 8..12 为新增的确认型行（音频输出/RGB灯效/Wi-Fi/SSH/语言）。 */
+#define SET_LOCK_AUDIO_OUT 8
+#define SET_LOCK_RGB_FX    9
+#define SET_LOCK_WIFI      10
+#define SET_LOCK_SSH       11
+#define SET_LOCK_LANG      12
+
 typedef struct {
     int overlay;               /* 设置浮层是否打开 */
     int setting_lock;          /* 当前行处于锁定调值 */
@@ -21,7 +30,7 @@ typedef struct {
     int set_rgb_mode;          /* 0关 1彩虹 2呼吸 3静态 */
     int set_rgb_bright;        /* RGB 亮度 0..100 */
     int set_sfx_style;         /* 0=圆润 1=清脆 */
-    char set_lang[8];          /* UI 语言：zh-CN（默认）/ en-US；下次启动生效；不含核心词典 */
+    char set_lang[8];          /* UI 语言：zh-CN（默认）/ en-US；切换确认后自动重启前端生效；不含核心词典 */
 } SettingsState;
 
 SettingsState *settings_state(void);

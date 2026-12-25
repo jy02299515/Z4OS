@@ -1,6 +1,18 @@
 /* action —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
 
+/* 立即重启前端应用（退出码 0 → supervisor 重启 UI+sway 会话；不重启机器/不写卡）。
+ * 先把 Sway 背景切过渡图，重启期间不露黑底/命令行。电源菜单“重启前端”与语言切换共用。 */
+static void restart_frontend_now(void)
+{
+    UiPagesState *z4s_ui = ui_pages_state();
+    z4s_ui->power_arm = -1;
+    dirty = 1; page_dirty = 1;
+    sway_splash_bg();
+    SDL_Quit();
+    _exit(0);
+}
+
 void activate(void)
 {
     NavState *z4s_nav = nav_state();
@@ -55,31 +67,37 @@ void activate(void)
             else { z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = 6; z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r; }
             page_dirty = 1; dirty = 1; return;
         }
-        if (sf.act == 29) {              /* 音频输出：立体声/单声道 */
-            z4s_set->set_audio_out = !z4s_set->set_audio_out;
-            audio_out_apply();
-            settings_save();
-            page_dirty = 1; dirty = 1;
-            return;
+        if (sf.act == 26 || sf.act == 27) {   /* Wi-Fi / SSH：模式1 A 进入/确认，←→ 开关 */
+            int li = (sf.act == 26) ? SET_LOCK_WIFI : SET_LOCK_SSH;
+            if (z4s_set->setting_lock && z4s_set->setting_lock_idx == li) { z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1; }
+            else { z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = li; z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r; }
+            page_dirty = 1; dirty = 1; return;
         }
-        if (sf.act == 28) {              /* RGB 灯效：关→彩虹→呼吸→静态→关 */
-            z4s_set->set_rgb_mode = (z4s_set->set_rgb_mode + 1) % 4;
-            rgb_apply();
-            settings_save();
-            toast_set(ui_tr(RGB_FX_NAME[z4s_set->set_rgb_mode]));
-            page_dirty = 1; dirty = 1;
-            return;
+        if (sf.act == 29) {              /* 音频输出：模式1 A 进入/确认，←→ 切换立体声/单声道 */
+            if (z4s_set->setting_lock && z4s_set->setting_lock_idx == SET_LOCK_AUDIO_OUT) { z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1; }
+            else { z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = SET_LOCK_AUDIO_OUT; z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r; }
+            page_dirty = 1; dirty = 1; return;
+        }
+        if (sf.act == 28) {              /* RGB 灯效：模式1 A 进入/确认，←→ 关→彩虹→呼吸→静态→关 */
+            if (z4s_set->setting_lock && z4s_set->setting_lock_idx == SET_LOCK_RGB_FX) { z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1; }
+            else { z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = SET_LOCK_RGB_FX; z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r; }
+            page_dirty = 1; dirty = 1; return;
         }
         if (sf.act == 30) {              /* RGB 亮度：A 锁定，←→ 调 */
             if (z4s_set->setting_lock && z4s_set->setting_lock_idx == 7) { z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1; }
             else { z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = 7; z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r; }
             page_dirty = 1; dirty = 1; return;
         }
-        if (sf.act == 31) {              /* 语言：zh-CN ↔ en-US；保存后下次启动生效 */
-            const char *cur = z4s_set->set_lang;
-            snprintf(z4s_set->set_lang, sizeof(z4s_set->set_lang), "%s", strcmp(cur, "en-US") ? "en-US" : "zh-CN");
-            settings_save();
-            toast_set(ui_tr("语言已切换，重启后生效"));
+        if (sf.act == 31) {              /* 语言：模式1 A 进入/确认，←→ 改；A 确定才保存并自动重启前端（B 取消） */
+            if (z4s_set->setting_lock && z4s_set->setting_lock_idx == SET_LOCK_LANG) {
+                if (strcmp(z4s_set->set_lang, ui_lang_current()) != 0) {
+                    settings_save();
+                    restart_frontend_now();   /* 不返回；新 UI 的 ui_lang_init 读 settings.lang */
+                }
+                z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1;
+            } else {
+                z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = SET_LOCK_LANG; z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r;
+            }
             page_dirty = 1; dirty = 1;
             return;
         }
@@ -99,12 +117,8 @@ void activate(void)
             else if (f.act == 22) (void)!system("z4os-power suspend >/dev/null 2>&1 &");
             else {
                 /* 重启前端（只重启 UI+sway 会话，不重启机器）：exit 0 → supervisor 立即重启前端。
-                 * 先把当前 Sway 背景切过渡图，重启期间不露黑底/命令行；语言设置在下次启动生效。 */
-                z4s_ui->power_arm = -1;
-                dirty = 1; page_dirty = 1;
-                sway_splash_bg();
-                SDL_Quit();
-                _exit(0);
+                 * 过渡图/退出逻辑统一在 restart_frontend_now。 */
+                restart_frontend_now();
             }
             z4s_ui->power_arm = -1;
         } else {
@@ -125,39 +139,7 @@ void activate(void)
         launch_game(f.idx);       /* 收藏行的 idx 已是 games[] 原始下标 */
         break;
     case 8: z4s_nav->sel_emu = f.idx; toast_set(ui_tr("模拟器设置（未实现）")); break;
-    case 26:                      /* Wi-Fi 开关 */
-        z4s_wifi->net_wifi_on = !z4s_wifi->net_wifi_on;                 /* 乐观更新，立即反映到界面 */
-        if (!z4s_wifi->net_wifi_on) {
-            if (system("z4wifi off >/dev/null 2>&1 &") != 0) { }
-            toast_set(ui_tr("Wi-Fi 已关闭（重启后仍关闭）"));
-        } else {
-            if (system("z4wifi on >/dev/null 2>&1 &") != 0) { }
-            toast_set(ui_tr("Wi-Fi 已开启（重启后仍开启）"));
-        }
-        z4s_wifi->net_hold_until = SDL_GetTicks() + 8000;     /* 关闭态 status 很慢，先别查 */
-        z4s_wifi->net_state_t = 0;
-        z4s_wifi->net_pending = 1;
-        z4s_wifi->net_pending_until = SDL_GetTicks() + 6000;
-        page_dirty = 1; dirty = 1;
-        break;
-    case 27:                      /* SSH 开关（持久：enable/disable，重启后保持） */
-        /* /etc/systemd/system 只读 → 不能用 enable/disable；用 /data/config/ssh-off 标记持久化 */
-        z4s_wifi->net_ssh_on = !z4s_wifi->net_ssh_on;                   /* 乐观更新 */
-        if (!z4s_wifi->net_ssh_on) {
-            if (system("systemctl stop dropbear >/dev/null 2>&1") != 0) { }
-            if (system("touch /data/config/ssh-off") != 0) { }
-            toast_set(ui_tr("SSH 已关闭（重启后仍关闭）"));
-        } else {
-            if (system("rm -f /data/config/ssh-off") != 0) { }
-            if (system("systemctl start dropbear >/dev/null 2>&1") != 0) { }
-            toast_set(ui_tr("SSH 已开启（重启后仍开启）"));
-        }
-        z4s_wifi->net_hold_until = SDL_GetTicks() + 1500;
-        z4s_wifi->net_state_t = 0;
-        z4s_wifi->net_pending = 1;
-        z4s_wifi->net_pending_until = SDL_GetTicks() + 6000;
-        page_dirty = 1; dirty = 1;
-        break;
+    /* 26/27 Wi-Fi/SSH 已在设置 overlay 上方的模式1 锁定块处理（A 进入/确认，←→ 开关），不再直切。 */
     case 25:
         wifi_status_load();
         z4s_wifi->wifi_open = 1;
@@ -235,7 +217,11 @@ void go_back(void)
         z4s_core->core_open = 0; dirty = 1; page_dirty = 1; return;
     }
     if (z4s_ui->power_open) { z4s_ui->power_open = 0; z4s_nav->focus_idx = 0; if (z4s_nav->tab == 1) nav_want_set(NAV_WANT_GAME, z4s_nav->sel_game); page_dirty = 1; dirty = 1; return; }
-    if (z4s_set->setting_lock) { z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1; page_dirty = 1; dirty = 1; return; }
+    if (z4s_set->setting_lock) {
+        if (z4s_set->setting_lock_idx == SET_LOCK_LANG)   /* 语言未按 A 确定：B 取消回到当前生效语言（不重启） */
+            snprintf(z4s_set->set_lang, sizeof(z4s_set->set_lang), "%s", ui_lang_current());
+        z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1; page_dirty = 1; dirty = 1; return;
+    }
     if (z4s_set->overlay) {
         if (z4s_nav->nfocus > 0 && z4s_nav->focus_idx < z4s_nav->nfocus) {
             int act = z4s_nav->focus[z4s_nav->focus_idx].act;

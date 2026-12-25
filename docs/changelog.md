@@ -1209,6 +1209,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.8 之后，2026-12-26）— 语言切换自动重启前端 + 设置页右侧统一“模式1”
+
+- **A 语言自动重启**：`action.c` 抽 `restart_frontend_now()`（power_arm=-1 → dirty → sway_splash_bg → SDL_Quit → `_exit(0)`），电源菜单“重启前端”与语言切换共用。语言行（act31）模式1：A进锁定 → ←→ 只改 `set_lang` 挂起值（不保存不重启、界面仍旧语言）→ A确定时若 pending≠`ui_lang_current()` 则 `settings_save()` 后 `restart_frontend_now()`；新进程 `ui_lang_init` 读 settings.lang 即生效。B取消（go_back）恢复 `ui_lang_current()`，不落盘不重启；同语言确定仅解锁。AIS zh→en→zh 真机：pid13818→14231→14555，journal rc=0重启、active en-US/zh-CN entries251，新进程Home第一项；截图ais-langtest-after-*.png。
+- **B 设置右侧统一模式1**：新增 `SET_LOCK_AUDIO_OUT=8/RGB_FX=9/WIFI=10/SSH=11/LANG=12`（settings_state.h）。原 A 直接切的 音频输出(29)、RGB灯效(28)、Wi-Fi(26)、SSH(27)、语言(31) 全改 A进入/确认+←→调值。action.c 对 26/27/28/29/31 的 A 只进/退锁定；删除旧直切 case26/27；扫描并连接Wi-Fi(25)仍旧动作按钮A直接打开。nav.c 锁定块新增：音频→翻转+audio_out_apply+settings_save；RGB→+1/-1四态循环+rgb_apply+save+toast；Wi-Fi→翻转+原z4wifi on/off逻辑/toast/等待；SSH→翻转+原dropbear start/stop/ssh-off持久化；语言→仅待确认翻转。render.c 锁定高亮映射8→29,9→28,10→26,11→27,12→31；ui_settings注释更新。原有亮度/音量/伽马/待机/CPU/RGB亮度模式1不变。
+- **验证/部署**：新UI **0374aa8728bd33686874e972dc494078 /501,736B**（旧c57ce15 UI ded40509备份.bak.pre-pattern1；中间版618d0722作废），apps=build-dev；catalog未改（移除旧“语言已切换，重启后生效”toast调用但key未删）；payload无新行。host/cross0 warnings、make test+SAN全过；独立Docker tests/check-private/preflight/diff check/sync29全过。AIS/NGP均部署0374aa87；AIS ui16808/NGP ui4919 Home、mount0/vtcon1=0/dropins0；AIS settings恢复audio_out0/rgb_fx0/lang zh-CN；NGP原audio_out1/rgb_fx0/lang zh-CN保留；临时dropin已删。**未完全验证**：音频输出/RGB灯效自动按键未稳定命中行、无确定性前后值对比（用户将自测）；Wi-Fi/SSH真机切换未操作（会断网/断SSH）；语言自动重启已真机验证。XF未动。
+- **gamma疑问（无代码改动）**：gamma_r/g/b是50..150校正系数/增益（100=中性），LUT指数=100/系数；>100提亮中间调、<100压暗，UI用%d%%显示成“150% gamma”易误解；AIS100/88/80、NGP100/90/82均未>100；是否改显示/上限待用户决定。
+- **状态**：基于c57ce158（post-v0.3.8），6 tracked M + changelog；未bump/未tag/未发布；是否v0.3.9由用户定；v0.3.8 tag/assets未动，XF未动。
+
 ### 未发布（v0.3.8 之后，2026-12-26）— 焦点框/导航 4 项回归修复（AIS/NGP 已部署，未 bump）
 
 - **① Games 搜索 OSK 上压着主焦点框**：`render.c` 主焦点框条件漏了 OSK→加 `!z4s_osk->open`；OSK打开时只留键盘自身键焦点框。

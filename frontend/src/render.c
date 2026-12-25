@@ -129,6 +129,11 @@ void render(void)
             if (z4s_set->setting_lock_idx == 5) { la = 13; li = 0; }
             else if (z4s_set->setting_lock_idx == 6) { la = 14; li = 0; }
             else if (z4s_set->setting_lock_idx == 7) { la = 30; li = 0; }
+            else if (z4s_set->setting_lock_idx == SET_LOCK_AUDIO_OUT) { la = 29; li = 0; }
+            else if (z4s_set->setting_lock_idx == SET_LOCK_RGB_FX) { la = 28; li = 0; }
+            else if (z4s_set->setting_lock_idx == SET_LOCK_WIFI) { la = 26; li = 0; }
+            else if (z4s_set->setting_lock_idx == SET_LOCK_SSH) { la = 27; li = 0; }
+            else if (z4s_set->setting_lock_idx == SET_LOCK_LANG) { la = 31; li = 0; }
             int lt = focus_find(la, li);
             if (lt >= 0) {
                 R lr = z4s_nav->focus[lt].r;

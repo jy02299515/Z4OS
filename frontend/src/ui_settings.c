@@ -1,5 +1,8 @@
 /* ui_settings —— 设置浮层：显示 / 声音 / 网络 / 系统（4 类）
- * 2026-12-24：UI i18n（调用点 ui_tr/ui_fmt；不碰 coreopts i18n.c）；系统类末尾新增「语言」行（act=31，next-launch）。 */
+ * 2026-12-24：UI i18n（调用点 ui_tr/ui_fmt；不碰 coreopts i18n.c）；系统类末尾新增「语言」行（act=31）。
+ * 2026-12-26：语言切换后由 action.c 保存并自动重启前端应用立即生效（不再需要手动重启）。
+ * 2026-12-26：右侧选项统一“模式1”（A 进入/确认 → ←→ 修改 → A 确定）：音频输出、RGB 灯效、Wi-Fi、SSH、语言
+ *             不再按 A 直接切换；扫描 Wi-Fi 是动作按钮（A 直接打开）除外。 */
 #include "z4os.h"
 
 static const char *lang_display(const char *l)
@@ -125,7 +128,7 @@ void page_settings(void)
                     ui_tr(RGB_FX_NAME[z4s_set->set_rgb_mode >= 0 && z4s_set->set_rgb_mode < 4 ? z4s_set->set_rgb_mode : 0]),
                     focus_is(28, 0), 28, 0);
         setting_slider((R){ cx, p.y + px(292), cwid, px(46) }, ui_tr("RGB 亮度"), z4s_set->set_rgb_bright, 0, 30, 0);
-        /* 语言：A 切换（act=31，action.c），保存到 settings.json lang，下次启动生效 */
+        /* 语言：模式1（act=31，action.c）：A 进入锁定 → ←→ 选语言 → A 确定保存并自动重启；B 取消不重启 */
         setting_row((R){ cx, p.y + px(346), cwid, px(42) }, ui_tr("语言"),
                     lang_display(z4s_set->set_lang), focus_is(31, 0), 31, 0);
     }

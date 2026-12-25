@@ -174,7 +174,7 @@ int main(int argc, char **argv)
     favs_load();
     settings_load();
     /* UI i18n：有效 Z4OS_LANG（调试）> settings.lang > 默认 zh-CN；与 coreopts i18n.c 独立。
-     * 首期 next-launch 生效；必须在首帧/早期 settings_save 之前初始化（避免音量同步早写丢 lang）。 */
+     * 语言切换时 action.c 会保存后自动重启前端（rc=0），新进程在此读取 settings.lang；必须早于首帧/早期 settings_save。 */
     ui_lang_init(z4s_set->set_lang, getenv("Z4OS_LANG"));
     /* 全局音量键守护（独立模拟器/串流期间）会改 /data/config/volume → 前端启动时同步，
      * 避免旧 settings.json 里的 set_volume 再把系统音量覆盖回去。 */
