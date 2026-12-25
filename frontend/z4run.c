@@ -182,6 +182,9 @@ static void join_path(char *out, size_t n, const char *dir, const char *stem, co
 #define ENV_CACHE_MAX 80
 EnvEnt g_envc[ENV_CACHE_MAX];
 int g_envc_n;
+/* 缓存 key 必须复制：GET_VARIABLE 的 Z4RUN_OPT_<key> 查询用栈缓冲拼名字，
+ * 旧代码只存指针 → 下一次 key 覆盖栈后所有查询命中同一缓存项（core 选项全部串值）。 */
+static char g_envc_names[ENV_CACHE_MAX][128];
 
 const char *env_str(const char *name)
 {
@@ -190,7 +193,8 @@ const char *env_str(const char *name)
             return g_envc[i].val;
     const char *v = getenv(name);
     if (g_envc_n < ENV_CACHE_MAX) {
-        g_envc[g_envc_n].name = name;
+        snprintf(g_envc_names[g_envc_n], sizeof(g_envc_names[0]), "%s", name);
+        g_envc[g_envc_n].name = g_envc_names[g_envc_n];
         g_envc[g_envc_n].val = v;
         g_envc_n++;
     }
@@ -230,6 +234,7 @@ static void sleep_until_us(double t_us)
 int g_hw_mode, g_hw_w, g_hw_h;
 int g_clear_frames;   /* 几何变化后强制清屏的剩余帧数 */
 float g_aspect;
+static unsigned g_rotation;  /* libretro SET_ROTATION: 0=0°,1=90°CCW,2=180°,3=270°CCW（前端负责转显示） */
 int g_disp_w, g_disp_h;      /* 核心实际画面尺寸（base）*/
 int g_disp_x, g_disp_y;      /* 画面在 FBO 中的偏移（GL 左下原点）*/
 int g_auto_disp = 0;         /* 自动探测 FBO 内的画面区域（默认关，仅 SwanStation 等需要）*/
@@ -594,9 +599,22 @@ static void video_refresh(const void *data, unsigned w, unsigned h, size_t pitch
 
     int ow = 0, oh = 0;
     SDL_GetRendererOutputSize(g_ren, &ow, &oh);
+    unsigned rot = g_rotation & 3u;
+    int rw = (rot & 1u) ? (int)h : (int)w;   /* 旋转后的显示宽高（与核心给出的 aspect 对应） */
+    int rh = (rot & 1u) ? (int)w : (int)h;
     int dvx = 0, dvy = 0, dvw = ow, dvh = oh;
-    calc_viewport(ow, oh, (int)w, (int)h, g_aspect, &dvx, &dvy, &dvw, &dvh);
-    SDL_Rect dst_r = (SDL_Rect){ dvx, dvy, dvw, dvh };
+    calc_viewport(ow, oh, rw, rh, g_aspect, &dvx, &dvy, &dvw, &dvh);
+    SDL_Rect view_r = (SDL_Rect){ dvx, dvy, dvw, dvh };
+    SDL_Rect dst_r = view_r;
+    double rot_angle = 0.0;
+    if (rot) {
+        rot_angle = (double)((4u - rot) & 3u) * 90.0;   /* libretro CCW -> SDL_RenderCopyEx 顺时针角度 */
+        if (rot & 1u) {   /* 90/270：旋转前 dst 宽高对调并中心对齐 viewport → 旋转后正好铺满 view_r */
+            dst_r.w = dvh; dst_r.h = dvw;
+            dst_r.x = dvx + (dvw - dst_r.w) / 2;
+            dst_r.y = dvy + (dvh - dst_r.h) / 2;
+        }
+    }
     SDL_SetTextureScaleMode(g_tex, g_opt_filter ? SDL_ScaleModeNearest : SDL_ScaleModeLinear);
     SDL_SetRenderDrawColor(g_ren, 0, 0, 0, 255);
     /* 调试截图：Z4RUN_SHOT=/data/shot.bmp 时在第 90 帧存一张 BMP */
@@ -618,10 +636,10 @@ static void video_refresh(const void *data, unsigned w, unsigned h, size_t pitch
             shot_n = 1;
         }
     }
-    overlay_build_sdl(dvw, dvh, (int)w, (int)h);
+    overlay_build_sdl(dvw, dvh, rw, rh);
     SDL_RenderClear(g_ren);
-    SDL_RenderCopy(g_ren, g_tex, NULL, &dst_r);
-    if (g_ov_sdl) SDL_RenderCopy(g_ren, g_ov_sdl, NULL, &dst_r);
+    SDL_RenderCopyEx(g_ren, g_tex, NULL, &dst_r, rot_angle, NULL, SDL_FLIP_NONE);
+    if (g_ov_sdl) SDL_RenderCopy(g_ren, g_ov_sdl, NULL, &view_r);   /* overlay 按显示方向生成，铺最终视口 */
     if (g_flash_until > SDL_GetTicks()) {
         SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_BLEND);
         SDL_SetRenderDrawColor(g_ren, (Uint8)((g_flash_color >> 16) & 0xff),
@@ -725,9 +743,23 @@ static int env_cb(unsigned cmd, void *data)
     }
     case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
     case RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL:
-    case 2: /* SET_ROTATION */
-    case 6: /* SET_SYSTEM_AV_INFO */
-    case 32: { /* SET_SYSTEM_AV_INFO */
+        return 1;
+    case RETRO_ENVIRONMENT_SET_ROTATION: {   /* 1：FBNeo 等核心请求前端旋转显示（0..3 = 0/90/180/270° CCW） */
+        unsigned r = data ? (*(const unsigned *)data) & 3u : 0;
+        g_rotation = r;
+        fprintf(stderr, "z4run: [rot] SET_ROTATION=%u (%u° CCW) handled\n", r, r * 90u);
+        return 1;
+    }
+    case RETRO_ENVIRONMENT_GET_OVERSCAN: {    /* 2：bool*，不是 av_info（旧代码误读成 av_info 打印垃圾） */
+        if (data) *(bool *)data = true;
+        return 1;
+    }
+    case RETRO_ENVIRONMENT_SET_MESSAGE: {     /* 6：retro_message*，不是 av_info */
+        const struct retro_message *m = (const struct retro_message *)data;
+        if (m && m->msg) fprintf(stderr, "z4run: [msg] %s\n", m->msg);
+        return 1;
+    }
+    case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO: { /* 32 */
         const struct retro_system_av_info *a = (const struct retro_system_av_info *)data;
         if (a) {
             float ar = a->geometry.aspect_ratio;

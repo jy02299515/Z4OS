@@ -1209,6 +1209,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.8 之后，2026-12-26）— FBNeo 竖屏模式修复（z4run SET_ROTATION + coreopts 传递 + env 缓存）
+
+- **现象/根因三层**：用户报核心设置“竖屏模式”无效，核心本身没问题。①`frontend/z4run.c env_cb`未实现`RETRO_ENVIRONMENT_SET_ROTATION`(env1)→FBNeo SetRotation被丢；且case2(GET_OVERSCAN)/case6(SET_MESSAGE)误当SET_SYSTEM_AV_INFO读av_info导致垃圾日志。②`launch.sh`从未把`/data/config/coreopts/<SYS>.conf`导出为`Z4RUN_OPT_<key>`→所有libretro核心选项实际未生效。③`env_str()`缓存只存调用方栈指针（GET_VARIABLE用栈`ek`拼Z4RUN_OPT_*）→后续查询全命中同一缓存值，vertical-mode拿垃圾回退0。
+- **修复**：z4run.c新增g_rotation；env1写g_rotation=*(unsigned*)data&3返回1/日志`[rot] SET_ROTATION=N`；软件路径按rotation计算rw/rh(90/270宽高对调)，`calc_viewport(ow,oh,rw,rh,g_aspect,...)`，`SDL_RenderCopyEx`角度=(4-rot)%4*90（libretro CCW→SDL CW），90/270 dst宽高对调中心对齐；overlay_build_sdl按rw/rh、overlay铺最终view_r；env2写bool overscan=true返回1，env6只打日志返回1，32 SET_SYSTEM_AV_INFO只用32；env_str把key复制到 `g_envc_names[80][128]`（不再存栈指针）。z4run_min.h补 SET_ROTATION1/GET_OVERSCAN2/SET_MESSAGE6/SET_SYSTEM_AV_INFO32/SET_GEOMETRY37常量。tools/emulators/launch.sh启动前读 `/data/config/coreopts/$SYS.conf`逐行key=value，key非字母数字→_，`export "Z4RUN_OPT_${_ks}=${_v}"`值原样（含空格/%=/=）；空行/注释/无等号/空key跳过。
+- **行为变化**：修完 env 缓存+传递后**所有 libretro 核心的 coreopts 才真正生效**（gb/gba/gbc用户覆盖、fbneo全部30项等；原来全默认）；`GET_VARIABLE_UPDATE`仍false→运行中改选项不生效（核心设置只启动前）；硬件渲染核心的SET_ROTATION未处理（FBNeo走软件路径适用）。
+- **验证/部署**：z4run **fa26fc4b0919132411ee39f33eaa3c5d/190,424B**（旧bak.pre-rotation=2984f541）；launch **84b9a024cc194e507efa26f0096c59a5/11,365B**（旧bak.pre-coreopts）；apps=build-dev、canonical同步；UI c73891dc/catalog54b78479不变；无新payload行。make dev-z4run 0 warnings、make test+SAN、Docker tests/check-private/preflight/diff check/sync29、sh -n launch.sh全过；独立 coreopts export自测：vertical_mode=disabled/samplerate=44K (44%)/dipswitch=1 Coin, 1 Credit=false/weird_key_name=value=left%20ok。AIS真机1941(Z4OS_AUTOLAUNCH_SYS=fbneo,Z4RUN_TRACE)：enabled→opt-ovr enabled→SET_ROTATION=0→aspect1.3333横躺4:3(TATE)；disabled→opt-ovr disabled→SET_ROTATION=1(90°CCW)+aspect0.7500→转正竖画面；截图rot-1941-enabled/disabled-coreopts-fixed.png。当前AIS fbneo.conf=disabled（原enabled备份/tmp/fbneo.conf.enabled-test）；AIS/NGP部署z4run/launch，AIS ui1202/NGP ui4497、无z4run/mount0/vtcon1=0/dropins0；AIS测试中07:40自动重启一次后持久生效。AIS status static/bright60/ff0000、NGP rainbow/10/ff0000保留；XF未动。记录Z4OS-FBNeo竖屏模式-旋转-coreopts-20261226.md。
+- **状态**：基于4681bd5c（post-v0.3.8），3 tracked M + changelog；未bump/未tag/未发布；是否v0.3.9由用户定；v0.3.8 tag/assets未动；XF未动；系统v94/v95改动仍待系统侧合入。
+
 ### 未发布（v0.3.8 之后，2026-12-26）— RGB 设置三段（亮度/效果/颜色）+ 系统 v94 RGB 契约对接
 
 - **用户需求/系统契约**：RGB 设置页分三部分 ①亮度 ②效果（彩虹流光/呼吸/常亮）③颜色（彩虹流光时锁定不可调）；已与系统侧确认 **v94** 兼容命令：`z4os-rgb set off|on|rainbow|breath [RRGGBB]|static RRGGBB`、bright/status/list 不变；static必须带色/breath可带/rainbow/off不带，status带color；常亮=static；默认#ff5c7c。AIS=MCU后端（颜色按阈值量化/rainbow忽略color），NGP WS2812真彩；前端不分机型。**系统v94改动（z4os-rgb MCU后端/mcu_led/rootfs）系统侧尚未commit，另行合入；本前端颜色契约依赖v94系统。**

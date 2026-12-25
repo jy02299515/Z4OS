@@ -181,6 +181,22 @@ STICKPAD=$(read_disp "$USET" stickpad); [ -n "${STICKPAD:-}" ] || STICKPAD=$(rea
 if [ -z "${STICKPAD:-}" ] && [ "$SYS" != "n64" ]; then STICKPAD=1; fi
 [ -n "${STICKPAD:-}" ] && export Z4RUN_STICK_AS_DPAD="$STICKPAD"
 
+# 核心选项：/data/config/coreopts/<SYS>.conf → Z4RUN_OPT_<key>（非字母数字→_）环境变量。
+# z4run 的 GET_VARIABLE 优先读 Z4RUN_OPT_*；之前只写 UI 配置、没传进 z4run，导致所有 libretro 核心选项无效
+# （如 fbneo-vertical-mode 竖屏模式开关）。值原样传递（含空格/%=）。
+COREOPT="/data/config/coreopts/$SYS.conf"
+if [ -f "$COREOPT" ]; then
+    while IFS= read -r _line || [ -n "$_line" ]; do
+        case "$_line" in ''|'#'*) continue ;; esac
+        case "$_line" in *=*) ;; *) continue ;; esac
+        _k=${_line%%=*}
+        _v=${_line#*=}
+        [ -n "$_k" ] || continue
+        _ks=$(printf '%s' "$_k" | sed 's/[^A-Za-z0-9]/_/g')
+        export "Z4RUN_OPT_${_ks}=${_v}"
+    done < "$COREOPT"
+fi
+
 # z4run 已支持 --scale/--filter/--overlay/--overlay-alpha（2026-12-10 加入）
 # 目录约定：BIOS 在 /media/roms/BIOS，存档按机种分目录
 # 日志轮转：supervisor 把游戏输出重定向到 /data/logs/game.log，
