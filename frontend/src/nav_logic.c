@@ -46,6 +46,25 @@ NavHomeRes nav_home_h(int act, int cnt, int pos, int dx, int page, int nvis, int
     return r;
 }
 
+int nav_game_move(int cur, int cols, int count, int dx, int dy)
+{
+    if (cols <= 0 || count <= 0 || cur < 0 || cur >= count) return -1;
+    if (dx) {
+        int c = cur + dx;
+        if (c < 0 || c >= count || c / cols != cur / cols) return -1;
+        return c;
+    }
+    if (!dy) return -1;
+    int rows = (count + cols - 1) / cols;
+    int trow = cur / cols + dy;
+    if (trow < 0 || trow >= rows) return -1;
+    int cand = cur + dy * cols;
+    if (cand < 0) return -1;
+    if (cand >= count) cand = count - 1;   /* 最后一行不满：落到最后一行已有项（最后一项） */
+    if (cand / cols != trow) cand = trow * cols + (count - 1) % cols;   /* 兜底：确保在目标行 */
+    return cand == cur ? -1 : cand;
+}
+
 int fav_pages(int count, int cols, int maxpages)
 {
     if (cols <= 0) cols = 1;

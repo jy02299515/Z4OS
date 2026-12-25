@@ -72,13 +72,24 @@ void session_save(void)
 void session_load(void)
 {
     NavState *z4s_nav = nav_state();
-    FILE *f = fopen("/data/config/session.json", "rb");
-    if (!f) return;
-    char b[256]; size_t n = fread(b, 1, sizeof(b) - 1, f); fclose(f); b[n] = 0;
-    z4s_nav->tab = json_int(b, "tab", 0);
-    z4s_nav->focus_idx = json_int(b, "focus", 0);
-    z4s_nav->sel_game = json_int(b, "game", 0);
-    if (z4s_nav->tab < 0 || z4s_nav->tab > NTABS - 1) z4s_nav->tab = 0;
+    /* 2026-12-26: 前端每次启动固定回首页第一个焦点（不再恢复上次会话的 tab/focus/game）。
+     * 之前 session.json 恢复旧 tab/focus/sel_game 会造成重启后焦点停在旧状态/错位、卡顿；
+     * 同时清空各页选中项/滚动/翻转/请求，保证首页第一项与后续导航从干净状态开始。
+     * （session_save 保留写盘兼容；加载端不再读取。） */
+    z4s_nav->tab = 0;
+    z4s_nav->focus_idx = 0;
+    z4s_nav->nfocus = 0;
+    z4s_nav->sel_game = 0;
+    z4s_nav->sel_chip = 0;
+    z4s_nav->sel_emu = 0;
+    z4s_nav->sel_tile = 0;
+    z4s_nav->sel_core = 0;
+    nav_grid_first_set(0);
+    nav_fav_page_set(0);
+    nav_fav_focus_set(-1);
+    nav_page_lock_set(0);
+    nav_cat_req_set(-1);
+    nav_set_first_focus_set(-1);
 }
 
 /* ---- 归属 API ---- */

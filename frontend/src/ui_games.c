@@ -177,6 +177,9 @@ void page_games(void)
     if (first + slots < NSYS) text_ccy("▼", side.x + side.w / 2, side.y + side.h - px(8), 10, C_DIM);
     int wc = nav_want_take(NAV_WANT_CHIP);
     if (wc >= 0) {
+        /* 请求把焦点放回机种列时，游戏位置/首行也归零：再右移从第一行开始 */
+        z4s_nav->sel_game = 0;
+        nav_grid_first_set(0);
         nav_page_lock_set(1);
         int tc = focus_find(2, wc);
         if (tc >= 0) z4s_nav->focus_idx = tc;

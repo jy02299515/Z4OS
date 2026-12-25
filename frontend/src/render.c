@@ -105,7 +105,7 @@ void render(void)
         if (t >= 0 && t != z4s_nav->focus_idx) z4s_nav->focus_idx = t;
     }
     if (z4s_nav->nfocus > 0 && z4s_nav->focus_idx >= z4s_nav->nfocus) z4s_nav->focus_idx = 0;
-    if (z4s_nav->nfocus > 0 && !z4s_core->core_open && !z4s_ui->about_open && !z4s_ui->sysinfo_open && !z4s_ui->input_test_open && !z4s_wifi->wifi_open && !z4s_ui->dirs_open && !z4s_ui->files_open && !z4s_ui->viewer_open && !z4s_ui->cardinit_open) {   /* 模态窗口（核心设置/关于）自己画高亮，否则焦点框会压上去 */
+    if (z4s_nav->nfocus > 0 && !z4s_osk->open && !z4s_core->core_open && !z4s_ui->about_open && !z4s_ui->sysinfo_open && !z4s_ui->input_test_open && !z4s_wifi->wifi_open && !z4s_ui->dirs_open && !z4s_ui->files_open && !z4s_ui->viewer_open && !z4s_ui->cardinit_open) {   /* 模态窗口（核心设置/关于/OSK）自己画高亮，否则焦点框会压上去；OSK 在最上层，主焦点框隐藏 */
         R r = z4s_nav->focus[z4s_nav->focus_idx].r;
         int _fact = z4s_nav->focus[z4s_nav->focus_idx].act;
         if (_fact >= 20 && _fact <= 23) {

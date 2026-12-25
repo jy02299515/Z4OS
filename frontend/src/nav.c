@@ -18,8 +18,12 @@ int cy_of(R r) { return r.y + r.h / 2; }
 void jump_chips(void)
 {
     NavState *z4s_nav = nav_state();
+    /* 回到机种列时清掉上次游戏位置：再从机种右移到游戏页时从第一行开始，
+     * 不把第二行/滚动位置带回来。 */
+    z4s_nav->sel_game = 0;
+    nav_grid_first_set(0);
     for (int i = 0; i < z4s_nav->nfocus; i++)
-        if (z4s_nav->focus[i].act == 2) { z4s_nav->focus_idx = i; dirty = 1; last_input = SDL_GetTicks(); return; }
+        if (z4s_nav->focus[i].act == 2) { z4s_nav->focus_idx = i; dirty = 1; page_dirty = 1; last_input = SDL_GetTicks(); return; }
 }
 
 void cycle_system(int d)
@@ -51,7 +55,12 @@ void tab_focus_sync(void)
 {
     NavState *z4s_nav = nav_state();
     z4s_nav->focus_idx = 0;
-    if (z4s_nav->tab == 1) nav_want_set(NAV_WANT_CHIP, z4s_nav->sel_chip);
+    if (z4s_nav->tab == 1) {
+        /* 进入游戏页先落在机种列；下次右移从第一行开始（不继承上次第二行位置） */
+        z4s_nav->sel_game = 0;
+        nav_grid_first_set(0);
+        nav_want_set(NAV_WANT_CHIP, z4s_nav->sel_chip);
+    }
     if (z4s_nav->tab == 2) nav_want_set(NAV_WANT_SOFT, z4s_nav->sel_tile);
     if (z4s_nav->tab == 3) nav_want_set(NAV_WANT_EMU, z4s_nav->sel_emu);
 }
@@ -217,20 +226,20 @@ static void nav_impl(int dx, int dy)
         if (cf->act == 7) {
             int idx = cf->idx;
             const int cols = grid_cols();
-            int cand = -1;
-            if (dx) cand = idx + dx;
-            else if (dy) cand = idx + dy * cols;
-            if (dx && cand >= 0 && cand < z4s_lib->nfilt && cand / cols != idx / cols) cand = -1;
+            int cand = nav_game_move(idx, cols, z4s_lib->nfilt, dx, dy);   /* 纯逻辑：末行不满下移 clamp 到最后一项 */
             if (dx < 0 && cand < 0) {
+                /* 左缘回机种列：清掉上次游戏位置（含滚动首行），再右移回第一行 */
+                z4s_nav->sel_game = 0;
+                nav_grid_first_set(0);
                 int t = focus_find(2, z4s_nav->sel_chip);
-                if (t >= 0) { z4s_nav->focus_idx = t; dirty = 1; last_input = SDL_GetTicks(); }
+                if (t >= 0) { z4s_nav->focus_idx = t; dirty = 1; page_dirty = 1; last_input = SDL_GetTicks(); }
                 return;
             }
-            if (cand >= 0 && cand < z4s_lib->nfilt) {
+            if (cand >= 0) {
                 int t = focus_find(7, cand);
                 z4s_nav->sel_game = cand;
                 if (t >= 0) z4s_nav->focus_idx = t;
-                else nav_want_set(NAV_WANT_GAME, cand);
+                else { nav_want_set(NAV_WANT_GAME, cand); page_dirty = 1; }
                 dirty = 1;
                 last_input = SDL_GetTicks();
             }

@@ -9,6 +9,12 @@ typedef struct { int x, y, w, h; } NavBox;
  * 返回最佳下标；没有候选返回 -1。 */
 int nav_geom_pick(const NavBox *b, int n, int cur, int dx, int dy);
 
+/* 游戏页固定列数网格移动（首页两行/其它页不走这里）：
+ * - 横移只在同一行内，不跨行；左缘返回 -1（调用方回机种列）。
+ * - 下移若目标行存在但最后一行不满（cand >= count），clamp 到 count-1（最后一行最后一项）。
+ * - 上/下越界、无方向、count/cols/cur 非法返回 -1。 */
+int nav_game_move(int cur, int cols, int count, int dx, int dy);
+
 /* 首页两行（act 7 最近 / act 17 收藏）横向移动：
  * 只在同一行内移动；act17 到页边自动翻页（右→下一页首项=pos 0；左→上一页末项）。 */
 typedef struct { int pos, page, flip, moved; } NavHomeRes;

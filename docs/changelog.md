@@ -1209,6 +1209,15 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.8 之后，2026-12-26）— 焦点框/导航 4 项回归修复（AIS/NGP 已部署，未 bump）
+
+- **① Games 搜索 OSK 上压着主焦点框**：`render.c` 主焦点框条件漏了 OSK→加 `!z4s_osk->open`；OSK打开时只留键盘自身键焦点框。
+- **② 游戏第二行→机种→右移仍回第二行**：`nav.c` 回机种只改focus_idx未清`sel_game`→回机种/`jump_chips`/`tab_focus_sync`进游戏页都重置 `sel_game=0; nav_grid_first_set(0)`并page_dirty；`ui_games.c`消费`NAV_WANT_CHIP`再兜底归零；滚动回顶；右移回第1行第1张。
+- **③ 关/重启焦点保持旧状态且卡顿**：`recent.c session_load()`不再读`session.json`，每次前端启动固定重置 `tab=0,focus_idx=0,nfocus=0,sel_*=0` + grid_first/fav_page/fav_focus/page_lock/cat_req/set_first；`session_save`保留写盘兼容。每次启动(含重启前端/游戏返回UI的新进程)都落首页第一焦点；AIS写旧`{"tab":1,"focus":30,"game":20}`重启→首页第一张最近游玩。
+- **④ 游戏页4列末行不满不能下移**：新增纯逻辑 `nav_game_move(cur,cols,count,dx,dy)`（`include/nav_logic.h`,`src/nav_logic.c`）：横移不跨行；下移目标行存在但cand≥count→clamp到count-1(最后一项)；越界/非法返-1；`nav.c`改用；`test_nav.c`新增test_game_grid（4列6/7/5，5列宽屏，越界）；原旧逻辑拒绝末行空缺列。
+- **验证/部署**：新UI **ded40509ef748ab3f391635959b91893 /501,584B**（旧0.3.8 UI842cc0d1备份.bak.pre-focusfix）；apps=build-dev；无payload新增/其它apps未动。host/cross 0 warnings；make test+SAN全过（独立Docker重试成功）；check-private/preflight/diff check/sync29全过。AIS真机：OSK只键盘q焦点无主框；row0col0→down→left chip→right回row0col0斑鸠；滚动回顶；38games末行2项从col2 down→idx37 K_空洞骑士_丝之歌；stale session→Home第一张（ais-focusfix-*.png）。NGP部署同UI、Home正常（无ROM，导航项AIS验）、当前lang zh-CN系外部切换；AIS settings保留zh-CN；无D/mount0/vtcon1=0/dropins0；XF未动。记录 Z4OS-焦点框回归修复-20261226.md。
+- **状态**：基于0495dfa（v0.3.8已发布），7 tracked M+changelog；**未bump/未tag/未发布**；是否v0.3.9由用户决定；v0.3.8 tag/assets未动，XF未动。
+
 ## v0.3.8（2026-12-25）— 同 Sway 会话过渡 + English UI/OSD/eMMC + ARMSX2 设置固化 + 电源重启前端
 
 - **系统**：v92 同 Sway 会话复用（UI rc200 保留合成器，游戏结束回 UI 同一会话），消除 UI↔游戏重建 Sway 的约0.85s NOFB空窗；只剩应用窗口自身黑帧（AIS Flycast 0.47s、NGP PortMaster 0.60s）。v91 开机震动 GPIO 由 DTB `z4os-boot-moto-line` 指定（AIS=103，NGP缺省15）及 Windows `dtbselect.exe`；旧 DTS 源同步已解决。eMMC→KMS 仍正常停/恢复 Sway。

@@ -87,6 +87,42 @@ static void test_home(void)
     CHECK(r.moved == 1 && r.flip == 1 && r.page == 3 && r.pos == 0);
 }
 
+static void test_game_grid(void)
+{
+    /* 4 列，6 个：最后一行只有 2 个（idx4,5） */
+    CHECK(nav_game_move(0, 4, 6, 1, 0) == 1);     /* 行内右移 */
+    CHECK(nav_game_move(0, 4, 6, -1, 0) == -1);   /* 左缘 → 调用方回机种 */
+    CHECK(nav_game_move(3, 4, 6, 1, 0) == -1);    /* 行末右移不跨行 */
+    CHECK(nav_game_move(0, 4, 6, 0, 1) == 4);     /* 下移同列 */
+    CHECK(nav_game_move(1, 4, 6, 0, 1) == 5);
+    CHECK(nav_game_move(2, 4, 6, 0, 1) == 5);     /* 末行第 3 列不存在 → clamp 到末项 */
+    CHECK(nav_game_move(3, 4, 6, 0, 1) == 5);     /* 末行第 4 列不存在 → clamp 到末项 */
+    CHECK(nav_game_move(4, 4, 6, 0, 1) == -1);    /* 已在最后一行 → 不动 */
+    CHECK(nav_game_move(5, 4, 6, 0, 1) == -1);
+    CHECK(nav_game_move(5, 4, 6, 0, -1) == 1);    /* 末行第 2 列 → 上一行同列 */
+    CHECK(nav_game_move(4, 4, 6, 0, -1) == 0);
+    CHECK(nav_game_move(1, 4, 6, 0, -1) == -1);   /* 第一行上移 → 不动 */
+
+    /* 4 列，7 个：末行 3 个（4,5,6） */
+    CHECK(nav_game_move(3, 4, 7, 0, 1) == 6);     /* 末行第 4 列不存在 → 末项 */
+    CHECK(nav_game_move(2, 4, 7, 0, 1) == 6);
+    CHECK(nav_game_move(1, 4, 7, 0, 1) == 5);
+    CHECK(nav_game_move(0, 4, 7, 0, 1) == 4);
+
+    /* 4 列，5 个：末行仅 1 个（4） */
+    CHECK(nav_game_move(1, 4, 5, 0, 1) == 4);
+    CHECK(nav_game_move(3, 4, 5, 0, 1) == 4);
+    CHECK(nav_game_move(4, 4, 5, 0, 1) == -1);
+
+    /* 边界/非法 */
+    CHECK(nav_game_move(0, 4, 6, 0, 0) == -1);
+    CHECK(nav_game_move(0, 0, 6, 0, 1) == -1);
+    CHECK(nav_game_move(0, 4, 0, 0, 1) == -1);
+    CHECK(nav_game_move(6, 4, 6, 0, 1) == -1);
+    CHECK(nav_game_move(-1, 4, 6, 0, 1) == -1);
+    CHECK(nav_game_move(0, 5, 6, 0, 1) == 5);     /* 5 列宽屏：末行 1 个，clamp */
+}
+
 static void test_pages(void)
 {
     CHECK(fav_pages(0, 5, 4) == 1);
@@ -115,6 +151,7 @@ int main(void)
 {
     test_geom();
     test_home();
+    test_game_grid();
     test_pages();
     if (fails) { printf("test_nav: %d FAILED\n", fails); return 1; }
     printf("test_nav: OK\n");
