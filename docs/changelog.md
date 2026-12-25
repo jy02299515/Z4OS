@@ -1209,6 +1209,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.8 之后，2026-12-26）— Gamma 滑条按 max 归一填充（数值仍显示%）
+
+- 用户拍板：gamma 滑条按 **150 为满格、轨道长度不变**，数值仍显示 `%`（150% 方便判断）。
+- `frontend/include/proto_ui.h`+`frontend/src/ui_settings.c`：`setting_slider(area,label,value,max,focused,act,idx)` 增max；填充 `track.w*clamp(value,0,max)/max`，max<=0回退100；gamma R/G/B调用max=150，亮度/音量/RGB亮度max=100；显示仍`%d%%`（gamma150%/100%/50%）。内部gamma 50..150校正系数（100中性，LUT指数=100/系数；150→γ0.67提亮、50→γ2.0压暗）未改；settings范围/计算/catalog未改。修复value=150时填充画到1.5倍轨道外；截图gamma-slider-pct-150-100-50.png：150%到末端、100%在2/3、50%在1/3，亮度60%正常。
+- **验证/部署**：新UI **f30dc730468a61f16b117af279518725 /501,736B**（两机备份 .bak.pre-gammapct=01b74d68 中间版、.bak.pre-gammaslider=0374aa87；旧4a56e64 UI即0374aa87）；apps=build-dev；host/cross0warnings、make test+SAN、独立Docker tests/check-private/preflight/diff check/sync29全过。AIS ui18931/NGP ui7361均f30dc730 Home、mount0/vtcon1=0/dropins0；AIS settings standby2/cpu_mode0为用户自测所改保留，gamma100/88/80/audio0/rgb0/zh；NGP原gamma100/90/82/audio_out1保留；XF未动。记录Z4OS-Gamma滑条-20261226.md。
+- **状态**：基于4a56e645（post-v0.3.8），2 tracked M + changelog；未bump/未tag/未发布；是否v0.3.9由用户定；v0.3.8 tag/assets未动，XF未动。
+
 ### 未发布（v0.3.8 之后，2026-12-26）— 语言切换自动重启前端 + 设置页右侧统一“模式1”
 
 - **A 语言自动重启**：`action.c` 抽 `restart_frontend_now()`（power_arm=-1 → dirty → sway_splash_bg → SDL_Quit → `_exit(0)`），电源菜单“重启前端”与语言切换共用。语言行（act31）模式1：A进锁定 → ←→ 只改 `set_lang` 挂起值（不保存不重启、界面仍旧语言）→ A确定时若 pending≠`ui_lang_current()` 则 `settings_save()` 后 `restart_frontend_now()`；新进程 `ui_lang_init` 读 settings.lang 即生效。B取消（go_back）恢复 `ui_lang_current()`，不落盘不重启；同语言确定仅解锁。AIS zh→en→zh 真机：pid13818→14231→14555，journal rc=0重启、active en-US/zh-CN entries251，新进程Home第一项；截图ais-langtest-after-*.png。

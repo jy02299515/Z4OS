@@ -74,7 +74,7 @@ void search_apply(const char *s);
 void page_settings(void);
 void page_sysinfo(void);
 void page_wifi(void);
-void setting_slider(R area, const char *label, int value, int focused, int act, int idx);
+void setting_slider(R area, const char *label, int value, int max, int focused, int act, int idx);
 void tile_scrollbar(int gy, int h, int rows, int top);
 
 /* ---- 模块状态归属 API（2026-12-17 架构收敛）---- */
