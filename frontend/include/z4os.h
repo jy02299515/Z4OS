@@ -124,6 +124,9 @@ extern const char *SYS[];
 #define RGB_FX_N 4   /* RGB 灯效数（0=关，1..RGB_FX_N-1 为可选项；以后加效果改这里+app.c 数组） */
 extern const char *RGB_FX_NAME[RGB_FX_N];
 extern const char *RGB_FX_KEY[RGB_FX_N];
+#define RGB_COLOR_DEFAULT 0xff5c7c   /* 主题粉；与 z4os-rgb conf 默认一致 */
+#define RGB_COLOR_N 9                /* 颜色预设数（主题粉/红/橙/黄/绿/青/蓝/紫/白） */
+extern const unsigned int RGB_COLOR_PRESET[RGB_COLOR_N];
 extern const char *CPU_MODE_NAME[];
 extern const char *ROMSYS[];
 extern const EmuEnt EMUS[];

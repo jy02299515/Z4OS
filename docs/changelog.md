@@ -1209,6 +1209,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.8 之后，2026-12-26）— RGB 设置三段（亮度/效果/颜色）+ 系统 v94 RGB 契约对接
+
+- **用户需求/系统契约**：RGB 设置页分三部分 ①亮度 ②效果（彩虹流光/呼吸/常亮）③颜色（彩虹流光时锁定不可调）；已与系统侧确认 **v94** 兼容命令：`z4os-rgb set off|on|rainbow|breath [RRGGBB]|static RRGGBB`、bright/status/list 不变；static必须带色/breath可带/rainbow/off不带，status带color；常亮=static；默认#ff5c7c。AIS=MCU后端（颜色按阈值量化/rainbow忽略color），NGP WS2812真彩；前端不分机型。**系统v94改动（z4os-rgb MCU后端/mcu_led/rootfs）系统侧尚未commit，另行合入；本前端颜色契约依赖v94系统。**
+- **前端10M**：z4os.h/app.c `RGB_COLOR_DEFAULT 0xff5c7c`、`RGB_COLOR_N 9`、色板主题粉/红/橙/黄/绿/青/蓝/紫/白（ff5c7c,ff0000,ff9500,ffd60a,30d158,32d6d6,0a84ff,af52de,ffffff）；RGB_FX_NAME[3] 静态→常亮（RGB_FX_KEY仍static）。settings_state `set_rgb_color`默认粉、SET_LOCK_RGB_COLOR=15。settings.c load/save rgb_color hex字符串（旧settings无则默认，status.color覆盖）；rgb_apply breath/static带%06x颜色、rainbow/off不带；rgb_load解析status.color。ui_settings page_rgb_settings三段：亮度 slider act30/lock7（max100）；效果 act35/lock9（彩虹→呼吸→常亮循环，非关）；颜色自定义行 act36（呼吸/常亮 #RRGGBB+色点；A锁→←→9预设色→A确定；彩虹cur==1显示“不可调”暗显，A/左右无效）。action act36守卫彩虹不可锁；nav lock15预设色循环+从任意非预设色dx>0落首色/dx<0落末色+rgb_apply/save；render lock15→act36。i18n +效果=Effect/颜色=Color/不可调=Locked/常亮=Steady（亮度复用）；257条（255 keys）、md5 54b78479ae292794ed9279b82a4c0186/11,556B。
+- **验证/部署**：新UI **c73891dcbec7bfa10682518acce826f9/506,008B**；catalog54b78479/257条；host/cross0warnings、make test+SAN、Docker tests/check-private/preflight/diff check/sync29、257条占位符0 mismatch全过。AIS v94真机（z4os-rgb status对照）：默认rainbow/15/ff0000显示不可调，A/左右不改/status仍rainbow/ff0000/15/settings无rgb_color；切呼吸→status breath/ff0000→颜色解锁#FF0000→右#FF9500（status breath/ff9500、settings rgb_color ff9500）→B回系统RGB设置 呼吸；切常亮→status static/ff9500→颜色左改红→static/ff0000；恢复rainbow/15/ff0000、settings rgb_fx1/bright15/color ff0000/last1。NGP v94实际 static/5/ff0000 running:false保留，RGB页 亮度5%/常亮/#FF0000正确。截图rgb3-*.png。AIS ui6785/NGP ui4445均c73891dc Home、mount0/vtcon1=0/dropins0；备份.bak.pre-rgb3（UI7378367f/旧catalog22460830）。**未实测AIS MCU实际灯光颜色**（按系统侧说明阈值量化属预期），只用status验证命令/配置生效。
+- **状态**：基于67835d1a（post-v0.3.8），10 tracked M + changelog；未bump/未tag/未发布；是否v0.3.9由用户定；v0.3.8 tag/assets未动，XF未动；系统v94另行合入。
+
 ### 未发布（v0.3.8 之后，2026-12-26）— 电池图标右侧 3px 空隙填满
 
 - 用户反馈最右亮格到内沿空一点：768高时 body inner=25，4格旧 `cell=(inner-3*gap)/4=4` → 4*4+3*2=22，右侧余3px。

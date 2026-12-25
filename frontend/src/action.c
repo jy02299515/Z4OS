@@ -93,6 +93,13 @@ void activate(void)
             else { z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = SET_LOCK_RGB_FX; z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r; }
             page_dirty = 1; dirty = 1; return;
         }
+        if (sf.act == 36) {              /* RGB 颜色：模式1；彩虹流光(cur==1)锁定不可调 */
+            int cur = z4s_set->set_rgb_mode ? z4s_set->set_rgb_mode : z4s_set->set_rgb_last;
+            if (cur == 1) return;          /* 彩虹流光忽略颜色：A 无效 */
+            if (z4s_set->setting_lock && z4s_set->setting_lock_idx == SET_LOCK_RGB_COLOR) { z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1; }
+            else { z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = SET_LOCK_RGB_COLOR; z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r; }
+            page_dirty = 1; dirty = 1; return;
+        }
         if (sf.act == 28) {              /* RGB 灯效 总开关：模式1 A 进入/确认，←→ 开/关（记忆上次灯效） */
             if (z4s_set->setting_lock && z4s_set->setting_lock_idx == SET_LOCK_RGB_POWER) { z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1; }
             else { z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = SET_LOCK_RGB_POWER; z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r; }

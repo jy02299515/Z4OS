@@ -201,6 +201,20 @@ static void nav_impl(int dx, int dy)
                     dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
                     return;
                 }
+                if (z4s_set->setting_lock_idx == SET_LOCK_RGB_COLOR) {   /* RGB 颜色（呼吸/常亮可调）：预设色板循环 */
+                    int curm = z4s_set->set_rgb_mode ? z4s_set->set_rgb_mode : z4s_set->set_rgb_last;
+                    if (curm == 1) return;                               /* 彩虹流光：锁定不可调 */
+                    int ci = -1;
+                    unsigned int cc = (unsigned)z4s_set->set_rgb_color & 0xffffffu;
+                    for (int i = 0; i < RGB_COLOR_N; i++) if (RGB_COLOR_PRESET[i] == cc) { ci = i; break; }
+                    if (ci < 0) ci = (dx > 0) ? -1 : 0;
+                    ci = (ci + dx + RGB_COLOR_N) % RGB_COLOR_N;
+                    z4s_set->set_rgb_color = (int)RGB_COLOR_PRESET[ci];
+                    rgb_apply();
+                    settings_save();
+                    dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
+                    return;
+                }
                 if (z4s_set->setting_lock_idx == SET_LOCK_WIFI) {        /* Wi-Fi 开/关（沿用原直切逻辑，左/右都翻转） */
                     WifiState *z4s_wifi = wifi_ctx();
                     z4s_wifi->net_wifi_on = !z4s_wifi->net_wifi_on;

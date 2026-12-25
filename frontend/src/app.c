@@ -54,8 +54,12 @@ const EmuEnt EMUS[] = {
     { "Flycast",      "DC",   "/apps/emulators/dc-flycast/run.sh", "wayland" },
     { "Ymir",         "SS",   "/apps/emulators/saturn-ymir/run.sh", "wayland" },
 };
-const char *RGB_FX_NAME[RGB_FX_N] = { "关", "彩虹流光", "呼吸", "静态" };
+const char *RGB_FX_NAME[RGB_FX_N] = { "关", "彩虹流光", "呼吸", "常亮" };
 const char *RGB_FX_KEY[RGB_FX_N] = { "off", "rainbow", "breath", "static" };
+/* RGB 颜色预设色板（0xRRGGBB）：主题粉默认 + 红橙黄绿青蓝紫白；AIS MCU 会按通道阈值量化，NGP WS 真彩。 */
+const unsigned int RGB_COLOR_PRESET[RGB_COLOR_N] = {
+    0xff5c7c, 0xff0000, 0xff9500, 0xffd60a, 0x30d158, 0x32d6d6, 0x0a84ff, 0xaf52de, 0xffffff
+};
 const int STANDBY_MIN[5] = { 1, 5, 10, 30, 0 };
 const char *CPU_MODE_NAME[NCPU_MODE] = { "默认 1.8GHz", "高频 2.0GHz" };
 const char *GPU_DEV = "/sys/class/devfreq/ff320000.gpu";

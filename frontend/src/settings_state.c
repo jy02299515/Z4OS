@@ -17,6 +17,7 @@ static SettingsState SS = {
     .set_rgb_mode = 0,
     .set_rgb_bright = 100,
     .set_rgb_last = 1,
+    .set_rgb_color = 0xff5c7c,
     .set_sfx_on = 1,
     .set_sfx_style = 0,
     .set_lang = "zh-CN",

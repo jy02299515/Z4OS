@@ -137,6 +137,7 @@ void render(void)
             else if (z4s_set->setting_lock_idx == SET_LOCK_LANG) { la = 31; li = 0; }
             else if (z4s_set->setting_lock_idx == SET_LOCK_SFX_ON) { la = 32; li = 0; }
             else if (z4s_set->setting_lock_idx == SET_LOCK_RGB_POWER) { la = 28; li = 0; }
+            else if (z4s_set->setting_lock_idx == SET_LOCK_RGB_COLOR) { la = 36; li = 0; }
             int lt = focus_find(la, li);
             if (lt >= 0) {
                 R lr = z4s_nav->focus[lt].r;

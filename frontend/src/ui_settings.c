@@ -155,8 +155,9 @@ void page_settings(void)
 }
 
 
-/* RGB 设置子页（设置→系统→RGB 设置）：灯效选择 + 亮度；总开关在系统页。
- * 灯效列表来自 RGB_FX_NAME[1..RGB_FX_N-1]：以后加效果只需扩数组/计数，页面与左右循环自动包含。 */
+/* RGB 设置子页（设置→系统→RGB 设置）：三部分 ① 亮度 ② 效果（彩虹流光/呼吸/常亮）③ 颜色。
+ * 颜色：呼吸/常亮可调（A 锁定→←→ 预设色→A 确定）；彩虹流光时锁定不可调（显示“不可调”，A/左右无效）。
+ * 总开关在系统页；效果/颜色列表可扩展（RGB_FX_N / RGB_COLOR_PRESET）。 */
 void page_rgb_settings(void)
 {
     NavState *z4s_nav = nav_state();
@@ -177,10 +178,26 @@ void page_rgb_settings(void)
     int cwid = p.w - px(300);
     int cur = z4s_set->set_rgb_mode ? z4s_set->set_rgb_mode : z4s_set->set_rgb_last;
     if (cur < 1 || cur >= RGB_FX_N) cur = 1;
-    setting_row((R){ cx, p.y + px(96), cwid, px(42) }, ui_tr("RGB 灯效"),
-                ui_tr(RGB_FX_NAME[cur]), focus_is(35, 0), 35, 0);
-    setting_slider((R){ cx, p.y + px(160), cwid, px(46) }, ui_tr("RGB 亮度"),
+
+    /* ① 亮度 */
+    setting_slider((R){ cx, p.y + px(86), cwid, px(46) }, ui_tr("亮度"),
                    z4s_set->set_rgb_bright, 100, 0, 30, 0);
+    /* ② 效果：彩虹流光 → 呼吸 → 常亮 */
+    setting_row((R){ cx, p.y + px(152), cwid, px(42) }, ui_tr("效果"),
+                ui_tr(RGB_FX_NAME[cur]), focus_is(35, 0), 35, 0);
+    /* ③ 颜色：彩虹流光(cur==1)锁定不可调；其余显示色值+色点，可 A 锁定→左右换预设色→A 确定 */
+    int cl = (cur == 1);
+    R crow = { cx, p.y + px(206), cwid, px(42) };
+    card(crow, px(12), focus_is(36, 0) ? C_CARD2 : C_CARD);
+    text_cy(ui_tr("颜色"), crow.x + px(14), crow.y + crow.h / 2, 14, cl ? C_DIM : C_TXT);
+    char ch[20];
+    if (cl) snprintf(ch, sizeof(ch), "%s", ui_tr("不可调"));
+    else snprintf(ch, sizeof(ch), "#%06X", (unsigned)(z4s_set->set_rgb_color & 0xffffff));
+    int ctw = text_w(ch, 14);
+    text_cy(ch, crow.x + crow.w - px(16) - ctw, crow.y + crow.h / 2, 14, cl ? C_DIM : C_ACC);
+    if (!cl) aa_circle(crow.x + crow.w - px(16) - ctw - px(18), crow.y + crow.h / 2, px(6), (Uint32)(z4s_set->set_rgb_color & 0xffffff));
+    reg(crow, 36, 0);
+
     const char *hint = ui_tr("B 返回");
     text_cy(hint, p.x + pw - px(28) - text_w(hint, 13), p.y + p.h - px(24), 13, C_DIM);
 

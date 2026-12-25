@@ -300,3 +300,11 @@ Wi-Fi 已关闭，请先在设置里打开开关=Wi-Fi is off. Turn it on in Set
 按键音效=Key Sounds
 
 RGB 设置=RGB Settings
+
+效果=Effect
+
+颜色=Color
+
+不可调=Locked
+
+常亮=Steady

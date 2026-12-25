@@ -16,6 +16,7 @@
 #define SET_LOCK_LANG      12
 #define SET_LOCK_SFX_ON    13
 #define SET_LOCK_RGB_POWER 14
+#define SET_LOCK_RGB_COLOR 15
 
 typedef struct {
     int overlay;               /* 设置浮层是否打开 */
@@ -29,9 +30,10 @@ typedef struct {
     int set_cpu_mode;          /* 0=省电 1=高频 2=超频 */
     int set_gamma_r, set_gamma_g, set_gamma_b;   /* 伽马 50..150 */
     int set_audio_out;         /* 0=立体声 1=单声道 */
-    int set_rgb_mode;          /* 0关 1彩虹 2呼吸 3静态（0=总开关关；RGB设置子页选效果会开） */
+    int set_rgb_mode;          /* 0关 1彩虹 2呼吸 3常亮(static)（0=总开关关；RGB设置子页选效果会开） */
     int set_rgb_bright;        /* RGB 亮度 0..100（RGB 设置子页内） */
     int set_rgb_last;          /* 最近/默认开启的灯效（1..RGB_FX_N-1） */
+    int set_rgb_color;         /* RGB 颜色 0xRRGGBB（默认主题粉 #ff5c7c；呼吸/常亮可调，彩虹忽略） */
     int set_sfx_on;            /* 按键音效开关 0/1（默认 1） */
     int set_sfx_style;         /* 0=圆润 1=清脆 */
     char set_lang[8];          /* UI 语言：zh-CN（默认）/ en-US；切换确认后自动重启前端生效；不含核心词典 */
