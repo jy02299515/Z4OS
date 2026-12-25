@@ -1209,6 +1209,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.8 之后，2026-12-26）— 电池图标右侧 3px 空隙填满
+
+- 用户反馈最右亮格到内沿空一点：768高时 body inner=25，4格旧 `cell=(inner-3*gap)/4=4` → 4*4+3*2=22，右侧余3px。
+- `frontend/src/hud.c draw_battery`：`total=inner-(nkeys-1)*gap; base=total/nkeys; rem=total%nkeys; cw=base+(i<rem?1:0)`，余数分给前几格（25px→5/5/5/4），总宽正好填满内沿；`filled`钳到nkeys（viewer_open用2格时也安全）；填充方向不变（平面侧→凸起侧铺，空电先空凸起侧）。`total<nkeys`回退至少1px/格。
+- 验证/部署：新UI **7378367ff72a60e0722b2d378a4b0639 /505,928B**；catalog 22460830…/253条不变。NGP 19%一格最右亮格贴内沿无空隙（bpad-ngp-battery-after.png）；AIS84%四格整宽（bpad-ais-battery.png）。host/cross0warnings、make test+SAN、Docker tests/check-private/preflight/diff check/sync29全过。AIS ui1590/NGP ui6350均7378367f Home、mount0/vtcon1=0/dropins0；AIS settings保留（gamma104/standby2/cpu高频/audio0/rgb0/bright100/last1/sfx_on1/zh），NGP原值；备份.bak.pre-batterypad=b63f2856；XF未动。记录追加至Z4OS-电池-按键音效-RGB设置-20261226.md。
+- **状态**：基于88d61ef（post-v0.3.8），1 tracked M + changelog；未bump/未tag/未发布；是否v0.3.9由用户定；v0.3.8 tag/assets未动，XF未动。
+
 ### 未发布（v0.3.8 之后，2026-12-26）— 电池方向 + 按键音效开关 + RGB 总开关/RGB 设置子页
 
 - **电池图标方向**：`hud.c draw_battery` cap在左，旧`i<filled`从左(凸起侧)填→空平面侧；改`first=nkeys-filled`，填充从右/平面侧向凸起侧铺，空电先空凸起侧。NGP 21%实机旧UI亮左格、新UI亮最右格；截图b3-ngp-battery-{before,after}.png。

@@ -18,19 +18,25 @@ void draw_battery(int x, int cy, int w, int h, int pct, Uint32 col)
     card((R){ x, cy - h / 4, capw, h / 2 }, px(1), col);
     int pad = px(2), gap = px(2);
     int inner = body.w - 2 * pad;
-    int cell = (inner - 3 * gap) / 4;
-    if (cell < 1) cell = 1;
     int filled = (pct + 24) / 25;
     if (filled < 0) filled = 0;
     if (filled > 4) filled = 4;
     int nkeys = z4s_ui->viewer_open ? 2 : 4;
+    if (filled > nkeys) filled = nkeys;
     /* 电池凸起(cap)在左；正常应从凸起侧先减：填充从平面侧(右)向凸起侧铺，
-     * 空电先空最靠近凸起的那一格（旧逻辑从左往右填，先空平面侧→方向反了）。 */
+     * 空电先空最靠近凸起的那一格（旧逻辑从左往右填，先空平面侧→方向反了）。
+     * 宽度余数分给前几格（如 25px→5/5/5/4），最右格贴到内沿，不再留 3px 空隙。 */
+    int total = inner - (nkeys - 1) * gap;
+    if (total < nkeys) total = nkeys;
+    int base = total / nkeys, rem = total % nkeys;
     int first = nkeys - filled;
+    int qx = body.x + pad;
     for (int i = 0; i < nkeys; i++) {
-        R q = { body.x + pad + i * (cell + gap), body.y + pad, cell, body.h - 2 * pad };
+        int cw = base + (i < rem ? 1 : 0);
+        R q = { qx, body.y + pad, cw, body.h - 2 * pad };
         if (i >= first) rectv(q, col);
         else rectv_a(q, col, 70);
+        qx += cw + gap;
     }
 }
 
