@@ -296,3 +296,7 @@ Wi-Fi 已关闭，请先在设置里打开开关=Wi-Fi is off. Turn it on in Set
 
 # ---- Batch 2B-OSD: 主 UI 内嵌音量 OSD 兜底（Sway 正常由 z4os-osd 绘制；KMS 回退为 z4run 英文 PNG）----
 音量 %d%%=Volume %d%%
+
+按键音效=Key Sounds
+
+RGB 设置=RGB Settings

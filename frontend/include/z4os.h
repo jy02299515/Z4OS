@@ -121,8 +121,9 @@ extern int running, dirty;
 extern Uint32 last_input;
 extern const char *TABS[];
 extern const char *SYS[];
-extern const char *RGB_FX_NAME[4];
-extern const char *RGB_FX_KEY[4];
+#define RGB_FX_N 4   /* RGB 灯效数（0=关，1..RGB_FX_N-1 为可选项；以后加效果改这里+app.c 数组） */
+extern const char *RGB_FX_NAME[RGB_FX_N];
+extern const char *RGB_FX_KEY[RGB_FX_N];
 extern const char *CPU_MODE_NAME[];
 extern const char *ROMSYS[];
 extern const EmuEnt EMUS[];

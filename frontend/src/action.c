@@ -78,9 +78,24 @@ void activate(void)
             else { z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = SET_LOCK_AUDIO_OUT; z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r; }
             page_dirty = 1; dirty = 1; return;
         }
-        if (sf.act == 28) {              /* RGB 灯效：模式1 A 进入/确认，←→ 关→彩虹→呼吸→静态→关 */
+        if (sf.act == 32) {              /* 按键音效：模式1 A 进入/确认，←→ 开/关 */
+            if (z4s_set->setting_lock && z4s_set->setting_lock_idx == SET_LOCK_SFX_ON) { z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1; }
+            else { z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = SET_LOCK_SFX_ON; z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r; }
+            page_dirty = 1; dirty = 1; return;
+        }
+        if (sf.act == 34) {              /* RGB 设置：打开子页（灯效 + 亮度；总开关在系统页） */
+            z4s_ui->rgb_open = 1;
+            z4s_ui->rgb_focus_req = 0;
+            page_dirty = 1; dirty = 1; return;
+        }
+        if (sf.act == 35) {              /* RGB 灯效（RGB 设置子页）：模式1 A 进入/确认，←→ 选效果 */
             if (z4s_set->setting_lock && z4s_set->setting_lock_idx == SET_LOCK_RGB_FX) { z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1; }
             else { z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = SET_LOCK_RGB_FX; z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r; }
+            page_dirty = 1; dirty = 1; return;
+        }
+        if (sf.act == 28) {              /* RGB 灯效 总开关：模式1 A 进入/确认，←→ 开/关（记忆上次灯效） */
+            if (z4s_set->setting_lock && z4s_set->setting_lock_idx == SET_LOCK_RGB_POWER) { z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1; }
+            else { z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = SET_LOCK_RGB_POWER; z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r; }
             page_dirty = 1; dirty = 1; return;
         }
         if (sf.act == 30) {              /* RGB 亮度：A 锁定，←→ 调 */
@@ -221,6 +236,12 @@ void go_back(void)
         if (z4s_set->setting_lock_idx == SET_LOCK_LANG)   /* 语言未按 A 确定：B 取消回到当前生效语言（不重启） */
             snprintf(z4s_set->set_lang, sizeof(z4s_set->set_lang), "%s", ui_lang_current());
         z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1; page_dirty = 1; dirty = 1; return;
+    }
+    if (z4s_ui->rgb_open) {          /* B 先退出 RGB 设置子页，回到系统页「RGB 设置」行 */
+        z4s_ui->rgb_open = 0;
+        z4s_ui->settings_focus_req = 34;
+        page_dirty = 1; dirty = 1;
+        return;
     }
     if (z4s_set->overlay) {
         if (z4s_nav->nfocus > 0 && z4s_nav->focus_idx < z4s_nav->nfocus) {

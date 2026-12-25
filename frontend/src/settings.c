@@ -21,6 +21,8 @@ void settings_load(void)
         z4s_set->set_audio_out = json_int(b, "audio_out", 1);   /* 0=立体声 1=单声道（本机单扬声器默认 mono） */
         z4s_set->set_rgb_mode = json_int(b, "rgb_fx", json_int(b, "rgb_mode", 0));   /* 0关 1彩虹 2呼吸 3静态 */
         z4s_set->set_rgb_bright = json_int(b, "rgb_bright", 100);
+        z4s_set->set_rgb_last = json_int(b, "rgb_last", 1);   /* 最近/默认灯效：缺省彩虹 */
+        z4s_set->set_sfx_on = json_int(b, "sfx_on", 1);       /* 按键音效：旧 settings 缺省开，保持旧行为 */
         /* UI 语言：旧 settings.json 无 lang → 保持默认 zh-CN；非白名单值忽略 */
         {
             char lb[16];
@@ -34,9 +36,12 @@ void settings_load(void)
     }
     if (z4s_set->set_cpu_mode < 0 || z4s_set->set_cpu_mode >= NCPU_MODE) z4s_set->set_cpu_mode = 0;   /* 旧值 2=超频 → 归 0 */
     if (z4s_set->set_audio_out < 0 || z4s_set->set_audio_out > 1) z4s_set->set_audio_out = 1;
-    if (z4s_set->set_rgb_mode < 0 || z4s_set->set_rgb_mode > 3) z4s_set->set_rgb_mode = 0;
+    if (z4s_set->set_rgb_mode < 0 || z4s_set->set_rgb_mode >= RGB_FX_N) z4s_set->set_rgb_mode = 0;
     if (z4s_set->set_rgb_bright < 0) z4s_set->set_rgb_bright = 0;
     if (z4s_set->set_rgb_bright > 100) z4s_set->set_rgb_bright = 100;
+    if (z4s_set->set_rgb_last < 1 || z4s_set->set_rgb_last >= RGB_FX_N) z4s_set->set_rgb_last = 1;
+    if (z4s_set->set_rgb_mode > 0) z4s_set->set_rgb_last = z4s_set->set_rgb_mode;
+    if (z4s_set->set_sfx_on != 0 && z4s_set->set_sfx_on != 1) z4s_set->set_sfx_on = 1;
     if (z4s_set->set_brightness < 0) z4s_set->set_brightness = 0;
     if (z4s_set->set_brightness > 100) z4s_set->set_brightness = 100;
     if (z4s_set->set_volume < 0) z4s_set->set_volume = 0;
@@ -58,9 +63,9 @@ void settings_save(void)
     snprintf(tmp, sizeof(tmp), "/data/config/settings.tmp.%d", (int)getpid());
     FILE *f = fopen(tmp, "w");
     if (!f) return;
-    fprintf(f, "{\"brightness\":%d,\"volume\":%d,\"standby\":%d,\"gamma_r\":%d,\"gamma_g\":%d,\"gamma_b\":%d,\"cpu_mode\":%d,\"sfx_style\":%d,\"audio_out\":%d,\"rgb_fx\":%d,\"rgb_bright\":%d,\"lang\":\"%s\"}\n",
+    fprintf(f, "{\"brightness\":%d,\"volume\":%d,\"standby\":%d,\"gamma_r\":%d,\"gamma_g\":%d,\"gamma_b\":%d,\"cpu_mode\":%d,\"sfx_style\":%d,\"audio_out\":%d,\"rgb_fx\":%d,\"rgb_bright\":%d,\"rgb_last\":%d,\"sfx_on\":%d,\"lang\":\"%s\"}\n",
             z4s_set->set_brightness, z4s_set->set_volume, z4s_set->set_standby, z4s_set->set_gamma_r, z4s_set->set_gamma_g, z4s_set->set_gamma_b, z4s_set->set_cpu_mode, z4s_set->set_sfx_style,
-            z4s_set->set_audio_out, z4s_set->set_rgb_mode, z4s_set->set_rgb_bright,
+            z4s_set->set_audio_out, z4s_set->set_rgb_mode, z4s_set->set_rgb_bright, z4s_set->set_rgb_last, z4s_set->set_sfx_on,
             (ui_lang_valid(z4s_set->set_lang) ? z4s_set->set_lang : "zh-CN"));
     fclose(f);
     rename(tmp, "/data/config/settings.json");
@@ -177,7 +182,7 @@ void audio_out_load(void)
 void rgb_apply(void)
 {
     SettingsState *z4s_set = settings_state();
-    const char *key = RGB_FX_KEY[z4s_set->set_rgb_mode >= 0 && z4s_set->set_rgb_mode < 4 ? z4s_set->set_rgb_mode : 0];
+    const char *key = RGB_FX_KEY[z4s_set->set_rgb_mode >= 0 && z4s_set->set_rgb_mode < RGB_FX_N ? z4s_set->set_rgb_mode : 0];
     char cmd[128];
     snprintf(cmd, sizeof(cmd), "z4os-rgb set %s >/dev/null 2>&1", key);
     if (system(cmd) == 0) return;
@@ -221,6 +226,7 @@ void rgb_load(void)
             int v = atoi(bp + 9);
             if (v >= 0 && v <= 100) z4s_set->set_rgb_bright = v;
         }
+        if (z4s_set->set_rgb_mode > 0) z4s_set->set_rgb_last = z4s_set->set_rgb_mode;
     }
     pclose(p);
 }

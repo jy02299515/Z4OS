@@ -168,11 +168,36 @@ static void nav_impl(int dx, int dy)
                     dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
                     return;
                 }
-                if (z4s_set->setting_lock_idx == SET_LOCK_RGB_FX) {      /* RGB 灯效：关→彩虹→呼吸→静态→关（左反向） */
-                    z4s_set->set_rgb_mode = (z4s_set->set_rgb_mode + (dx > 0 ? 1 : 3)) % 4;
+                if (z4s_set->setting_lock_idx == SET_LOCK_SFX_ON) {      /* 按键音效：开/关（左/右都翻转） */
+                    z4s_set->set_sfx_on = !z4s_set->set_sfx_on;
+                    settings_save();
+                    dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
+                    return;
+                }
+                if (z4s_set->setting_lock_idx == SET_LOCK_RGB_POWER) {   /* RGB 总开关：关→记忆；开→恢复上次效果 */
+                    if (z4s_set->set_rgb_mode) {
+                        z4s_set->set_rgb_last = z4s_set->set_rgb_mode;
+                        z4s_set->set_rgb_mode = 0;
+                    } else {
+                        z4s_set->set_rgb_mode = (z4s_set->set_rgb_last >= 1 && z4s_set->set_rgb_last < RGB_FX_N) ? z4s_set->set_rgb_last : 1;
+                        z4s_set->set_rgb_last = z4s_set->set_rgb_mode;
+                    }
                     rgb_apply();
                     settings_save();
-                    toast_set(ui_tr(RGB_FX_NAME[z4s_set->set_rgb_mode]));
+                    dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
+                    return;
+                }
+                if (z4s_set->setting_lock_idx == SET_LOCK_RGB_FX) {      /* RGB 灯效（子页）：只循环非关效果；选效果即开启 */
+                    int cur = z4s_set->set_rgb_mode ? z4s_set->set_rgb_mode : z4s_set->set_rgb_last;
+                    if (cur < 1 || cur >= RGB_FX_N) cur = 1;
+                    int next = cur + (dx > 0 ? 1 : -1);
+                    if (next < 1) next = RGB_FX_N - 1;
+                    if (next >= RGB_FX_N) next = 1;
+                    z4s_set->set_rgb_mode = next;
+                    z4s_set->set_rgb_last = next;
+                    rgb_apply();
+                    settings_save();
+                    toast_set(ui_tr(RGB_FX_NAME[next]));
                     dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
                     return;
                 }
@@ -367,12 +392,13 @@ int nav(int dx, int dy)
 {
     NavState *z4s_nav = nav_state();
     SettingsState *z4s_set = settings_state();
+    UiPagesState *z4s_ui = ui_pages_state();
     /* 设置页左右切换：仅在未锁定滑条时拦截（锁定中 ←→ 是调值，不能被当成切焦点） */
     if (z4s_set->overlay && !z4s_set->setting_lock && dx != 0 && z4s_nav->nfocus > 0 && z4s_nav->focus_idx < z4s_nav->nfocus) {
         int a = z4s_nav->focus[z4s_nav->focus_idx].act;
-        if (dx < 0 && (a == 12 || a == 13 || a == 14 || a == 25 || a == 26 || a == 27 ||
-                       a == 28 || a == 29 || a == 30 || a == 31)) {
-            /* 右侧选项按左 → 回到当前分类标签（set_cat） */
+        if (dx < 0 && !z4s_ui->rgb_open && (a == 12 || a == 13 || a == 14 || a == 25 || a == 26 || a == 27 ||
+                       a == 28 || a == 29 || a == 30 || a == 31 || a == 32 || a == 34)) {
+            /* 右侧选项按左 → 回到当前分类标签（set_cat）；RGB 设置子页内不返回分类 */
             int t = focus_find(10, z4s_set->set_cat);
             if (t >= 0) {
                 z4s_nav->focus_idx = t;

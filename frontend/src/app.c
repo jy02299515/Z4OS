@@ -54,8 +54,8 @@ const EmuEnt EMUS[] = {
     { "Flycast",      "DC",   "/apps/emulators/dc-flycast/run.sh", "wayland" },
     { "Ymir",         "SS",   "/apps/emulators/saturn-ymir/run.sh", "wayland" },
 };
-const char *RGB_FX_NAME[4] = { "关", "彩虹流光", "呼吸", "静态" };
-const char *RGB_FX_KEY[4] = { "off", "rainbow", "breath", "static" };
+const char *RGB_FX_NAME[RGB_FX_N] = { "关", "彩虹流光", "呼吸", "静态" };
+const char *RGB_FX_KEY[RGB_FX_N] = { "off", "rainbow", "breath", "static" };
 const int STANDBY_MIN[5] = { 1, 5, 10, 30, 0 };
 const char *CPU_MODE_NAME[NCPU_MODE] = { "默认 1.8GHz", "高频 2.0GHz" };
 const char *GPU_DEV = "/sys/class/devfreq/ff320000.gpu";
@@ -466,7 +466,11 @@ int main(int argc, char **argv)
                 case SDLK_RIGHT: if (nav(1, 0)) sfx_move_play(); break;
                 case SDLK_RETURN: activate(); break;
                 case SDLK_ESCAPE: go_back(); break;
-                case SDLK_TAB: if (!z4s_ui->cardinit_open) { z4s_set->overlay = !z4s_set->overlay; dirty = 1; } break;
+                case SDLK_TAB: if (!z4s_ui->cardinit_open) {
+                    z4s_set->overlay = !z4s_set->overlay;
+                    if (!z4s_set->overlay) { z4s_ui->rgb_open = 0; z4s_ui->settings_focus_req = -1; z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1; }
+                    dirty = 1;
+                } break;
                 case SDLK_q: if (!z4s_ui->cardinit_open) { z4s_nav->tab = (z4s_nav->tab + NTABS - 1) % NTABS; tab_focus_sync(); dirty = 1; } break;
                 case SDLK_e: if (!z4s_ui->cardinit_open) { z4s_nav->tab = (z4s_nav->tab + 1) % NTABS; tab_focus_sync(); dirty = 1; } break;
                 case SDLK_y: if (!z4s_ui->cardinit_open) search_open_osk(); break;

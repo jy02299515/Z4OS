@@ -24,9 +24,12 @@ void draw_battery(int x, int cy, int w, int h, int pct, Uint32 col)
     if (filled < 0) filled = 0;
     if (filled > 4) filled = 4;
     int nkeys = z4s_ui->viewer_open ? 2 : 4;
+    /* 电池凸起(cap)在左；正常应从凸起侧先减：填充从平面侧(右)向凸起侧铺，
+     * 空电先空最靠近凸起的那一格（旧逻辑从左往右填，先空平面侧→方向反了）。 */
+    int first = nkeys - filled;
     for (int i = 0; i < nkeys; i++) {
         R q = { body.x + pad + i * (cell + gap), body.y + pad, cell, body.h - 2 * pad };
-        if (i < filled) rectv(q, col);
+        if (i >= first) rectv(q, col);
         else rectv_a(q, col, 70);
     }
 }

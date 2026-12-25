@@ -58,8 +58,9 @@ void render(void)
 
     {
         static int ltab = -99, lchip = -99, lgame = -99, lsearch = -99, lover = -99, lng = -99, lfav = -99;
-        static int lpower = -99;
+        static int lpower = -99, lrgb = -99;
         if (z4s_ui->power_open != lpower) { page_dirty = 1; lpower = z4s_ui->power_open; }
+        if (z4s_ui->rgb_open != lrgb) { page_dirty = 1; lrgb = z4s_ui->rgb_open; }
         if (z4s_nav->tab != ltab || z4s_nav->sel_chip != lchip || grid_fr() != lgame || z4s_ui->search_open != lsearch ||
             z4s_set->overlay != lover || z4s_lib->ngames != lng || fav_count() != lfav) {
             page_dirty = 1;
@@ -82,7 +83,7 @@ void render(void)
                 else if (z4s_nav->tab == 2) page_apps();
                 else if (z4s_nav->tab == 3) { page_emu(); if (z4s_core->core_open) page_coreopts(); }
                 else { page_other(); if (z4s_ui->about_open) page_about(); if (z4s_ui->sysinfo_open) page_sysinfo(); if (z4s_ui->dirs_open) page_dirs(); if (z4s_ui->input_test_open) page_input_test(); if (z4s_ui->files_open) page_files(); if (z4s_ui->viewer_open) page_viewer(); }
-                if (z4s_set->overlay) { focus_reset(); page_settings(); }
+                if (z4s_set->overlay) { focus_reset(); if (z4s_ui->rgb_open) page_rgb_settings(); else page_settings(); }
                 if (z4s_wifi->wifi_open) page_wifi();
             }
             if (_ra >= 0 && !nav_page_lock_get()) {
@@ -130,10 +131,12 @@ void render(void)
             else if (z4s_set->setting_lock_idx == 6) { la = 14; li = 0; }
             else if (z4s_set->setting_lock_idx == 7) { la = 30; li = 0; }
             else if (z4s_set->setting_lock_idx == SET_LOCK_AUDIO_OUT) { la = 29; li = 0; }
-            else if (z4s_set->setting_lock_idx == SET_LOCK_RGB_FX) { la = 28; li = 0; }
+            else if (z4s_set->setting_lock_idx == SET_LOCK_RGB_FX) { la = 35; li = 0; }
             else if (z4s_set->setting_lock_idx == SET_LOCK_WIFI) { la = 26; li = 0; }
             else if (z4s_set->setting_lock_idx == SET_LOCK_SSH) { la = 27; li = 0; }
             else if (z4s_set->setting_lock_idx == SET_LOCK_LANG) { la = 31; li = 0; }
+            else if (z4s_set->setting_lock_idx == SET_LOCK_SFX_ON) { la = 32; li = 0; }
+            else if (z4s_set->setting_lock_idx == SET_LOCK_RGB_POWER) { la = 28; li = 0; }
             int lt = focus_find(la, li);
             if (lt >= 0) {
                 R lr = z4s_nav->focus[lt].r;

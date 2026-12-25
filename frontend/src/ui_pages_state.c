@@ -13,6 +13,8 @@ UiPagesState *ui_pages_state(void)
         PS.dirs_n = -1;
         PS.rows_vis = 2;
         PS.power_arm = -1;
+        PS.rgb_focus_req = -1;
+        PS.settings_focus_req = -1;
     }
     return &PS;
 }

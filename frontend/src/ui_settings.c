@@ -54,6 +54,7 @@ void page_settings(void)
 {
     NavState *z4s_nav = nav_state();
     SettingsState *z4s_set = settings_state();
+    UiPagesState *z4s_ui = ui_pages_state();
     LibraryState *z4s_lib = library_state();
     WifiState *z4s_wifi = wifi_ctx();
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
@@ -99,6 +100,9 @@ void page_settings(void)
         setting_slider((R){ cx, p.y + px(66), cwid, px(46) }, ui_tr("音量"), z4s_set->set_volume, 100, 0, 12, 1);
         setting_row((R){ cx, p.y + px(136), cwid, px(42) }, ui_tr("音频输出"),
                     ui_tr(z4s_set->set_audio_out ? "单声道" : "立体声"), focus_is(29, 0), 29, 0);
+        /* 按键音效开关（模式1：A 进入/确认，←→ 开/关；关闭后 move/ok/back 全部静音） */
+        setting_row((R){ cx, p.y + px(190), cwid, px(42) }, ui_tr("按键音效"),
+                    ui_tr(z4s_set->set_sfx_on ? "开" : "关"), focus_is(32, 0), 32, 0);
     } else if (z4s_set->set_cat == 2) {
         if (SDL_GetTicks() - z4s_wifi->wifi_status_t > 3000) wifi_status_load();
         text(ui_tr("网络"), cx, p.y + px(58), 16, C_TXT);
@@ -130,13 +134,60 @@ void page_settings(void)
         text(gs, cx, p.y + px(112), 13, C_DIM);
         setting_row((R){ cx, p.y + px(150), cwid, px(42) }, ui_tr("CPU 模式"),
                     ui_tr(CPU_MODE_NAME[z4s_set->set_cpu_mode]), focus_is(14, 0), 14, 0);
+        /* RGB：系统页只留一个总开关；灯效/亮度收进「RGB 设置」子页（方便以后扩展效果） */
         setting_row((R){ cx, p.y + px(204), cwid, px(42) }, ui_tr("RGB 灯效"),
-                    ui_tr(RGB_FX_NAME[z4s_set->set_rgb_mode >= 0 && z4s_set->set_rgb_mode < 4 ? z4s_set->set_rgb_mode : 0]),
-                    focus_is(28, 0), 28, 0);
-        setting_slider((R){ cx, p.y + px(292), cwid, px(46) }, ui_tr("RGB 亮度"), z4s_set->set_rgb_bright, 100, 0, 30, 0);
+                    ui_tr(z4s_set->set_rgb_mode ? "开" : "关"), focus_is(28, 0), 28, 0);
+        setting_row((R){ cx, p.y + px(258), cwid, px(42) }, ui_tr("RGB 设置"),
+                    ui_tr(RGB_FX_NAME[z4s_set->set_rgb_mode >= 0 && z4s_set->set_rgb_mode < RGB_FX_N ? z4s_set->set_rgb_mode : 0]),
+                    focus_is(34, 0), 34, 0);
         /* 语言：模式1（act=31，action.c）：A 进入锁定 → ←→ 选语言 → A 确定保存并自动重启；B 取消不重启 */
-        setting_row((R){ cx, p.y + px(346), cwid, px(42) }, ui_tr("语言"),
+        setting_row((R){ cx, p.y + px(312), cwid, px(42) }, ui_tr("语言"),
                     lang_display(z4s_set->set_lang), focus_is(31, 0), 31, 0);
     }
     nav_set_first_focus_set((content_base < z4s_nav->nfocus) ? content_base : -1);
+    if (z4s_ui->settings_focus_req >= 0) {
+        /* 从 RGB 设置子页 B 返回：落到系统页的「RGB 设置」行（act34） */
+        int req = z4s_ui->settings_focus_req;
+        z4s_ui->settings_focus_req = -1;
+        int t = focus_find(req, 0);
+        if (t >= 0) { z4s_nav->focus_idx = t; nav_page_lock_set(1); }
+    }
+}
+
+
+/* RGB 设置子页（设置→系统→RGB 设置）：灯效选择 + 亮度；总开关在系统页。
+ * 灯效列表来自 RGB_FX_NAME[1..RGB_FX_N-1]：以后加效果只需扩数组/计数，页面与左右循环自动包含。 */
+void page_rgb_settings(void)
+{
+    NavState *z4s_nav = nav_state();
+    SettingsState *z4s_set = settings_state();
+    UiPagesState *z4s_ui = ui_pages_state();
+    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(ren, 0, 0, 0, 170);
+    SDL_Rect full = { 0, 0, P.w, P.h };
+    SDL_RenderFillRect(ren, &full);
+
+    int pw = px(660), ph = px(420);
+    R p = { (P.w - pw) / 2, (P.h - ph) / 2, pw, ph };
+    card(p, px(18), 0x151922);
+    card_border(p, px(18), C_LINE, 2);
+    text_b(ui_tr("RGB 设置"), p.x + px(28), p.y + px(18), 20, C_TXT);
+
+    int cx = p.x + px(250);
+    int cwid = p.w - px(300);
+    int cur = z4s_set->set_rgb_mode ? z4s_set->set_rgb_mode : z4s_set->set_rgb_last;
+    if (cur < 1 || cur >= RGB_FX_N) cur = 1;
+    setting_row((R){ cx, p.y + px(96), cwid, px(42) }, ui_tr("RGB 灯效"),
+                ui_tr(RGB_FX_NAME[cur]), focus_is(35, 0), 35, 0);
+    setting_slider((R){ cx, p.y + px(160), cwid, px(46) }, ui_tr("RGB 亮度"),
+                   z4s_set->set_rgb_bright, 100, 0, 30, 0);
+    const char *hint = ui_tr("B 返回");
+    text_cy(hint, p.x + pw - px(28) - text_w(hint, 13), p.y + p.h - px(24), 13, C_DIM);
+
+    int rf = z4s_ui->rgb_focus_req;
+    if (rf >= 0) {
+        z4s_ui->rgb_focus_req = -1;
+        if (rf < z4s_nav->nfocus) { z4s_nav->focus_idx = rf; nav_page_lock_set(1); }
+    }
+    nav_set_first_focus_set(0);
 }

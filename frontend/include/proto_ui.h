@@ -72,6 +72,7 @@ void page_search(void);
 void search_open_osk(void);
 void search_apply(const char *s);
 void page_settings(void);
+void page_rgb_settings(void);   /* 设置→系统→RGB 设置 子页（灯效+亮度） */
 void page_sysinfo(void);
 void page_wifi(void);
 void setting_slider(R area, const char *label, int value, int max, int focused, int act, int idx);

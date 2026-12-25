@@ -47,7 +47,7 @@ void sfx_play(int id, Uint32 dedupe_ms)
 {
     SettingsState *z4s_set = settings_state();
     static Uint32 last_ms[SFX_N];
-    if (!sfx_ready || z4s_set->set_volume <= 0) return;
+    if (!sfx_ready || z4s_set->set_volume <= 0 || !z4s_set->set_sfx_on) return;   /* 设置→声音→按键音效 关闭则全静音 */
     if (id < 0 || id >= SFX_N || !sfx_buf[id] || !sfx_len[id]) return;
     Uint32 now = SDL_GetTicks();
     if (now - last_ms[id] < dedupe_ms) return;

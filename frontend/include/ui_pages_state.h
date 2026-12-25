@@ -27,6 +27,8 @@ typedef struct {
     int  rows_vis;                            /* 网格可见行数（原 g_rows_vis，初值 2） */
     int  power_open, power_arm, want_power_cancel;  /* 电源菜单状态 */
     int  cardinit_open, cardinit_sel;        /* 新 TF 卡确认框（2026-12-24）：sel 0=创建 1=不用 */
+    int  rgb_open, rgb_focus_req;            /* RGB 设置子页；rgb_focus_req 打开时先落到第0行 */
+    int  settings_focus_req;                 /* 从 RGB 子页返回时聚焦的设置行 act（-1=无） */
     char search_str[32];
     int  search_open;
     int  nidx;

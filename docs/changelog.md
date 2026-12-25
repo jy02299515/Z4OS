@@ -1209,6 +1209,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.8 之后，2026-12-26）— 电池方向 + 按键音效开关 + RGB 总开关/RGB 设置子页
+
+- **电池图标方向**：`hud.c draw_battery` cap在左，旧`i<filled`从左(凸起侧)填→空平面侧；改`first=nkeys-filled`，填充从右/平面侧向凸起侧铺，空电先空凸起侧。NGP 21%实机旧UI亮左格、新UI亮最右格；截图b3-ngp-battery-{before,after}.png。
+- **按键音效开关**：SettingsState加`set_sfx_on`默认1（旧settings缺省1）；settings.c load/save `sfx_on`；`sfx.c::sfx_play`加`!set_sfx_on`全静音门控；Sound页新增`按键音效 开/关` act32，模式1（A锁→←→→A确认，SET_LOCK_SFX_ON=13，render映射32）；AIS实测sfx_on1→0→1、pid不变、落盘（未耳听实际出声）。i18n +`按键音效=Key Sounds`。
+- **RGB总开关+设置子页**：系统页只留 `RGB 灯效 开/关` 总开关(act28, SET_LOCK_RGB_POWER=14)+`RGB 设置`入口(act34，值当前效果)+CPU/语言；删除系统页RGB亮度滑条。新增`page_rgb_settings`：`RGB 灯效`(act35, lock9)仅循环非关效果1..RGB_FX_N-1（彩虹/呼吸/静态；选效果即开启并记set_rgb_last）+`RGB 亮度`(act30, lock7,0..100)。新 settings/state字段`set_rgb_last/rgb_last`持久化（旧settings/static缺省1=彩虹）；旧`set_rgb_mode`仍0=关/1彩虹/2呼吸/3静态；RGB_FX_N=4可扩展，未新增效果。nav锁定块：总开关关→记last/mode0，开→恢复last；子页灯效循环并即时rgb_apply/save；总开关也save。go_back B先退出子页并`settings_focus_req=34`回系统页聚焦RGB设置；Tab关浮层清rgb_open/settings_focus_req/setting_lock。UiPagesState加`rgb_open/rgb_focus_req/settings_focus_req`（初始化-1）；render在overlay且rgb_open时画page_rgb_settings并加rgb_open变化page_dirty；映射 lock9→act35,13→32,14→28,7→30、act35/34等导航边界含32/34；proto_ui/z4os声明与`RGB_FX_N`数组长度同步。
+- **验证/部署**：新UI **b63f2856e519bbafe1c30d6cf206ada6 /505,928B**；ui.en-US **2246083023a40bc083fe782102db54a9 /11,494B /253条**（+按键音效/RGB 设置）；apps=build-dev/catalog；备份.bak.pre-batch3(UI f30dc730/旧catalog)。host/cross0warnings、make test+SAN、独立Docker tests/check-private/preflight/diff check/sync29全过；253条占位符0 mismatch。AIS/NGP均部署UI+catalog；AIS ui4658/NGP ui4566 Home、mount0/vtcon1=0/dropins0；AIS用户自测设置保留(gamma104/88/80,standby2,cpu高频,audio0,rgb0,bright100,last1,sfx_on1,zh)；NGP原值保留(audio1等，新字段默认last1/sfx_on1)；备份.bak.pre-batch3。AIS实测：电池21%亮最右格；sfx_on落盘1→0→1 pid4050不变；RGB子页进入→灯效右=呼吸rgb_fx2→确认→亮度左=95→确认→B回系统页焦点RGB设置→总开关关rgb_fx0/rgb_last2→开恢复2→恢复rgb_fx0,last1,bright100；pid3119不变。未耳听音效实际出声；RGB实际灯光效果/亮度等系统侧按机型后续适配；未逐一其它设置项回归。
+- **状态**：基于d394638（post-v0.3.8），15 tracked M + changelog；未bump/未tag/未发布；是否v0.3.9由用户定；v0.3.8 tag/assets未动，XF未动。记录 Z4OS-电池-按键音效-RGB设置-20261226.md。
+
 ### 未发布（v0.3.8 之后，2026-12-26）— Gamma 滑条按 max 归一填充（数值仍显示%）
 
 - 用户拍板：gamma 滑条按 **150 为满格、轨道长度不变**，数值仍显示 `%`（150% 方便判断）。
