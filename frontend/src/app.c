@@ -256,6 +256,7 @@ int main(int argc, char **argv)
         }
     }
     scan_softs();     /* 启动即扫（卡已挂载），避免懒加载时按未挂载状态定死 */
+    return_focus_restore();   /* 同一次开机从游戏/应用返回→恢复进入前焦点；冷启动/重启无快照→首页第一项 */
     if (getenv("Z4OS_WARM_COVERS")) warm_covers();
     sfx_init();
     pad_open();

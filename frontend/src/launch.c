@@ -47,6 +47,7 @@ void launch_game(int idx)
             close(fd2); chmod(tmp2, 0755); rename(tmp2, "/data/config/launch.sh");
         }
         if (access(g->rom, X_OK) != 0) { toast_set(ui_tr("启动脚本不可执行")); return; }
+        return_focus_save();
         recent_push(g->rom);
         session_save();
         cpu_boost_for_game();
@@ -80,6 +81,7 @@ void launch_game(int idx)
         toast_set(ui_tr("该平台模拟器未安装（launch.sh 已写好）"));
         return;
     }
+    return_focus_save();
     recent_push(g->rom);    /* 记录"最近游玩" */
     session_save();
     cpu_boost_for_game();   /* 游戏期间 CPU governor 拉满 */

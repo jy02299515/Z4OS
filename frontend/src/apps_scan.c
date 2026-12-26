@@ -332,6 +332,7 @@ void launch_script_as(const char *script, const char *needs, const char *id, con
         if (write(fd, sh, strlen(sh)) < 0) {}
         close(fd); chmod(tmp, 0755); rename(tmp, "/data/config/launch.sh");
     }
+    return_focus_save();
     session_save();
     cpu_boost_for_game();
     gpu_ddr_boost();

@@ -90,6 +90,7 @@ void render(void)
                 int _t = focus_find(_ra, _ri);
                 if (_t >= 0) z4s_nav->focus_idx = _t;
             }
+            return_focus_apply();   /* 从游戏/应用返回：本页渲染后按 act+idx 恢复进入前焦点 */
             SDL_SetRenderTarget(ren, NULL);
             SDL_SetTextureBlendMode(page_tex, SDL_BLENDMODE_BLEND);
             page_dirty = 0;

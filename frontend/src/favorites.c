@@ -114,7 +114,8 @@ int sys_count(int i)
 
 int chip_ok(int i)
 {
-    return i == 0 || sys_count(i) > 0;
+    /* 负值/越界一律不合法（旧实现 i<=0 会让 sys_count 返回 ngames、ROMSYS[i] 越界） */
+    return i == 0 || (i > 0 && i < NSYS && sys_count(i) > 0);
 }
 
 
@@ -123,7 +124,8 @@ void refilter(void)
     NavState *z4s_nav = nav_state();
     UiPagesState *z4s_ui = ui_pages_state();
     LibraryState *z4s_lib = library_state();
-    if (!chip_ok(z4s_nav->sel_chip)) z4s_nav->sel_chip = 0;      /* 当前分类空了就回"全部" */
+    if (z4s_nav->sel_chip < 0 || z4s_nav->sel_chip >= NSYS || !chip_ok(z4s_nav->sel_chip))
+        z4s_nav->sel_chip = 0;      /* 当前分类非法/空了就回"全部" */
     z4s_lib->nfilt = 0;
     const char *want = (z4s_nav->sel_chip == 0) ? "" : ROMSYS[z4s_nav->sel_chip];
     for (int i = 0; i < z4s_lib->ngames; i++) {
@@ -147,6 +149,8 @@ void build_index(void)
     UiPagesState *z4s_ui = ui_pages_state();
     LibraryState *z4s_lib = library_state();
     z4s_ui->nidx = 0;
+    if (z4s_nav->sel_chip < 0 || z4s_nav->sel_chip >= NSYS || !chip_ok(z4s_nav->sel_chip))
+        z4s_nav->sel_chip = 0;
     const char *want = (z4s_nav->sel_chip == 0) ? "" : ROMSYS[z4s_nav->sel_chip];
     for (int i = 0; i < z4s_lib->ngames && z4s_ui->nidx < 23; i++) {
         if (want[0] && strcasecmp(z4s_lib->games[i].sys, want) != 0) continue;

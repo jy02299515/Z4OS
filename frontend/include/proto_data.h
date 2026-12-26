@@ -66,6 +66,10 @@ void scan_softs(void);
 void scan_sys_dir(const char *dir, const char *sys, int depth);
 void session_load(void);
 void session_save(void);
+/* 退出游戏/应用后回进入前焦点（同一次 boot 的 return_focus 快照；见 src/return_focus.c） */
+void return_focus_save(void);
+void return_focus_restore(void);
+int  return_focus_apply(void);
 void soft_add(const char *label, const char *sub, const char *script, const char *needs);
 void sysfs_write_str(const char *path, const char *val);
 void xml_tag(const char *s, const char *end, const char *tag, char *out, int n);

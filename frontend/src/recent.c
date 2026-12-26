@@ -72,7 +72,8 @@ void session_save(void)
 void session_load(void)
 {
     NavState *z4s_nav = nav_state();
-    /* 2026-12-26: 前端每次启动固定回首页第一个焦点（不再恢复上次会话的 tab/focus/game）。
+    /* 2026-12-26: 冷启动/重启前端固定回首页第一个焦点（不再恢复上次会话的 tab/focus/game）。
+     * 例外：从游戏/应用退出返回 UI 时，由 return_focus_restore() 在同一次 boot 内恢复进入前焦点（return_focus.c）。
      * 之前 session.json 恢复旧 tab/focus/sel_game 会造成重启后焦点停在旧状态/错位、卡顿；
      * 同时清空各页选中项/滚动/翻转/请求，保证首页第一项与后续导航从干净状态开始。
      * （session_save 保留写盘兼容；加载端不再读取。） */

@@ -1209,6 +1209,16 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.8 之后，2026-12-26）— 退出游戏/应用恢复进入前焦点 + 其他页 16 槽占位
+
+- **需求**：保留关机/重启回首页第一项；新增退出游戏/应用回到进入前焦点；其他页预留更多槽位（不显示）便于以后扩展。
+- **新 `frontend/src/return_focus.c`**（base 6cefbd6，10路径=9M+新文件）：`return_focus_save()` 在外部启动前写 `/data/config/return_focus.txt`（tmp+rename）：boot=/proc/sys/kernel/random/boot_id（兜底 /proc/stat btime）、tab、焦点身份act/idx、sel_game/sel_chip/sel_emu/sel_tile/sel_core、grid_first、fav_page、soft_top/emu_top、search；无有效焦点不写并删旧。`return_focus_restore()` 在 app.c `scan_library()+scan_softs()` 之后读快照并一次性删除；boot不符/缺失/损坏/字段非法→忽略→保持session_load首页第一；同boot→恢复tab/选中/搜索/滚动/收藏页，refilter()并登记 pending act/idx。`return_focus_apply()` 在 render.c 页面渲染完focus[]后按act+idx身份落位（不按旧focus_idx，recent_push重排不影响Home的act7 idx因为它是games[]全局下标）并page lock。
+- **接线**：launch.c launch_game 两个出口（Ports/普通）启动前 save；apps_scan.c launch_script_as（软件/模拟器快捷方式/eMMC）save；app.c扫描后restore；render.c渲染后apply；proto_data.h三原型；recent.c注释冷启动仍session_load；action.c注释。语义：同一次开机从游戏/应用退出→快照恢复进入前页/筛选/搜索/滚动/焦点，一次性；冷启动/关机重启/普通重启前端/语言重启无快照→首页第一；无有效焦点/损坏→首页。
+- **损坏快照加固（review退回后加）**：初始版只校验tab/act/idx，sel_chip=-5会被chip_ok误判后ROMSYS[-5]越界→已在assign前整份校验：tab 0..NTABS-1/act>=0/idx>=0；sel_chip 0..NSYS-1；sel_emu 0..NEMUS+core_n-1（core_n=n_copt_sys>0?min(n_copt_sys,32):32，上限38）；sel_tile 0..max(nsofts,1)-1；sel_core 0..31；grid_first 0..max(ceil(ngames/grid_cols()),1)-1；fav_page 0..FAV_PAGES-1；soft_top/emu_top按行数上限；任一非法日志字段+值→删快照return不assign。`favorites.c`双保险：chip_ok(i)=i==0||(i>0&&i<NSYS&&sys_count(i)>0)，refilter/build_index取ROMSYS前同样guard；负/越界→0。日志 `返回焦点快照字段非法（sel_chip=-5）→忽略（回首页第一项）`。
+- **其他页**：ui_other.c `OTHER_SLOTS 16`（4×4），0..5现6入口，6..15 `{NULL,NULL}` 占位；循环遇空标题 continue→不渲染/不reg/不聚焦，外观仍6入口。以后填槽+action case19分支，不用重排。
+- **验证**：UI **26af914458364ea9ee751ed20d438c2b/510,824B**（old edc2954e作废；备份.bak.pre-rfvalidate=/old edc2954e，.bak.pre-retfocus=1ea4d88a）；catalog8d749273不变259条；z4run fa26fc4b/launch84b9a024未变。host/cross0warn、test+SAN、Docker tests/check-private/preflight/diff check/sync29全过。AIS真机：Home第二格1941启动后退出，recent变1941|啪嗒砰但焦点仍在1941（按act+idx身份，非旧index1）；移到啪嗒砰后systemctl restart→首页第一1941；伪boot=deadbeef-bad→忽略删快照回第一；游戏页FC筛选下1个super-mario启动/退出→仍游戏页、FC高亮、焦点super-mario，截图hash同69e35d…；加固后合法快照Grid滚动grid_first=1：测试游戏火枪英雄（act7 idx9 sel_game9 grid_first1）退出→同页第二行/同视口，日志落位focus_idx15；截图rfv-ais-valid-before/after（时钟差使hash不同）。**17/17损坏快照矩阵**（sel_chip=-5/24,sel_emu38,sel_tile999999,sel_core-1/32,grid_first-1/999999,fav_page-1/4,soft_top-1/999999,emu_top-1/999999,tab9,act-1,idx-1）逐一重启均`字段非法→忽略`+快照删除+Home第一；截图rfv-ais-home-after-invalid.png。其他页占位不显示不聚焦（rf-ais-tab4.png）。**未单独真机验证PortMaster等其它外部应用路径**（与游戏共用同一函数；launch_script_as已接线）。
+- **部署/状态**：AIS/NGP已部署26af9144；AIS ui27415/NGP ui11389 Home；mount0/vtcon1=0/dropins0；AIS static60/ff0000（static无rgb进程正常）、NGP rgb4444 breath20/ff0000 running:true；AIS recent_top火枪英雄焦点第一格；无快照。备份.bak.pre-rfvalidate=edc2954e、.bak.pre-retfocus=1ea4d88a。记录Z4OS-退出返回焦点-其他页占位-20261226.md已追加加固章节。未bump/未tag/未发布；v0.3.8 tag/assets未动，XF未动；0.3.9等用户。
+
 ### 未发布（v0.3.8 之后，2026-12-26）— AIS RGB 亮度三档按机型显示（系统 v97）
 
 - 系统 v97（rootfs d18ddf39…/z4os-rgb 899fcf92…）：AIS MCU 亮度只有3档（0-33暗/34-66中/67-100亮），接口仍0-100/status返回原值；建议前端AIS显示3档且**不隐藏**，NGP保留0-100%。

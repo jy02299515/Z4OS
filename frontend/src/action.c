@@ -174,7 +174,8 @@ void activate(void)
         page_dirty = 1; dirty = 1;
         break;
     case 19:
-        /* 其他页：0 系统信息 / 1 目录帮助 / 2 按键测试 / 3 关于 / 4 文件管理 / 5 eMMC 工具（2026-12-24 系统内入口） */
+        /* 其他页：0 系统信息 / 1 目录帮助 / 2 按键测试 / 3 关于 / 4 文件管理 / 5 eMMC 工具；
+         * 6..15 为 ui_other.c 预留占位（不显示、不注册焦点）；以后加功能在此加分支。 */
         if (f.idx == 0) { z4s_ui->sysinfo_open = 1; page_dirty = 1; dirty = 1; }
         else if (f.idx == 1) { z4s_ui->dirs_open = 1; z4s_ui->dirs_top = 0; page_dirty = 1; dirty = 1; }
         else if (f.idx == 2) { input_pad_reset(); z4s_ui->input_test_open = 1; page_dirty = 1; dirty = 1; }
