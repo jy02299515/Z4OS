@@ -8,8 +8,8 @@
 面向 **RK3562** 掌机的轻量开源 Linux 系统，基于**极简 Sway/Wayland 会话**：系统镜像 + 手柄优先前端 + libretro 宿主 + 设备脚本。
 A lightweight open-source Linux handheld system for **RK3562** devices built around a **minimal Sway/Wayland session**: image, gamepad-first frontend, libretro host and device scripts.
 
-> **最新发布 / Latest：[v0.3.9](https://github.com/jy02299515/Z4OS/releases/tag/v0.3.9)**（2026-12-26）
-> [发布说明 / Release notes](docs/release-notes-v0.3.9-short.md) · [更新日志 / Changelog](docs/changelog.md) · [全部发布 / Releases](https://github.com/jy02299515/Z4OS/releases)
+> **最新发布 / Latest：[v0.4.0](https://github.com/jy02299515/Z4OS/releases/tag/v0.4.0)**（2026-12-27）
+> [发布说明 / Release notes](docs/release-notes-v0.4.0-short.md) · [更新日志 / Changelog](docs/changelog.md) · [全部发布 / Releases](https://github.com/jy02299515/Z4OS/releases)
 
 ![Home](docs/images/home.png)
 ![Games](docs/images/games.png)
@@ -20,39 +20,25 @@ A lightweight open-source Linux handheld system for **RK3562** devices built aro
 
 ## 中文
 
+
 ### 支持状态
 
-| 机型 | 屏幕 | v0.3.9 |
+| 机型 | 屏幕 | v0.4.0 |
 |---|---|---|
 | **Pocket AIS** | 1024×768 | ✅ 已真机验证/部署 |
 | **NGP45H** | 1024×768 | ✅ 已真机验证/部署 |
-| **XF55H**（工程机） | 1280×720，旋转 90° | ⏸ 暂缓逐版验证；v0.3.9 未推送、未验证，**勿按本版指南刷 XF55H** |
+| **XF55H**（工程机） | 1280×720，旋转 90° | ⏸ 暂缓逐版验证；v0.4.0 未推送、未验证，**勿按本版指南刷 XF55H** |
 
-### v0.3.9 亮点
+### v0.4.0 亮点
 
-- **轻量极简 Sway/Wayland 会话（核心亮点）**：不做厚重桌面、不依赖 Electron；只运行裁剪后的 Sway kiosk 会话，五页手柄优先前端（首页/游戏/软件/模拟器/其他）、z4run、独立模拟器与常驻 OSD 都是同一会话内客户端。KMSDRM 仍保留为可选回退。
-- **同 Sway 会话流转**：进入游戏/应用不再重建合成器，消除约 0.85s 的 Sway 重建空窗，退出回 UI 仍在同一会话。
-- **英文界面 / OSD / eMMC 工具**：语言可切换并在确认后自动重启前端；英文 OSD（Sway 常驻层 + KMS z4run PNG + 内嵌音量兜底）；eMMC 工具 310 条英文；英文核心项直接显示原文。
-- **RGB 设置**：系统页总开关 + 设置子页（亮度 / 效果：彩虹流光·呼吸·常亮 / 颜色）；9 个预设色、彩虹流光时颜色锁定。AIS 按机型显示 `暗/中/亮` 三档；NGP45H 保留 0–100% 真彩亮度。实际灯光颜色已由用户验收。
-- **FBNeo 竖屏模式真正生效**：z4run 实现 `SET_ROTATION`，修复 coreopts 传递与 env 缓存；公共 `launch.sh` 把 `/data/config/coreopts/<SYS>.conf` 传给 z4run。现在所有 libretro 核心选项才会真正应用（启动前生效）。
-- **退出游戏/应用恢复进入前焦点**：同一次开机的快照按 `act+idx` 身份恢复页面、筛选、滚动与焦点；冷启动/关机重启仍回首页第一项；损坏/非法快照会被整份忽略并删除。
-- **内置 eMMC 工具**：写入系统 / 备份原 eMMC / 还原；AIS 写入与冷启动已实测，操作前请备份。**Moonlight** 按机型配置派生；**ARMSX2（PS2）** 大屏/全屏/手柄三组设置自动固化（实际游戏启动效果仍待用户确认）。
-- **日常体验**：电源菜单“重启前端”、语言确认自动重启、设置页统一模式1、Gamma 滑条 150 满格、电池方向/空隙修正、按键音效开关、其他页 16 槽预留。
+- **轻量极简 Sway/Wayland 会话（核心亮点）**：不做厚重桌面、不依赖 Electron；只运行裁剪后的 Sway kiosk 会话，五页手柄优先前端（首页/游戏/软件/模拟器/其他）、z4run、独立模拟器与常驻 OSD 都是同一会话内客户端；KMSDRM 仍可选回退。v0.3.9 起的语言自动重启、设置模式1、RGB 三颜色/AIS三档亮度、返回焦点等全部保留。
+- **多碟 `.m3u` + 手动换盘**：扫描归并 m3u 并隐藏被引用分盘；z4run 接 libretro Disk Control，**SELECT+R1 下一张 / SELECT+L1 上一张**；AIS RE2 A↔B 实测。当前不自动换盘；多轨 cue 独立 TrackNN.bin、嵌套 m3u 目录未处理。
+- **FBNeo CPU 速度 / GB·GBC 长选项列表**：修复 FBNeo CPU 速度在88%后截断回绕；选项容量扩至约104项/560值长调色板，FBNeo 150%、GB 宝可梦红长调色板实测；修改核心选项后需重启游戏生效。
+- **gamelist 自动补全 + 封面换新自动失效**：每个核心扫描后只追加缺失条目（已有中文名/图片/注释保留，删除 ROM 不自动删旧条，改名不覆盖）；同名换封面因 mtime+size 参与缓存键自动重建，无需手清缓存，需重开/重启 UI 生效。
+- **充电/摇杆硬件体验**：充电顶栏电池内蓝色横向闪电（非充电仍四格）；前端与系统三脚本按 **`current_now` 符号**判充电（stale status/ac 不再带偏）；AIS 摇杆统一 **216/1800≈12% scaled radial 死区**，对齐 NGP driver。
+- **风扇独立设置（AIS only）**：设置左侧新增“风扇”分类（NGP/XF `present:false` 隐藏，NGP 真机已验）；模式自动/关闭/手动、仅手动显示转速条，**50–100%**（50空条/100满条，轨道不变）→ PWM 100–200；系统 v100 启用 pwm-fan 驱动、开机不冲满转、AIS DTS 最高档255→200、`z4os-fan` 接口/服务/持久化。
+- **设备支持**：AIS `.203` 与 NGP `.156` 均部署最终 UI 0.4.0/clean v100 并真机验证；**XF55H 继续暂缓，勿刷**。
 
-### 下载与刷写
-
-最新 **v0.3.9** Release 包含（每个二进制均有 `.sha256` 与 `.manifest.txt`）：
-
-| 资产 | 大小 | 说明 |
-|---|---:|---|
-| `z4os-apps-v0.3.9.tar.zst` | 422,182,400 B | 设备 `/apps` 全量载荷（4,040 成员，GNU tar + zstd） |
-| `z4os-20261226-v98.img.zst` | 304,278,235 B | 通用 clean v98 整卡镜像（zstd 压缩的 raw，写入前解压） |
-
-- **完整 SHA-256、刷写步骤、已知限制**：见 [v0.3.9 发布说明](docs/release-notes-v0.3.9-short.md)。
-- **⚠ 整卡镜像会清空整张卡**（`/data`、`/apps`）；先备份存档、设置、WiFi、Moonlight address、PS2 PCSX2.ini、coreopts。`boot` 只有 `wpa.conf.example`，WiFi 凭据需自行提供。
-- 刷后 `/apps` 为空：在 PC/WSL 用 `zstd -dc z4os-apps-v0.3.9.tar.zst | tar -xpf - -C <设备根挂载点>` 解包。设备端 BusyBox tar 不支持 zstd。
-- 机型用 `/boot/dtbselect`（或 Windows `dtbselect.exe`）选择；默认 `z4os-pocket-ais`。**XF55H 工程机本版暂缓验证，勿刷。**
-- `main` 自 2026-12-23 起只跟踪源码/文档/许可；v0.3.5 起二进制载荷放在 Release。旧版本（v0.3.8 及更早）的 tag/归档/资产保持原样；见 [仓库迁移说明](docs/repository-migration.md)。
 
 ### 开发
 
@@ -90,11 +76,11 @@ A lightweight open-source Linux handheld system for **RK3562** devices built aro
 
 Z4OS is a lightweight open-source Linux handheld system for **RK3562** devices built around a **minimal Sway/Wayland session**: a gamepad-first five-tab frontend, a minimal libretro host (`z4run`), device scripts and reproducible source/build tooling. KMSDRM remains available as an optional fallback.
 
-**Status (v0.3.9):** validated and deployed on **Pocket AIS** and **NGP45H** (1024×768). **XF55H** is an engineering unit and is **deferred** from per-release validation; v0.3.9 was not pushed to or validated on XF55H — do not flash it with this release's guide.
+**Status (v0.4.0):** validated and deployed on **Pocket AIS** and **NGP45H** (1024×768). **XF55H** is an engineering unit and is **deferred** from per-release validation; v0.4.0 was not pushed to or validated on XF55H — do not flash it with this release's guide.
 
-**Highlights:** lightweight minimal Sway/Wayland session (no heavy desktop or Electron; UI, z4run, emulators and OSD live in the same session; KMSDRM optional fallback); same-Sway game/app transition (removes the ~0.85s compositor-rebuild gap and returns to the same session); full English UI/OSD/eMMC tooling with language-confirm auto-restart; RGB sections (brightness / rainbow·breath·steady / 9 colors, color locked in rainbow), AIS three-level brightness vs NGP 0–100%; FBNeo `SET_ROTATION` and working libretro core-option pass-through/env cache; same-boot return to previous focus/filter/scroll with validated one-shot snapshots; eMMC tool, Moonlight per-model config, ARMSX2 settings; power-menu “Restart frontend”, unified setting mode1, gamma slider normalization, battery/SFX fixes and other-page 16-slot placeholders.
+**Highlights:** minimal Sway/Wayland same-session architecture (UI, z4run, emulators, OSD in one session; KMSDRM optional), carrying v0.3.9's focus/language/settings-mode1, RGB sections + AIS three-level brightness and eMMC tooling; **multi-disc `.m3u` merge + libretro Disk Control** (SELECT+R1 next / SELECT+L1 previous; RE2 A↔B verified; manual one-key swap only; multi-track standalone TrackNN.bin and nested m3u dirs unsupported); **FBNeo CPU speed / long GB·GBC option lists** fixed/enlarged (CPU up to150/200% tested, TWB64 palettes); **automatic gamelist completion** (append missing only, preserve names/images/order, delete-ROM entries retained, `Z4OS_GAMELIST_AUTO=0` disables); **cover cache key includes mtime+size** (same-name replacement no manual cleanup; reopen UI for decoded textures); **blue charging lightning** + frontend/system `current_now` sign charging criterion; **AIS 216/1800≈12% joystick deadzone** aligned with NGP; **AIS-only Fan settings category + system v100 pwm-fan driver/interface** (auto/off/manual, manual slider50–100%→PWM100–200, persistent, boot without full-speed blip, DTS max255→200). Final UI `fe3db5b3…`/523,560B.
 
-**Downloads (v0.3.9):** from the [GitHub Release](https://github.com/jy02299515/Z4OS/releases/tag/v0.3.9) — `z4os-apps-v0.3.9.tar.zst` (422,182,400B, complete `/apps`) and `z4os-20261226-v98.img.zst` (304,278,235B, generic clean v98 full-card image, zstd-compressed raw). Each has `.sha256` / `.manifest.txt`; full hashes, flashing steps and known limitations are in the [release notes](docs/release-notes-v0.3.9-short.md). A full-card image erases the card; back up first. The boot partition ships only `wpa.conf.example`; WiFi credentials are not included. Extract `/apps` on PC/WSL with `zstd -dc z4os-apps-v0.3.9.tar.zst | tar -xpf - -C <mounted-root>`.
+**Downloads (v0.4.0):** from the [GitHub Release](https://github.com/jy02299515/Z4OS/releases/tag/v0.4.0) — `z4os-apps-v0.4.0.tar.zst` (422,243,380B, complete `/apps`) and `z4os-20261226-v100.img.zst` (304,393,865B, generic clean v100 full-card image, zstd-compressed raw). Each has `.sha256` / `.manifest.txt`; full hashes, flashing steps and known limitations are in the [release notes](docs/release-notes-v0.4.0-short.md). A full-card image erases the card; back up first. The boot partition ships only `wpa.conf.example`; WiFi credentials are not included. Extract `/apps` on PC/WSL with `zstd -dc z4os-apps-v0.4.0.tar.zst | tar -xpf - -C <mounted-root>`.
 
 **Develop:** run `./docker/dev/run.sh` (Docker only; host build, unit tests and ASan/UBSan). Cross-build, deploy and device tests are documented in [docs/build-and-deploy.md](docs/build-and-deploy.md); contributions: [CONTRIBUTING.md](CONTRIBUTING.md). **Docs:** [architecture](docs/architecture.md), [display stack](docs/display-stack.md), [UI spec](docs/ui-spec.md), [z4run](docs/z4run.md), [changelog](docs/changelog.md), [roadmap](docs/roadmap.md), [release tooling](tools/release/README.md).
 

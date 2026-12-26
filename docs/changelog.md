@@ -1209,19 +1209,28 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
-### 未发布（v0.3.9 之后，2026-12-26）— 风扇手动转速范围收窄为 50%–100%（滑条量程重映射）
+## v0.4.0（2026-12-27）— 多碟换盘 + gamelist 自动补全 + 充电/风扇硬件体验完善
+
+- **多碟/核心选项**：多碟 `.m3u` 归并扫描/隐藏分盘；z4run 接 libretro Disk Control，SELECT+R1下一张/SELECT+L1上一张、RE2 实测A↔B；PCSX无自动盘末信号，当前一键换盘。FBNeo CPU速度/GB/GBC超长调色板值列表截断修复（Copt.vals3200/line4096/tmp3200/items1024）；热键独立状态不注入L3/R3。
+- **游戏库/本地化**：每个核心扫描后自动补全gamelist（只追加缺失条目，不改已有名称/图片/注释；删除ROM不自动删条；改名保留；超大库首次生成有线性去重限制）；同名更换封面因 mtime+size 参与缓存键自动失效重建（需重开UI，无需清缓存）。
+- **充电/电源**：顶栏充电时电池内蓝色横向闪电（非充电四格不变）；前端/系统三脚本统一 current_now>0充/<0不充/=0或缺回退status，不再依赖 stale ac/online；系统 v93 电源防回弹/电量计哨兵延续。
+- **摇杆死区**：AIS z4os-inputnorm 加216/1800≈12% scaled radial，对齐NGP driver；成对XY/RXRY、clamp±1800、仅输出变化；NGP不变。
+- **风扇**：设置左侧独立“风扇”分类（仅AIS present:true；NGP/XF隐藏）；模式auto/off/manual、仅manual显示转速条，范围50–100%、PWM100–200（50%空条/100%满条）；系统v100启用CONFIG_SENSORS_PWM_FAN、pwm-fan热管理只在auto驱动/manual/off不被覆盖/probe默认auto+PWM0；AIS DTS冷却最高255→200；z4os-fan状态/模式/持久化/systemd服务；AIS/NGP真机验证。
+- **验证/限制**：AIS/NGP真机按键/UI/RGB/充电/风扇验证；host/cross/test/SAN、Docker tests/check-private/preflight。NGP无风扇 classify隐藏真机验证；XF55H仍暂缓未动；v0.3.9及更早tag/assets未动。详见 docs/release-notes-v0.4.0-short.md。
+
+### v0.4.0 内容明细（2026-12-26）— 风扇手动转速范围收窄为 50%–100%（滑条量程重映射）
 
 - 用户要求风扇转速条只给50–100%、轨道长度不变。5前端M（base6b38d59）：`proto_ui.h` setting_slider原型增`min`；ui_settings.c `setting_slider(value,min,max)`填充改为`(value-min)/(max-min)`（min<0→0；max<=0→100；max<=min→min+1防除零），风扇min50/max100→50%空条左端/75%半条/100%满条，轨道位置长度不变、显示实际50..100%；其他滑条全部min0保持原映射（亮度0–100、gamma0–150 100仍2/3、音量0–100、RGB亮度0–100）。nav.c风扇步进下限50（PWM=pct*2→100..200；>100夹100，同值不写）；settings.c fan_load/fan_mode_apply clamp50..100，旧manual pwm<100按50%显示（不改只读状态）；settings_state.h注释50..100。系统侧 z4os-fan 无需改（仍接受0–200，UI只发100–200）。
 - 验证/部署：UI **1c2012db5d09943cb59ae8548f07a88a/523,560B**；catalog729a5fba/266、z4run777f4542/190608B不变；host/cross0warn、make test、Docker tests/check-private/preflight/diff check/sync29全过。AIS .203实测（Z4OS_SETLOCK=16 Z4OS_TRACE_ACT=1，起始manual200=100%）：100%满条PWM200→←×10 manual200→…→manual100/pct50/pwm1=100/空条显示50%→再←cfg仍manual100不再降；→manual110(55%)/pwm1=110/约10%填充；日志fan mode pct50..80 applied/pct50→pwm100/pct55→pwm110；截图fanrange-100/50/55.png。AIS清场ui28309 Home/fan auto enable2 pwm0/RGBoff60/mount0/dropins0/无快照；NGP .156已部署同UI1c2012db（备份.bak.pre-fanrange=14cf0d65）、ui37039 Home/RGBoff20/无快照、catalog/z4run不变、无风扇仍隐藏（上一轮真机验证）。
 - **状态**：仅5前端M+changelog；未bump/tag/发布；v0.3.9 tag3fdb6bf/assets未动；XF未动。记录Z4OS-风扇设置UI-20261226.md 23:52段。
 
-### 未发布（v0.3.9 之后，2026-12-26）— 系统 v100：AIS 风扇 PWM 驱动 + z4os-fan 接口（前端风扇分类配套）
+### v0.4.0 内容明细（2026-12-26）— 系统 v100：AIS 风扇 PWM 驱动 + z4os-fan 接口（前端风扇分类配套）
 
 - **接口/驱动**（system6）：`kernel/z4os.config` 加 `CONFIG_SENSORS_PWM_FAN=y`（AIS DTS已有pwm-fan pwm4/fan_vcc；NGP/XF无节点）；新 `kernel/patches/0002-pwm-fan-control.patch`：thermal notifier只在pwm1_enable==2(auto)驱动，manual(1)/off(0)不被覆盖；probe默认auto；probe初始set_pwm0替代MAX_PWM+255，消除开机满转一下。新 `kernel/patches/0003-ais-fan-cooling-levels-200.patch`（按src/dts路径）：AIS cooling-levels最高255→200，`<50°C停/50→50/55→100/60→150/65→200/70→200`（src/kernel同名未跟踪DTS也同步，补丁按src/dts生成）。新 `overlay/etc/systemd/system/z4os-fan.service`（oneshot，ExecStart=/usr/bin/z4os-fan boot，After local-fs，Before z4os-frontend，ConditionPathExists=/sys/devices/platform/pwm-fan，WantedBy multi-user）；新 `scripts/z4os-fan.sh`：status→present/mode(auto|off|manual)/enable/pwm1/max/temp_mc一行JSON；mode auto/off/manual<0..200>；auto先按当前温度应用表后交给notifier；manual数字校验≤200；off=enable0；持久化/data/config/fan_mode；boot读取应用。`build/61-rootfs-inject.sh`：z4os-fan加入无.sh软链名单+service wants。**自编GPL代码，无vendor二进制**。
 - **交接包/验证**：`z4os-system-20261226-v100.tar.gz` 2,608,056B / 405条 / SHA-256 `39c3029c5fd7274dd2cb55980a30208c091bd2b09c8e496fd3e4c9461de590e4`，preflight6/6；6个system文件md5与包一致，新增handoff `system/docs/2026-12-26-fan-handoff.md`；相对main aaf6de3实际system6+doc（包底e0a60b8前端不影响）。AIS .203：Image1dd7c424/dtbe27a5379/rootfs7dfacd67；hwmon pwmfan出现、z4os-fan.service active、status auto/enable2/pwm1=0(41°C)；manual100保持5s仍100、manual200 ok、300被拒rc2、off enable0/pwm10、auto恢复；manual150+sync后重启恢复manual/1/150（最后恢复auto）。**未在NGP实机验证新U（NGP .157离线；DTB无pwm-fan预期present:false，前端已用Z4OS_FAN_ABSENT模拟）**；sysrq重启不sync可能丢fan_mode。相关前端风扇UI已单独提交aaf6de3（frontend10+changelog）；本commit不含前端。
 - **状态**：基于aaf6de3（system v100）；未bump/tag/发布；v0.3.9 tag3fdb6bf/assets未动；XF未动。
 
-### 未发布（v0.3.9 之后，2026-12-26）— 风扇独立设置分类（AIS present only）
+### v0.4.0 内容明细（2026-12-26）— 风扇独立设置分类（AIS present only）
 
 - **需求/系统接口**：AIS 风扇接口 `/usr/bin/z4os-fan`（rootfs7dfacd67）：status→present/mode(auto|off|manual)/pwm1/max/temp_mc；无风扇NGP/XF present:false；mode auto|off|manual <0..200>，持久化/data/config/fan_mode。用户要求风扇单开一项，不挤在系统页。
 - **前端10M**：`assets/i18n/ui.en-US.txt` +7条（Fan/Fan Mode/Fan Speed/Auto/Manual/当前PWM·温度/提示）；proto_sys.h声明fan_load/fan_mode_apply；settings_state.h加set_fan_present/mode/pct/pwm/temp + SET_LOCK_FAN_SPEED=16/FAN_MODE=17；settings_state.c默认 present0/mode0auto/pct50；settings.c fan_load（调用z4os-fan status，present:false/命令缺失→隐藏；manual时pct=(pwm1+1)/2；temp_mc/1000；Z4OS_FAN_ABSENT debug强制隐藏）；fan_mode_apply（system("z4os-fan mode ...")成功后reload；失败日志+reload）。**不写sysfs、不写settings.json fan字段**。action.c act37模式1 A锁/确认，act10切到风扇idx4时fan_load，B从act37回分类；app.c启动fan_load，调试Z4OS_SETCAT 0..4/SETLOCK16/17→cat4；render.c锁16→act12/idx16、锁17→act37；nav.c模式循环自动→关闭→手动并fan_mode_apply，转速滑条±5%写manual并fan_mode_apply；ui_settings.c设置分类5（仅present:true）显示Fan，系统页恢复原4行/面板420；风扇页状态行当前PWM/温度、模式行、仅手动显示"风扇转速"0..100%滑条（PWM=pct*2，5%步进），非手动显示提示；present=false时整类隐藏。
@@ -1229,7 +1238,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **验证/部署**：UI **14cf0d6532158fa71a194203720295e0/523,560B**（前序0fdae49f/0da95b22作废；备份.bak.pre-navfix=0fdae49f）；catalog **729a5fba51356e75c4a2e1375be4426e/266条**（原33afbe83/259+7）；z4run777f4542/190608B不变；host/cross0warn、make test、i18n sync29/266条占位0 mismatch；独立Docker tests/check-private/preflight/diff check全过。AIS .203/rootfs7dfacd67正常按键路径实测（Z4OS_OVERLAY=1 Z4OS_TRACE_ACT=1，起始auto，无SETLOCK/SETCAT）：↓×4不按A右侧自动切风扇+fan_load；→模式行→A锁→→off→→manual100，←? 最终序列：A解锁后←回左侧风扇分类、B也从模式行回分类且cfg仍manual100未改值；→↓焦点到滑条（热区修复）、A锁→→写manual110/PWM110/55%；A解锁←/B均回分类cfg仍110；再→模式行A锁→→回auto cfg auto/enable2/pwm0；截图nav3-fan/mode/manual/backcat-left/backcat-B/slider-focus/speed/backcat-left-slider/backcat-B-slider/auto。Z4OS_FAN_ABSENT=1+overlay↓×4日志只有c1..3 nmax4、无c4；nav3-absent仅显示/声音/网络/系统4类。AIS收尾ui18842 Home/fan auto enable2 pwm0/RGBoff60/mount0/dropins0/无快照；AIS备份UI .bak.pre-fan/.bak.pre-fancat/.bak.pre-navfix。**NGP .157当前离线未部署新U，仅AIS用Z4OS_FAN_ABSENT=1模拟present=false验证隐藏**；待上线后补部署/实测。系统侧4个风扇WIP（kernel/z4os.config、61-rootfs-inject.sh、z4os-fan.service、z4os-fan.sh）不属本commit，等系统侧正式交接。
 - **状态**：基于e0a60b8；本commit仅 frontend10 M+changelog；未bump/tag/发布；v0.3.9 tag3fdb6bf/assets未动；XF未动；记录Z4OS-风扇设置UI-20261226.md。
 
-### 未发布（v0.3.9 之后，2026-12-26）— 顶栏充电图标：电池内横向闪电 + current_now 充电判据
+### v0.4.0 内容明细（2026-12-26）— 顶栏充电图标：电池内横向闪电 + current_now 充电判据
 
 - **需求/根因**：用户要顶栏电池充电显示（非充电仍四格比例）。旧 `sysfs.c refresh_status` 只看 `battery/status`含Charging；实测NGP未充电时 status=Charging、ac/online=1均stale，但current_now=-498000；AIS充电 current_now=+1425000。→ 改 `battery_charging_now()`：current_now>0=充电，<0=不充电，=0/读不到才回退 status Charging|Full；refresh_status 日志加 cur。
 - **前端6 M**：`vendor/icons.h` 嵌入64×32透明闪电PNG `icon_charge`；`include/z4os.h` 加`ICON_CHARGE=3`；`proto_gfx.h` `draw_battery(...,int charging,Uint32 col)` + `icon_draw_wh`声明；`theme.c` icon_tex支持ICON_CHARGE tint + `icon_draw_wh`；`hud.c` draw_battery充电时保留外框/极柱、内腔70%宽画横向闪电 tint `C_ACC`（蓝色）后返回；非充电四格原逻辑完全不变；hud_top传 `z4s_sys->charging == 1`。`icon_draw_wh`目前按给定w/h绘制（调用方按64:32算bh）。
@@ -1237,26 +1246,26 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **验证/部署**：UI **1e4a2669fe1b145cf59cec44f2fea055/519,280B**（备份.bak.pre-chargeicon/.bak.pre-chgdetect；旧a03e9695）；z4run777f4542/190608B、catalog33afbe83/259不变；host/cross0warn/make test；独立Docker tests/check-private/preflight/diff check/sync29全过。AIS rootfs64b9ea07充电46% current_now=+1408000 statusCharging→z4os-status charging:true；UI1e4a2669保留，顶栏46%+蓝色横向闪电（charge-ais3-crop.png）；ui1217、RGBoff60。NGP .157 rootfs64b9ea07重启后Discharging92%、current_now=-473000/ac0/usb0；补部署UI1e4a2669后日志`status b=92 c=0 cur=-539000`、z4os-status charging:false、顶栏92%+四格无闪电（charge-ngp-discharge-crop.png）；ui2115、mount0/dropins0、RGBoff20、无快照。两机均UI1e4a2669/z4run777f4542/catalog33afbe83、rootfs64b9ea07、系统3脚本新判据生效、inputnorm344da836 active。AIS/NGP曾因dropbear未认证槽打满SSH reset，暂停后已恢复，不再高频重试。
 - **状态**：基于a60d941（系统v99已合入）；本commit仅前端6 M+changelog；未bump/tag/发布；v0.3.9 tag3fdb6bf/assets未动；XF未动。记录Z4OS-充电图标与电流判据-20261226.md。
 
-### 未发布（v0.3.9 之后，2026-12-26）— 系统 v99：AIS 摇杆统一死区 + 充电判据修复（current_now 优先）
+### v0.4.0 内容明细（2026-12-26）— 系统 v99：AIS 摇杆统一死区 + 充电判据修复（current_now 优先）
 
 - **摇杆统一死区**（`system/board/z4os/src/z4os-inputnorm.c`，仅AIS；NGP driver自带）：原AIS归一化后无死区、小漂移；新增`CANON_ABS_DEADZONE=216`（1800的12%，对齐NGP rocknix-joypad adc_deadzone=0xd8/max1800）；canon_isqrt；X/Y、RX/RY成对计算scaled radial：mag<=216→0，否则按（mag-216）缩放并向±1800拉伸，最后clamp±1800；只在输出值变化时emit（居中噪声不再发事件）；按键/扳机不变；无-lm依赖。AIS实测居中3秒0 ABS事件/移动值在±1800内；NGP无改动。
 - **充电判据修复**（`z4os-status.sh`/`z4os-platform.sh`/`z4os-power.sh`）：NGP未充电时rk817 `status=Charging`、`ac/online=1`均stale，但`current_now=-498000`；改为 `current_now>0→充电，<0→不充，=0/缺省/读不到才回退status Charging|Full`，不再用ac/online。三脚本同口径；根因（驱动stale）未解，本次只改用户态判据。
 - **交接/验证**：`z4os-system-20261226-v99.tar.gz` 2,603,392B / 400条 / SHA-256 `c6370fba68918ace4cd7a233259fc0d8992ede15cd59ac5f35ba1e6ed1a41d7c`，preflight6/6；相对main ad92727d改4文件+新handoff文档；包内inputnorm.c mode755，已恢复repo原644（无mode变更）。rootfs **64b9ea076306300c1376ab9f7f697569** 已推AIS/NGP（15:22:08/15:25:21）；AIS current_now=+1388000→z4os-status charging:true、platform.json true；NGP重启后current_now=-507000/status Discharging→z4os-status false、platform false，不再误报；inputnorm md5 344da836…两台；XF未动。AIS/NGP SSH曾因sshd penalty reset，暂停后恢复。
 - **状态**：基于ad92727d；本commit仅 system4+handoff doc+changelog（不包含同时在工作树的前端充电图标6M；其待NGP回执另commit）。未bump/tag/发布；v0.3.9 tag3fdb6bf/assets未动；XF未动。记录 `system/docs/2026-12-26-deadzone-charging-handoff.md`。
 
-### 未发布（v0.3.9 之后，2026-12-26）— 换封面不生效：缩略图缓存键加入源文件 mtime+size
+### v0.4.0 内容明细（2026-12-26）— 换封面不生效：缩略图缓存键加入源文件 mtime+size
 
 - 用户反馈 PS1 铁拳封面换新后仍显示旧图。根因：`cover.c::cover_thumb_path()`的磁盘缩略图缓存键只哈希源路径；`cover_get()`优先读 `/data/cache/coverthumb/<hash>.jpg`，不检查源图mtime/size，旧path-only键`d94b0dd4.jpg`（旧PS the Best封面）一直被命中。另 `covc[]` 内存纹理按path缓存，换图后也要重开/重启UI才刷新。
 - 修复（1 M `frontend/src/cover.c`）：`cover_thumb_path()`的FNV-1a键在路径后追加源文件`st_mtime`8字节小端+`st_size`8字节小端；stat失败退回path-only旧行为；输出文件名格式仍8hex；裁剪/缓存目录/storage_trim（128MB/4096张）不变；旧键成为孤立文件（本次手动清103张，以后不需手动清）。**限制**：mtime只取秒级，同一秒/FAT同一时间粒度内等长内容覆盖极端情况仍可能命中旧键；运行中covc[]旧纹理仍要重启UI（已注释/record写清）。
 - **验证/部署**：UI **a03e96956b368d78f3e03db77b4415b5/519,208B**（备份.bak.pre-covcache=20e8e8b9）；z4run777f4542/190608B、catalog33afbe83/259不变；host/cross0warn、make test通过；独立Docker tests/check-private/preflight/diff check/sync29全过。AIS：清旧thumbs103→0→重启搜索“铁拳”自动重建7张、旧d94b0dd4.jpg不再存在、截图`tekken-cover-fixed.png`显示新标准版Tekken3封面；`touch`源图（mtime变/size/内容不变）→重启 thumbs7→8 新建`7e7e910d.jpg`→证明mtime参与键。AIS收尾ui27765 Home/无快照/RGBoff60/mount0/dropins0；NGP已部署a03e9695（ui11907 Home/off20/mount0/dropins0）；两机UI a03e9695、z4run777f4542；XF未动。记录Z4OS-封面缩略图缓存失效-20261226.md。
 
-### 未发布（v0.3.9 之后，2026-12-26）— gamelist 自动补全（全核心，只追加缺失条目）
+### v0.4.0 内容明细（2026-12-26）— gamelist 自动补全（全核心，只追加缺失条目）
 
 - **需求**：用户问 gamelist 能否根据 ROM 自动生成，方便后续改名，其他核心也一样。实现为每次 UI 扫描后自动补全，全机种共用（3 M：proto_data.h 声明、apps_scan.c 每系统 scan_sys_dir 后调用、library.c `xml_escape_text/gl_append/gamelist_auto_add`）。
 - **行为**：`scan_library` 对每个 sysdir：`parse_gamelist`→`scan_sys_dir`→`gamelist_auto_add(sysdir,gl,_before,ngames)`；只遍历**本次实际显示**的新增游戏（m3u 隐藏分盘不在内）；按 basename（`glent_find` 大小写不敏感）比对已有条目，缺失则追加 `<game><path>./相对路径</path><name>当前显示名</name></game>`；已有 gamelist 只有最后 `</gameList>` 前插入，中文名/`<image>`/注释/排序/未知标签原样保留；无 gamelist 生成标准骨架；写 `.gamelist-auto.tmp.<pid>` + rename 原子替换；XML文本转义（&<>"'）；找不到闭合/读失败/过大/只读/临时写失败则跳过不破坏原文件；`Z4OS_GAMELIST_AUTO=0` 可关闭；自动名=当前显示名（不翻译英文）；**删除 ROM 不自动删旧条目**（不显示、保护已改名；重命名 ROM 会新增条目、旧条目保留）；Ports 不参与。记录已注明限制：新增条目去重使用线性 `bases` 扫描，超大库首次生成大量条目可能偏慢（AIS 86条正常，未做超大库首次生成压测）。
 - **验证/部署**：新UI **20e8e8b95e2a3255e513e9965152c2d2/519,208B**（旧d624357c备份.bak.pre-glauto）；z4run777f4542/190608B、catalog33afbe83/259不变；host/cross0warn、make test通过；独立Docker tests/check-private/preflight/diff check/sync29全过。AIS：部署后19个新gamelist +86条；fbneo原8条md5 `ba9a303f…` 完全不变；20个 XML ElementTree全部通过；`[sys]`93 ROM+1 Ports=94，`library 94 games`一致；PSX gamelist 9条含`./生化危机 2.m3u`、无A/B隐藏盘；第二次重启无任何auto日志（幂等）。FC改`super-mario-bros-cn.nes` `<name>`为`超级马里奥兄弟`→重启1条、无auto、搜索显示中文；复制`新ROM测试.nes`→auto +1条保留已有中文名，library95/FC两条，搜索出现新卡；删测试ROM+手删条目→回94/FC1中文名保留。AIS最终ui23734 Home、mount0/vtcon1=0/dropins0/无快照/RGBoff60、gl_count20；NGP部署20e8e8b9（ui10229 Home、off20、gl_count0无auto），z4run777f4542不变；XF未动。记录Z4OS-gamelist自动补全-20261226.md。
 
-### 未发布（v0.3.9 之后，2026-12-26）— 多碟 m3u 换盘 + FBNeo/GB 核心选项长列表修复
+### v0.4.0 内容明细（2026-12-26）— 多碟 m3u 换盘 + FBNeo/GB 核心选项长列表修复
 
 - **多碟 m3u / RE2 换盘**（6M）：`apps_scan.c` 只扫描当前目录 `.m3u`，收集引用文件的 stem（相对路径、`./`、子目录、CRLF/BOM、#注释；忽略绝对路径）→ `md_disc_hidden()` 隐藏被 m3u 引用的同 stem 光盘格式文件（cue/bin/chd/img/iso/mdf/ccd/mds/cdi/gdi/pbp/cso/toc/cbn/sub/sbi/wav），并隐藏被引用子目录整目录；`library.c` `.m3u` 豁免 <4KB 空占位过滤（m3u 自身永不隐藏）。**限制**：只按同 stem 隐藏，支持单 bin+cue（如 RE2）或单 chd；多轨 cue 各自独立 TrackNN.bin 未解析、可能仍单独显示；m3u 放子目录/ES-DE 式目录未支持（注释/记录已写）。
 - **z4run Disk Control（env13）**：保存前7字段回调（ext版本env57返回0回退base）；`disc_swap(dir)` 标准 Eject(true)→set_image_index(next)→Eject(false)，循环/日志；**SELECT+R1 下一张 / SELECT+L1 上一张**，F1/F2 键盘调试，`Z4RUN_TEST_DISC`/`Z4RUN_TEST_HOTKEY` 调试钩子。**review修复**：热键改独立 `g_disc_l1_hold/g_disc_r1_hold`，绝不用 `g_joy[14/15]`（libretro id14/15=L3/R3，会向核心注入假按键）；抽 `disc_hotkey_l1r1` 共用；新增 `disc_can_swap()`只有注册Disk Control且盘数≥2才吞L/R，单盘/无接口正常传L/R。旧L2/R2热键g_joy12/13保持并注明历史已知。自动换盘：PCSX-ReARMed不支持核心侧盘末信号/自动回调，当前是一键换盘，不做伪自动。
