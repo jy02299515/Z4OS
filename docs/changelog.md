@@ -1209,7 +1209,15 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
-### 未发布（v0.4.0 之后，2026-12-27）— v104：AIS 有风扇机型开放超频 2.2GHz 第三档（1.3V）+ flock/caller + 前端动态三档
+## v0.4.1（2026-12-27）— CPU 档位持久、首局性能修复；AIS 有风扇机型 OC 2.2GHz 第三档
+
+- **v101 CPU 档位重启复位**：`z4os-cpu-oc.service` 删除 `ExecStop=/usr/bin/z4os-cpu-oc off`（旧 off→stock 覆写用户 marker）；档位以 `/data/config/cpu-mode` 为权威，开机由 boot 应用。
+- **v102 首次进游戏 governor race**：`z4os-cpu-oc.sh` 把 `set_gov_auto` 提前到 toggle/set_max 之前，写完 governor 后只动 max，不再覆盖游戏写的 performance。
+- **v103 首次启动应用仍降频**：stock 档默认始终 performance（schedutil 仅 saver）；前端删除每次启动重复的 `cpu_boot_sync()`（避免 boot 的 1800→2016 toggle/verify 与首局 governor/GPU 锁频相撞导致 CPLL fallback 1800）；开机由 systemd 应用一次。
+- **v104 AIS 超频 2.2GHz 第三档**：AIS DTB 有 pwm-fan → `oc_available=true`；NGP/XF 无 → 无第三档、`mode oc` 拒。前端动态三档（仅 AIS 显示“超频 2.2GHz”）、读 platform.json `cpu.oc_available`；设置保存/重启保持 OC、切回 stock/saver 正常。系统 `flock` 串行化并发切档，caller/ppid 写日志。OC 1.3V（AVS 实测 2146–2153MHz）；**已知限制：单核/游戏 ~62.8°C 稳态无限频，4核满载到78.7°C/75°C trip 会 1800↔2016 限频，风扇200也压不住**（详见 v104 明细/发布说明）；低电按用户指示不做自动降档/提示（LED已有）。
+- **v0.4.0 全部内容保留**（多碟换盘、gamelist自动补全、封面缓存、充电图标/电流判据、摇杆死区、风扇 UI/驱动）。主要载荷：v104 clean raw `z4os-20261227-v104.img`，rootfs `57c792bc…`，系统镜像v104；前端 UI v0.4.1 重建。**未改 XF55H（继续暂缓）**；v0.4.0/v0.3.9 tag 与资产不动。详见 `docs/release-notes-v0.4.1-short.md`。
+
+### v0.4.1 内容明细（2026-12-27）— v104：AIS 有风扇机型开放超频 2.2GHz 第三档（1.3V）+ flock/caller + 前端动态三档
 
 - **需求**：用户“AIS 有风扇了可以开 OC”。OC 可用性跟 DTB 走：`z4os-cpu-oc.sh oc_available()` 与 `z4os-platform.sh CPU_OC_AVAILABLE` 同为 `[ -f /etc/z4os/oc-available ] || [ -d /sys/devices/platform/pwm-fan ]` → AIS DTB有 pwmfan=true；NGP45H/XF55H 无→false，`z4os-cpu-oc mode oc` rc1 且 marker 不变。platform.json `cpu.oc_available` 做前端能力位。OC=insmod z4os-cpu-ocvol.ko uv=1300000（OPP 2016000 抬到1.3V，AVS 拉高实测），回 stock 自动 rmmod/回1200mV。
 - **系统2文件**（相对b759aca）：`z4os-cpu-oc.sh` 8f021617…→**2625afd301356bd1c582421298d3c014**；`z4os-platform.sh` 71a3d81d…→**27999f3900bcecacfa086e056168c962**；+ `system/docs/2026-12-27-v104-ais-oc-flock-hotfix.md`。新增：脚本顶部 `flock 9`（/run/z4os/cpu-oc.lock）串行化前端异步 mode 调用，避免快速连切marker/gov不一致；cpu-oc.log mode行加 `caller=<comm> ppid=<ppid>`；保留 v101 去ExecStop/v102次序/v103 stock performance。rootfs含 `/usr/bin/flock`。
@@ -1218,21 +1226,21 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **验证/已知限制**：AIS `.203` `mode oc`：vdd1300mV、cpuclk2146–2153MHz、govperformance、markeroc；**重启仍oc/UI超频2.2GHz**（系统02:31:47重启后vdd1300+前端`v104-final-ais-05-oc-afterreboot.png`）。前端修复后 `v104-oc-t0/t2_5/t4/t6/t8` 均显示超频2.2（UI不回退），`04-stock20`回高频2.0。热压（AIS充电中）：单核 yes180s+fan auto 47→56→62.8°C稳态、PWM100→150~2100MHz、cd0无限频（≈游戏负载OK）；4核 yes180s+fan auto 最高78.7°C、PWM→200、~75°C passive trip(75000)使max1800↔2016抖；4核+fan manual200恒定 77–80°C、cd0↔1反复限频 → **4核满载1.3V风扇200也压不住**，known limit。低电按用户明确指示不做CPU自动降档/提示（LED已有）；之前21% saver×2→stock×2经用户确认是UI按键切档非低电策略；已加caller/ppid日志供定位。NGP旧rootfs(前UI70483477)A/B：无oc字段cpu_mode2→1并save/不发oc；模拟AIS true时mode2保持显示超频；恢复原stock两档循环正常。XF未验证/未推仍两档。
 - **状态**：v0.4.0（462bf00）后 system hotfix 链 v101→v104；本commit=`frontend11 M + system2 M + doc + changelog`；**不自动bump/tag/Release**；v0.4.0/v0.3.9 tag与资产未动；XF未动。若用户确认补丁版按v0.4.1（需带v101–v104、新rootfs57c792bc/raw v104/UI a67833c2/catalog415bd3bb）。
 
-### 未发布（v0.4.0 之后，2026-12-27）— v103 hotfix：首次启动应用仍降频（CPLL toggle/verify 撞首局）→ stock 改 performance + 去前端重复 boot
+### v0.4.1 内容明细（2026-12-27）— v103 hotfix：首次启动应用仍降频（CPLL toggle/verify 撞首局）→ stock 改 performance + 去前端重复 boot
 
 - **实测根因（v102后仍有fallback）**：stock开机+PMU采样+前端`Z4OS_AUTOLAUNCH_SYS=ps2`真实launch→scaling_cur=2016000时PMU实测396/577/520/395/590MHz，`cpu-oc.log fallback want=2016000 ghz=0.573 -> 1800000`→max变1800000。链条：前端`cpu_boot_sync()`（app.c:205）每次启动后台再跑`z4os-cpu-oc boot`→do_boot stock的set_high_toggle(1800→sleep1→2016)+verify撞第一次进游戏的cpu_boost(performance)+GPU/DDR锁频→2016 CPLL锁不住→verify读0.573→fallback1800；退出重进=前端重启再boot，verify通过恢复2016。AURKNIX开机即performance、无toggle/verify所以无此问题。
 - **修法A+B（2源码）**：A `system/board/z4os/scripts/z4os-cpu-oc.sh`：do_mode stock改`set_gov_perf`；do_boot stock分支先`set_gov_perf`再`set_high_toggle`（**stock档默认始终performance，学AURKNIX；saver仍schedutil；1.2V保持不动；保留v102先governor后toggle次序**）；md5 725a4647…→8f021617…。B `frontend/src/app.c`：删除启动时`cpu_boot_sync();`调用（不再每次前端启动重复boot/重复toggle+verify；开机由z4os-cpu-oc.service应用；cpu_status_load仍读状态/首次无marker仍cpu_mode_apply）；md5 a8e320d3…→23814c07…。重编UI **7e840eb94ead6910ec5825a1ccdc05f8/523,560B**（旧fe3db5b3，.bak.pre-v103；已部署AIS/NGP；strings仍唯一0.4.0）。
 - **交接/验证**：`z4os-system-20261227-v103.tar.gz` 2,621,081B/411条/SHA-256 `284149b54a56b1b346b4392d4ff4611cfb2fa72b890724e348ac49a54c1149f5`；相对main e72de5c改2源码+新doc `system/docs/2026-12-27-v103-cpu-performance-governor-hotfix.md`；preflight过/包md5与工作树一致。新rootfs `5e84cebfac4984105710fb07597e185b`/318,922,752B/SHA `acc1f61054493e557e690831bce44cf51069baa44a6b986fa14b8dd4f4584d5a`；新raw `out/z4os-20261227-v103.img` 3,959,422,976B/SHA `fa55666bdebf8063260d68c0c5dfa6f6608229904982a00173bd77425eddfae8`；p2md5==rootfs；已推AIS（01:43:28重启）/NGP（01:47:30重启）；90-selfcheck过；rootfs内脚本md5 8f021617…及set_gov_perf已用unsquashfs独立确认。系统侧：AIS重启后gov=performance/max2016000/cpuclk2013；重跑autolaunch→ps2（01:44:17）govperformance/max&cur2016000，游戏运行中cpuclk1887/1952/1956、cpu-oc.log无fallback；NGP重启后govperformance/max2016000/cpuclk2081；新UI7e840eb9已加载。前端已同步apps/frontend/z4os-ui=7e840eb9（01:49:27）并开始AIS验证（v103-ais-settings.png）；独立Docker tests/check-private/preflight/diff/sync全过，最终文字回执后补记录。
 - **状态**：v0.4.0（462bf00）后第3个system hotfix（v101/v102/v103）；本commit仅2源码+doc+changelog；**不自动bump/tag/Release**；v0.4.0/v0.3.9 tag/assets不动；XF未动。若用户确认补丁版按v0.4.1（需带v101–v103/新rootfs5e84cebf/raw v103/新UI7e840eb9）。
 
-### 未发布（v0.4.0 之后，2026-12-27）— 系统 v102 hotfix：首次进游戏 CPU 跑不满（z4os-cpu-oc 切档 governor race）
+### v0.4.1 内容明细（2026-12-27）— 系统 v102 hotfix：首次进游戏 CPU 跑不满（z4os-cpu-oc 切档 governor race）
 
 - **现象/根因**：用户切2.0后立刻进首个游戏，CPU只跑schedutil（首局跑不满；退出再进正常）。日志同秒`z4os-cpu-oc mode stock`与`launch sys=ps2`；`do_mode stock`原序列 set_high_toggle(1800→sleep1→2016000) 末尾才`set_gov_auto`（写schedutil），把前端`cpu_boost_for_game`刚写的performance覆盖回schedutil。修前复现：schedutil+后台mode stock+0.2s后performance→3s后gov=schedutil/cur1416000。前端CPU设置逻辑无bug。
 - **修法（1 system文件）**：`system/board/z4os/scripts/z4os-cpu-oc.sh` 的do_mode stock把`set_gov_auto`移到`set_high_toggle`之前（先写schedutil，再只做max1800→sleep1→2016），saver同样把`set_gov_auto`移到`set_max SAFE_MAX`之前；写完governor后不再覆盖游戏设置的performance；正常切档stock/saver结束仍schedutil。md5 d4c5dd57…→725a4647…（+8/-2）。新增handoff `system/docs/2026-12-27-cpu-oc-governor-race-hotfix.md`。
 - **交接/验证**：`z4os-system-20261227-v102.tar.gz` 2,610,516B/407条/SHA-256 `7938708d98890201ca71340e96ff486289463005d68ae7d3f4982e7730960aa8`；相对main0d8f1f6只改脚本+doc；preflight过；工作树md5一致。新rootfs `cb201a87e6022c173f614616461a6546`/318,922,752B/SHA `26346359e551d46a0ffa017d0eb5bf9e68061792f3aa7c509398d8114b614f45`；新raw `out/z4os-20261227-v102.img` 3,959,422,976B/SHA-256 `1dfac94a6741af721a6cbb01914d466b24bb24d716bf37aa77f87d86139f480f`；p2md5==rootfs；已推AIS（01:11:46重启）/NGP（01:16:18重启）；rootfs内脚本md5 725a4647…已独立用unsquashfs确认。系统侧新rootfs验证：AIS重启复跑race→3s后gov=performance/cur=2016000（修前schedutil）；正常mode stock→schedutil/2016000、saver→schedutil/1800000、回stock；NGP同样race→performance保持、正常stock→schedutil；现两机marker=stock/gov=schedutil。前端AIS切2.0立刻进PS2首局已现场启动（v102-current.png）/NGP切档截图v102-ngp-initial/18/20，最终文字回执后补记录。
 - **状态**：v0.4.0（462bf00）之后 system hotfix（v101后再一 hotfix）；本commit仅script+doc+changelog；**不自动bump/tag/Release**；v0.4.0/v0.3.9 tag/assets不动；XF未动。若用户确认补丁版按v0.4.1（需带v101+v102及新rootfs/raw）。
 
-### 未发布（v0.4.0 之后，2026-12-27）— 系统 v101 hotfix：CPU 档位重启复位（z4os-cpu-oc.service 移除 ExecStop）
+### v0.4.1 内容明细（2026-12-27）— 系统 v101 hotfix：CPU 档位重启复位（z4os-cpu-oc.service 移除 ExecStop）
 
 - **现象/根因**：用户设CPU默认1.8GHz（settings cpu_mode0、marker=saver、max1800000）→重启回stock/2016000。`z4os-cpu-oc.service`第12行原为`ExecStop=/usr/bin/z4os-cpu-oc off`；脚本`off`→`do_mode stock`→`write_mode stock`，关机/重启时systemd执行ExecStop把用户marker覆写stock。`systemctl stop z4os-cpu-oc.service`可独立复现（saver→stock/max1800→2016）；前端CPU逻辑无bug。**只修系统unit根因；不加前端启动兜底**（系统marker为权威，避免前端/systemd抢状态）。
 - **修法**：`system/board/z4os/overlay/etc/systemd/system/z4os-cpu-oc.service` 删除`ExecStop=/usr/bin/z4os-cpu-oc off`并加3行注释；stop/关机不再写marker/CPU设置，档位以`/data/config/cpu-mode`为权威，boot由`z4os-cpu-oc boot`应用（md5 702c9224…→504ab889…）。新增handoff `system/docs/2026-12-27-cpu-oc-unit-hotfix.md`。
