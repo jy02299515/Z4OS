@@ -1209,6 +1209,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.8 之后，2026-12-26）— AIS RGB 亮度三档按机型显示（系统 v97）
+
+- 系统 v97（rootfs d18ddf39…/z4os-rgb 899fcf92…）：AIS MCU 亮度只有3档（0-33暗/34-66中/67-100亮），接口仍0-100/status返回原值；建议前端AIS显示3档且**不隐藏**，NGP保留0-100%。
+- 实现按 platform.json features `ws2812`（7 M）：`z4os.h Platform`加`P.ws2812`，platform.c `features_has(buf,"features")`只在features数组内找`"ws2812"`；proto_sys/settings.c加`rgb_bright_level(v)`（≤33=0暗/≤66=1中/否则2亮）及`rgb_bright_level_name()`暗/中/亮。ui_settings page_rgb_settings亮度段：P.ws2812→原0-100% setting_slider（NGP）；否则setting_row `亮度 暗/中/亮`（AIS，focus_is(30)/act30同lock7，行不隐藏），后续效果/颜色行随y上移。nav.c lock7：!P.ws2812按当前档←→切相邻档（clamp0..2，档变化才写代表值5/50/100 + rgb_bright_apply()+settings_save()，同档不写保留精确值）；P.ws2812保持原±5/0..100%逻辑。颜色仍 #RRGGBB+色点，无颜色名。
+- **审查发现并修复**：前端记录称i18n +暗=Dim、亮=Bright，但实际文件漏了`亮=Bright`（英文高档会显示中文）；仓库补上`亮=Bright`并同步apps catalog；`中=Medium`已有。最终ui.en-US **259条（唯一259，&gt;=原257+暗/亮）md5 8d7492736241121bdf5be9c285c20b80 /11,577B**；占位符0 mismatch。src二进制仍1ea4d88a…（词典运行时加载，无需重编）。
+- **验证/部署**：新UI **1ea4d88ac3ed9ff20f4dd4aa30070859/506,128B**；catalog最终8d749273/259条；z4run fa26fc4b/launch84b9a024不变；host/cross0warn、test+SAN、Docker tests/check-private/preflight/diff check/sync29全过。AIS初始bright60→页显示`亮度 中`；中→亮(status bright100)→中50→暗(bright5)；settings同步；恢复bright60。NGP初始breath/20→页显示`亮度 20%`滑条，值未改。AIS最终ui5996/Home/status static/bright60/ff0000；NGP ui3613/Home/breath20/ff0000 running:false；均mount0/vtcon1=0/dropins0；备份.bak.pre-bright3(UI c73891dc/catalog旧54b78479)。记录Z4OS-AIS三档亮度-按机型-20261226.md。
+- **状态**：基于31a9876d（post-v0.3.8），7 tracked M + changelog；未bump/未tag/未发布；是否v0.3.9由用户定；v0.3.8 tag/assets未动，XF未动；系统v94/v95/v97待系统侧合入。
+
 ### 未发布（v0.3.8 之后，2026-12-26）— FBNeo 竖屏模式修复（z4run SET_ROTATION + coreopts 传递 + env 缓存）
 
 - **现象/根因三层**：用户报核心设置“竖屏模式”无效，核心本身没问题。①`frontend/z4run.c env_cb`未实现`RETRO_ENVIRONMENT_SET_ROTATION`(env1)→FBNeo SetRotation被丢；且case2(GET_OVERSCAN)/case6(SET_MESSAGE)误当SET_SYSTEM_AV_INFO读av_info导致垃圾日志。②`launch.sh`从未把`/data/config/coreopts/<SYS>.conf`导出为`Z4RUN_OPT_<key>`→所有libretro核心选项实际未生效。③`env_str()`缓存只存调用方栈指针（GET_VARIABLE用栈`ek`拼Z4RUN_OPT_*）→后续查询全命中同一缓存值，vertical-mode拿垃圾回退0。

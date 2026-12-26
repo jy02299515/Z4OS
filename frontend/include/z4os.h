@@ -83,6 +83,7 @@ typedef struct {
     int has_platform;
     int brightness_ctl;
     int gamma_size;
+    int ws2812;              /* features 含 "ws2812"（NGP45H 真彩，RGB 亮度 0-100 连续）；AIS MCU 只有 3 档亮度 */
 } Platform;
 typedef struct { char s[160]; int dp; Uint32 color; int bold; SDL_Texture *t; int w, h; Uint32 used; } Tex;
 typedef struct { int id; Uint32 color; SDL_Texture *t; Uint32 used; } IconTex;

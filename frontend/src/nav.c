@@ -276,11 +276,25 @@ static void nav_impl(int dx, int dy)
                     return;
                 }
                 if (z4s_set->setting_lock_idx == 7) {       /* RGB 亮度 */
-                    z4s_set->set_rgb_bright += dx * 5;
-                    if (z4s_set->set_rgb_bright < 0) z4s_set->set_rgb_bright = 0;
-                    if (z4s_set->set_rgb_bright > 100) z4s_set->set_rgb_bright = 100;
-                    rgb_bright_apply();
-                    settings_save();
+                    if (!P.ws2812) {
+                        /* AIS MCU：只有暗/中/亮 3 档（系统 v97 映射）；切档写代表值 5/50/100 */
+                        static const int bv[3] = { 5, 50, 100 };
+                        int lv = rgb_bright_level(z4s_set->set_rgb_bright);
+                        int nl = lv + (dx > 0 ? 1 : -1);
+                        if (nl < 0) nl = 0;
+                        if (nl > 2) nl = 2;
+                        if (nl != lv) {
+                            z4s_set->set_rgb_bright = bv[nl];
+                            rgb_bright_apply();
+                            settings_save();
+                        }
+                    } else {
+                        z4s_set->set_rgb_bright += dx * 5;
+                        if (z4s_set->set_rgb_bright < 0) z4s_set->set_rgb_bright = 0;
+                        if (z4s_set->set_rgb_bright > 100) z4s_set->set_rgb_bright = 100;
+                        rgb_bright_apply();
+                        settings_save();
+                    }
                     dirty = 1;
                     page_dirty = 1;
                     last_input = SDL_GetTicks();

@@ -48,6 +48,8 @@ void audio_out_load(void);
 void rgb_apply(void);
 void rgb_load(void);
 void rgb_bright_apply(void);
+int rgb_bright_level(int v);                 /* AIS MCU 3 档亮度：0=暗(0-33) 1=中(34-66) 2=亮(67-100) */
+const char *rgb_bright_level_name(int v);    /* "暗"/"中"/"亮"（ui_tr 调用方处理） */
 void vt_set_graphics(int graphics);
 void wifi_clean_ssid(const char *in, char *out, size_t n);
 void wifi_connect(const char *ssid, const char *psk);

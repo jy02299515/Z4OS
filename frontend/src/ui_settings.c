@@ -179,15 +179,24 @@ void page_rgb_settings(void)
     int cur = z4s_set->set_rgb_mode ? z4s_set->set_rgb_mode : z4s_set->set_rgb_last;
     if (cur < 1 || cur >= RGB_FX_N) cur = 1;
 
-    /* ① 亮度 */
-    setting_slider((R){ cx, p.y + px(86), cwid, px(46) }, ui_tr("亮度"),
-                   z4s_set->set_rgb_bright, 100, 0, 30, 0);
+    /* ① 亮度：NGP45H（ws2812 真彩）0-100% 滑条；AIS UART MCU 只有 3 档 → 显示 暗/中/亮 三档（不隐藏） */
+    int y = p.y + px(86);
+    if (P.ws2812) {
+        setting_slider((R){ cx, y, cwid, px(46) }, ui_tr("亮度"),
+                       z4s_set->set_rgb_bright, 100, 0, 30, 0);
+        y += px(66);
+    } else {
+        setting_row((R){ cx, y, cwid, px(42) }, ui_tr("亮度"),
+                    ui_tr(rgb_bright_level_name(z4s_set->set_rgb_bright)), focus_is(30, 0), 30, 0);
+        y += px(54);
+    }
     /* ② 效果：彩虹流光 → 呼吸 → 常亮 */
-    setting_row((R){ cx, p.y + px(152), cwid, px(42) }, ui_tr("效果"),
+    setting_row((R){ cx, y, cwid, px(42) }, ui_tr("效果"),
                 ui_tr(RGB_FX_NAME[cur]), focus_is(35, 0), 35, 0);
+    y += px(54);
     /* ③ 颜色：彩虹流光(cur==1)锁定不可调；其余显示色值+色点，可 A 锁定→左右换预设色→A 确定 */
     int cl = (cur == 1);
-    R crow = { cx, p.y + px(206), cwid, px(42) };
+    R crow = { cx, y, cwid, px(42) };
     card(crow, px(12), focus_is(36, 0) ? C_CARD2 : C_CARD);
     text_cy(ui_tr("颜色"), crow.x + px(14), crow.y + crow.h / 2, 14, cl ? C_DIM : C_TXT);
     char ch[20];

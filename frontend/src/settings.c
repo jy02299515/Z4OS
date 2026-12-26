@@ -223,6 +223,21 @@ void rgb_bright_apply(void)
     if (system(cmd) != 0) { }
 }
 
+/* AIS MCU（无 ws2812）：bri 只有 3 档；系统侧 v97 映射 0-33→暗/34-66→中/67-100→亮。
+ * 前端 AIS 亮度行显示 暗/中/亮，切档写入 5/50/100（同一档内系统亮度相同）。 */
+int rgb_bright_level(int v)
+{
+    if (v <= 33) return 0;
+    if (v <= 66) return 1;
+    return 2;
+}
+
+const char *rgb_bright_level_name(int v)
+{
+    static const char *n[3] = { "暗", "中", "亮" };
+    return n[rgb_bright_level(v)];
+}
+
 
 /* 启动读取：z4os-rgb status JSON → set_rgb_mode / set_rgb_bright（不主动 set，避免盖掉开机恢复） */
 void rgb_load(void)

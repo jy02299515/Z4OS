@@ -1,6 +1,21 @@
 /* platform —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
 
+/* features 数组内是否包含某特性（只看 "features":[ ... ] 段） */
+static int features_has(const char *buf, const char *feat)
+{
+    const char *f = strstr(buf, "\"features\"");
+    if (!f) return 0;
+    f = strchr(f, '[');
+    if (!f) return 0;
+    const char *e = strchr(f, ']');
+    if (!e) return 0;
+    char pat[64];
+    snprintf(pat, sizeof(pat), "\"%s\"", feat);
+    const char *p = strstr(f, pat);
+    return p && p < e;
+}
+
 void load_platform(void)
 {
     WifiState *z4s_wifi = wifi_ctx();
@@ -49,6 +64,7 @@ void load_platform(void)
     else if (strstr(buf, "\"up\":false")) z4s_wifi->wifi = 0;
     P.brightness_ctl = json_bool(buf, "controllable", 0);
     P.gamma_size = json_int(buf, "gamma_lut_size", 0);
+    P.ws2812 = features_has(buf, "ws2812");   /* NGP45H WS2812 真彩 0-100；AIS MCU 只有 3 档亮度 */
     {
         const char *res = getenv("Z4OS_RES");       /* 调试：在 json 解析后再覆盖一次 */
         int rw = 0, rh = 0;

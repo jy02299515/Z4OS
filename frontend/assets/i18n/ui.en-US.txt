@@ -308,3 +308,7 @@ RGB 设置=RGB Settings
 不可调=Locked
 
 常亮=Steady
+
+暗=Dim
+
+亮=Bright
