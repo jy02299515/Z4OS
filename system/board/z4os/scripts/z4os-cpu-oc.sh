@@ -201,17 +201,23 @@ do_mode() {
     case "$want" in
         saver)
             oc_restore_uv
-            set_max "$SAFE_MAX"
+            # 2026-12-27: 同 stock——governor 先写，避免覆盖刚进游戏的 performance
             set_gov_auto
+            set_max "$SAFE_MAX"
             write_mode saver
             echo "已切到省电档：$(($(cur_max) / 1000)) MHz（vdd_cpu $(vdd_cpu)）"
             ;;
         stock)
             oc_restore_uv
+            # 2026-12-27: governor 必须先写，再做 1800→2016 的 set_high_toggle（中间 sleep 1s）。
+            # 之前 set_gov_auto 在末尾：用户从 UI 切 2.0 后立即进游戏（前端 cpu_boost_for_game 写
+            # performance）会被后台 do_mode 末尾的 schedutil 覆盖 → 首次进游戏 CPU 跑不满；
+            # 退出重进时没有 do_mode 在跑，就正常了。
+            # 先写 governor 后只动 max，游戏里写的 performance 就不会再被覆盖。
+            set_gov_auto
             # 2026-12-23: 运行期切档也要 1800→2016 两步（低电量首切会掉到 ~0.4GHz）；
             # v42 只给 do_boot 加了 set_high_toggle，mode 路径漏了。
             set_high_toggle "$MAX_STOCK"
-            set_gov_auto
             write_mode stock
             echo "已切到标准档：$(($(cur_max) / 1000)) MHz（vdd_cpu $(vdd_cpu)）"
             ;;

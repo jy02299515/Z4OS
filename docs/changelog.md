@@ -1209,6 +1209,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.4.0 之后，2026-12-27）— 系统 v102 hotfix：首次进游戏 CPU 跑不满（z4os-cpu-oc 切档 governor race）
+
+- **现象/根因**：用户切2.0后立刻进首个游戏，CPU只跑schedutil（首局跑不满；退出再进正常）。日志同秒`z4os-cpu-oc mode stock`与`launch sys=ps2`；`do_mode stock`原序列 set_high_toggle(1800→sleep1→2016000) 末尾才`set_gov_auto`（写schedutil），把前端`cpu_boost_for_game`刚写的performance覆盖回schedutil。修前复现：schedutil+后台mode stock+0.2s后performance→3s后gov=schedutil/cur1416000。前端CPU设置逻辑无bug。
+- **修法（1 system文件）**：`system/board/z4os/scripts/z4os-cpu-oc.sh` 的do_mode stock把`set_gov_auto`移到`set_high_toggle`之前（先写schedutil，再只做max1800→sleep1→2016），saver同样把`set_gov_auto`移到`set_max SAFE_MAX`之前；写完governor后不再覆盖游戏设置的performance；正常切档stock/saver结束仍schedutil。md5 d4c5dd57…→725a4647…（+8/-2）。新增handoff `system/docs/2026-12-27-cpu-oc-governor-race-hotfix.md`。
+- **交接/验证**：`z4os-system-20261227-v102.tar.gz` 2,610,516B/407条/SHA-256 `7938708d98890201ca71340e96ff486289463005d68ae7d3f4982e7730960aa8`；相对main0d8f1f6只改脚本+doc；preflight过；工作树md5一致。新rootfs `cb201a87e6022c173f614616461a6546`/318,922,752B/SHA `26346359e551d46a0ffa017d0eb5bf9e68061792f3aa7c509398d8114b614f45`；新raw `out/z4os-20261227-v102.img` 3,959,422,976B/SHA-256 `1dfac94a6741af721a6cbb01914d466b24bb24d716bf37aa77f87d86139f480f`；p2md5==rootfs；已推AIS（01:11:46重启）/NGP（01:16:18重启）；rootfs内脚本md5 725a4647…已独立用unsquashfs确认。系统侧新rootfs验证：AIS重启复跑race→3s后gov=performance/cur=2016000（修前schedutil）；正常mode stock→schedutil/2016000、saver→schedutil/1800000、回stock；NGP同样race→performance保持、正常stock→schedutil；现两机marker=stock/gov=schedutil。前端AIS切2.0立刻进PS2首局已现场启动（v102-current.png）/NGP切档截图v102-ngp-initial/18/20，最终文字回执后补记录。
+- **状态**：v0.4.0（462bf00）之后 system hotfix（v101后再一 hotfix）；本commit仅script+doc+changelog；**不自动bump/tag/Release**；v0.4.0/v0.3.9 tag/assets不动；XF未动。若用户确认补丁版按v0.4.1（需带v101+v102及新rootfs/raw）。
+
 ### 未发布（v0.4.0 之后，2026-12-27）— 系统 v101 hotfix：CPU 档位重启复位（z4os-cpu-oc.service 移除 ExecStop）
 
 - **现象/根因**：用户设CPU默认1.8GHz（settings cpu_mode0、marker=saver、max1800000）→重启回stock/2016000。`z4os-cpu-oc.service`第12行原为`ExecStop=/usr/bin/z4os-cpu-oc off`；脚本`off`→`do_mode stock`→`write_mode stock`，关机/重启时systemd执行ExecStop把用户marker覆写stock。`systemctl stop z4os-cpu-oc.service`可独立复现（saver→stock/max1800→2016）；前端CPU逻辑无bug。**只修系统unit根因；不加前端启动兜底**（系统marker为权威，避免前端/systemd抢状态）。
