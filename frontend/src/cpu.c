@@ -18,6 +18,7 @@ void cpu_set_gov(const char *gov)
 void cpu_status_load(void)
 {
     CpuState *z4s_cpu = cpu_state();
+    z4s_cpu->cpu_oc_available = 0;   /* 2026-12-27 v104：入口重置；fopen失败/无 cpu 对象/无字段绝不留旧值 */
     char b[8192];
     FILE *f = fopen("/run/z4os/platform.json", "r");
     if (!f) f = fopen("/etc/z4os/platform.json", "r");
@@ -46,6 +47,43 @@ void cpu_status_load(void)
             }
         }
     }
+    /* 2026-12-27 v104：读平台能力 cpu.oc_available（AIS 有 pwm-fan → true；NGP/XF/旧 rootfs 无字段 → false）。
+     * 旧 rootfs 的 platform.json 无该字段 → 0 → UI 仍只有默认1.8/高频2.0 两档，绝不向系统发 oc。 */
+    {
+        char *oa = strstr(c, "\"oc_available\"");
+        if (oa) {
+            char *col = strchr(oa, ':');
+            if (col) {
+                col++;
+                while (*col == ' ' || *col == '\t') col++;
+                z4s_cpu->cpu_oc_available = (*col == 't' || *col == '1') ? 1 : 0;
+            } else z4s_cpu->cpu_oc_available = 0;
+        } else {
+            z4s_cpu->cpu_oc_available = 0;
+        }
+    }
+}
+
+/* 2026-12-27 v104：CPU 档位能力辅助（第三档 OC 仅 AIS 等 oc_available=true 的机型显示/允许） */
+int cpu_mode_count(void)
+{
+    return cpu_state()->cpu_oc_available ? NCPU_MODE : 2;
+}
+
+int cpu_mode_clamp(int mode)
+{
+    CpuState *z4s_cpu = cpu_state();
+    if (mode < 0 || mode >= NCPU_MODE) mode = 0;
+    if (mode == 2 && !z4s_cpu->cpu_oc_available) mode = 1;   /* NGP/XF/旧rootfs：夹回 0/1，禁止进入 2/发 oc */
+    return mode;
+}
+
+int cpu_mode_step(int cur, int dx)
+{
+    int n = cpu_mode_count();
+    int m = cpu_mode_clamp(cur);
+    if (m >= n) m = 0;
+    return (m + (dx > 0 ? 1 : n - 1)) % n;
 }
 
 /* 启动/游戏退出后：按系统标记恢复频率档（不自己判断，避免不一致） */
@@ -74,10 +112,10 @@ void cpu_mode_apply(void)
 {
     SettingsState *z4s_set = settings_state();
     CpuState *z4s_cpu = cpu_state();
-    int mode = z4s_set->set_cpu_mode;
-    if (mode < 0 || mode >= NCPU_MODE) mode = 0;
-    static const char *margs[NCPU_MODE] = { "saver", "stock" };
-    static const char *fargs[NCPU_MODE] = { "safe",  "off" };
+    int mode = cpu_mode_clamp(z4s_set->set_cpu_mode);   /* v104：无效/无能力档夹回 0/1，绝不向系统发 oc */
+    z4s_set->set_cpu_mode = mode;
+    static const char *margs[NCPU_MODE] = { "saver", "stock", "oc" };
+    static const char *fargs[NCPU_MODE] = { "safe",  "off",   "on" };
     char cmd[192];
     /* 后台执行：mode 切换含电压调整 + platform 刷新（v25 约 600ms~数秒），
      * 同步调用会把 UI 主线程堵住，表现为"切档卡住"。 */
@@ -85,11 +123,12 @@ void cpu_mode_apply(void)
              "(z4os-cpu-oc mode %s >/dev/null 2>&1 || z4os-cpu-oc %s >/dev/null 2>&1) &",
              margs[mode], fargs[mode]);
     if (system(cmd) != 0) { }
-    z4s_cpu->cpu_refresh_at = SDL_GetTicks() + 2500;    /* 2.5s 后读回真实状态 */
+    z4s_cpu->cpu_refresh_at = SDL_GetTicks() + 2500;    /* 2.5s 后开始读回真实状态（OC 可能需 5-8s，主循环重试） */
+    z4s_cpu->cpu_refresh_tries = 0;
 }
 
 
 
 /* ---- CPU 状态归属（原 app.c 的 cpu_* → cpu.c 私有） ---- */
-static CpuState CS = { 0, 0, -1, 0 };
+static CpuState CS = { 0, 0, -1, 0, 0, 0 };
 CpuState *cpu_state(void) { return &CS; }

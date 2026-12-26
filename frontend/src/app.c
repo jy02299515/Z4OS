@@ -61,7 +61,7 @@ const unsigned int RGB_COLOR_PRESET[RGB_COLOR_N] = {
     0xff5c7c, 0xff0000, 0xff9500, 0xffd60a, 0x30d158, 0x32d6d6, 0x0a84ff, 0xaf52de, 0xffffff
 };
 const int STANDBY_MIN[5] = { 1, 5, 10, 30, 0 };
-const char *CPU_MODE_NAME[NCPU_MODE] = { "默认 1.8GHz", "高频 2.0GHz" };
+const char *CPU_MODE_NAME[NCPU_MODE] = { "默认 1.8GHz", "高频 2.0GHz", "超频 2.2GHz" };
 const char *GPU_DEV = "/sys/class/devfreq/ff320000.gpu";
 const char *DDR_DEV = "/sys/class/devfreq/dmc";
 const char *POWERS[] = { "关机", "重启", "待机", "重启前端", "取消" };
@@ -176,7 +176,16 @@ int main(int argc, char **argv)
     session_load();
     recent_load();
     favs_load();
+    /* 2026-12-27 v104：先读 platform.json（含 cpu.oc_available）再 settings_load。
+     * 否则能力未读（默认0）会把 AIS 已保存的 cpu_mode=2 夹成1；且下面音量同步若触发
+     * settings_save() 会把错误的 1 写回 settings.json。cpu_status_load 只读文件，可在 SDL 初始化后调用。 */
+    cpu_status_load();
     settings_load();
+    {
+        int loaded_cpu_mode = z4s_set->set_cpu_mode;
+        z4s_set->set_cpu_mode = cpu_mode_clamp(loaded_cpu_mode);   /* 2026-12-27 v104：能力已知后夹值；AIS(oc_available=true) 保持2；无能力 2→1 */
+        if (z4s_set->set_cpu_mode != loaded_cpu_mode) settings_save();   /* 无 OC 能力时把 persisted 2 归一化回 1（NGP/旧rootfs）；AIS 不触发、不写回1 */
+    }
     /* UI i18n：有效 Z4OS_LANG（调试）> settings.lang > 默认 zh-CN；与 coreopts i18n.c 独立。
      * 语言切换时 action.c 会保存后自动重启前端（rc=0），新进程在此读取 settings.lang；必须早于首帧/早期 settings_save。 */
     ui_lang_init(z4s_set->set_lang, getenv("Z4OS_LANG"));
@@ -208,8 +217,10 @@ int main(int argc, char **argv)
      * → fallback max=1800 → "首次启动应用降频"。开机已由 z4os-cpu-oc.service 应用档位（stock
      * 档开机即 performance）；这里的 cpu_status_load() 只读状态，不改频率。 */
     cpu_status_load();    /* 读标称频率/温度/限频原因 */
-    if (z4s_cpu->cpu_sys_tier >= 0) z4s_set->set_cpu_mode = z4s_cpu->cpu_sys_tier > 0 ? 1 : 0;   /* 以系统实际档位为准（oc 视为高频） */
-    if (z4s_cpu->cpu_sys_tier == 2) { z4s_set->set_cpu_mode = 1; cpu_mode_apply(); }     /* 本机型不提供超频，落回 2.0G */
+    /* 2026-12-27 v104：以系统实际档位为准（0/1/2）。OC 第三档是否可用由 platform.json cpu.oc_available
+     * （pwm-fan/DTB）决定：oc_available=false 时 cpu_mode_clamp 把 2 夹回 1，绝不向系统发 oc；
+     * 不再把 tier==2 强制落回 stock（旧逻辑会抹掉 AIS 的 OC 档）。 */
+    if (z4s_cpu->cpu_sys_tier >= 0) z4s_set->set_cpu_mode = cpu_mode_clamp(z4s_cpu->cpu_sys_tier);
     if (access("/data/config/cpu-mode", F_OK) != 0) {     /* 首次启动：默认档 1.8G */
         z4s_set->set_cpu_mode = 0;
         cpu_mode_apply();
@@ -431,7 +442,17 @@ int main(int argc, char **argv)
         if (z4s_cpu->cpu_refresh_at && (Sint32)(SDL_GetTicks() - z4s_cpu->cpu_refresh_at) >= 0) {
             z4s_cpu->cpu_refresh_at = 0;
             cpu_status_load();
-            if (z4s_cpu->cpu_sys_tier >= 0) z4s_set->set_cpu_mode = z4s_cpu->cpu_sys_tier;
+            /* 2026-12-27 v104: OC 切档需 ~5-8s（set_gov_perf / 1800→2016 toggle / verify / ocvol / refresh_platform）。
+             * 在 platform.json 追上用户刚选的目标档之前，不能用旧 tier 覆盖 set_cpu_mode（否则 UI 显示回高频2.0，
+             * 而系统实际已 marker=oc/vdd1300/gov=performance）。每 500ms 重读，最多 24 次（首次 2.5s 后共 ~12s）；
+             * 仍不一致才接受系统实际档位（如 OC 被拒/失败）。 */
+            if (z4s_cpu->cpu_sys_tier >= 0 && z4s_cpu->cpu_sys_tier != z4s_set->set_cpu_mode && z4s_cpu->cpu_refresh_tries < 24) {
+                z4s_cpu->cpu_refresh_tries++;
+                z4s_cpu->cpu_refresh_at = SDL_GetTicks() + 500;
+            } else {
+                if (z4s_cpu->cpu_sys_tier >= 0) z4s_set->set_cpu_mode = cpu_mode_clamp(z4s_cpu->cpu_sys_tier);
+                z4s_cpu->cpu_refresh_tries = 0;
+            }
             dirty = 1; page_dirty = 1;
         }
         /* WifiConn / net 状态机（原 app.c 主循环 ~40 行逐行搬到 wifi.c：wifi_conn_tick / net_pending_tick） */

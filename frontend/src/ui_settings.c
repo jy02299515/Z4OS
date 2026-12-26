@@ -144,7 +144,7 @@ void page_settings(void)
         ui_fmt(gs, sizeof(gs), "游戏库 %d 个 · 收藏 %d 个", z4s_lib->ngames, fav_count());
         text(gs, cx, p.y + px(112), 13, C_DIM);
         setting_row((R){ cx, p.y + px(150), cwid, px(42) }, ui_tr("CPU 模式"),
-                    ui_tr(CPU_MODE_NAME[z4s_set->set_cpu_mode]), focus_is(14, 0), 14, 0);
+                    ui_tr(CPU_MODE_NAME[cpu_mode_clamp(z4s_set->set_cpu_mode)]), focus_is(14, 0), 14, 0);
         /* RGB：系统页只留一个总开关；灯效/亮度收进「RGB 设置」子页（方便以后扩展效果） */
         setting_row((R){ cx, p.y + px(204), cwid, px(42) }, ui_tr("RGB 灯效"),
                     ui_tr(z4s_set->set_rgb_mode ? "开" : "关"), focus_is(28, 0), 28, 0);

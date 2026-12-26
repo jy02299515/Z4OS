@@ -23,6 +23,14 @@
 #   - 高频档实测失效会自动回退到 1800
 set -u
 
+# 2026-12-27 v104: 串行化并发调用。前端 cpu_mode_apply 是 "(... ) &" 异步；快速连切三档时
+# 多个 z4os-cpu-oc mode 会并行 → 各 mode 的 set_gov_* 互相覆盖 → marker 与 governor 不一致
+# （实测出现 marker=oc 但 gov=schedutil）。flock 让它们排队，后到者最后执行（最后设置生效）。
+LOCKF=/run/z4os/cpu-oc.lock
+mkdir -p /run/z4os 2>/dev/null
+exec 9>"$LOCKF" 2>/dev/null
+flock 9 2>/dev/null || true
+
 MAX_OC=2016000          # 超频档目标频率（固件精确值 2016000063，见 clk-scmi 补丁）
 MAX_STOCK=2016000       # 标准档
 SAFE_MAX=1800000        # 省电档 / 失效回退档
@@ -168,7 +176,9 @@ guard_reason() {
 
 # ????? platform.json???????????? 600ms?
 # 本机是否开放超频（散热限制）
-oc_available() { [ -f "$OC_AVAILABLE_FILE" ]; }
+# 2026-12-27: AIS 有散热风扇（DTB 有 pwm-fan / hwmon pwmfan）→ 允许超频；
+#             NGP45H / XF55H 没有 pwm-fan 节点 → 仍不开放。
+oc_available() { [ -f "$OC_AVAILABLE_FILE" ] || [ -d /sys/devices/platform/pwm-fan ]; }
 
 refresh_platform() {
     [ -x /usr/bin/z4os-platform.sh ] || return 0
@@ -243,7 +253,7 @@ do_mode() {
             return 2
             ;;
     esac
-    echo "$(date '+%Y-%m-%dT%H:%M:%S%z') mode=$want max=$(cur_max)" >> "$LOG" 2>/dev/null
+    echo "$(date '+%Y-%m-%dT%H:%M:%S%z') mode=$want max=$(cur_max) caller=$(cat /proc/$PPID/comm 2>/dev/null) ppid=$PPID" >> "$LOG" 2>/dev/null
     rm -f "$CAP_STATE" 2>/dev/null
     refresh_platform
     return 0

@@ -30,7 +30,7 @@ typedef struct {
     int set_brightness;        /* 亮度 0..100 */
     int set_volume;            /* 音量 0..100 */
     int set_standby;           /* 待机分钟档位下标 */
-    int set_cpu_mode;          /* 0=省电 1=高频 2=超频 */
+    int set_cpu_mode;          /* 0=默认1.8 1=高频2.0 2=超频2.2（2 仅 cpu.oc_available 时可用） */
     /* 风扇（AIS 有 pwmfan；NGP/XF present=false → 设置项隐藏）。由 z4os-fan 持久化，不进 settings.json */
     int set_fan_present;       /* 1=有风扇/接口可用；0=无（隐藏） */
     int set_fan_mode;          /* 0=自动 1=关闭 2=手动 */

@@ -7,6 +7,9 @@ void brightness_apply(void);
 void cpu_boost_for_game(void);
 void cpu_boot_sync(void);
 void cpu_mode_apply(void);
+int  cpu_mode_count(void);          /* 可用 CPU 档位数：oc_available ? 3 : 2 */
+int  cpu_mode_clamp(int mode);      /* 夹到可用档位；oc_available=false 时 2→1，禁止进入 2/发 oc */
+int  cpu_mode_step(int cur, int dx);/* 在可用档位内循环：AIS 0/1/2；NGP/XF 0/1 */
 void cpu_set_gov(const char *gov);
 void cpu_status_load(void);
 void devfreq_set(const char *dev, const char *gov, const char *min_freq);

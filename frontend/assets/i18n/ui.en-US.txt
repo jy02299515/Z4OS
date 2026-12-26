@@ -84,6 +84,7 @@ CPU 模式=CPU Mode
 自动按温度调节 · 手动固定转速 · 关闭停转=Auto follows temperature · Manual fixed speed · Off stops fan
 默认 1.8GHz=Default 1.8GHz
 高频 2.0GHz=High 2.0GHz
+超频 2.2GHz=Overclock 2.2GHz
 RGB 灯效=RGB Lighting
 彩虹流光=Rainbow
 呼吸=Breathing

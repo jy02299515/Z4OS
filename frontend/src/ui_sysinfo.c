@@ -126,8 +126,7 @@ void page_sysinfo(void)
     {
         int cur = read_int_file("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq");
         /* 与 CPU_MODE_NAME 保持一致（该数组定义在本函数之后，此处用局部副本） */
-        int mode = z4s_set->set_cpu_mode;
-        if (mode < 0 || mode >= NCPU_MODE) mode = 0;
+        int mode = cpu_mode_clamp(z4s_set->set_cpu_mode);   /* v104：OC 档仅 oc_available 时显示 */
         snprintf(rows[n][0], 96, "CPU");
         int mhz = z4s_cpu->cpu_nominal_khz > 0 ? z4s_cpu->cpu_nominal_khz / 1000 : (cur > 0 ? cur / 1000 : 0);
         snprintf(rows[n][1], 96, "4×A53 %.2f GHz · %s", mhz / 1000.0, ui_tr(CPU_MODE_NAME[mode]));

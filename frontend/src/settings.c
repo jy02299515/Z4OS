@@ -17,7 +17,7 @@ void settings_load(void)
         z4s_set->set_gamma_g = json_int(b, "gamma_g", 100);
         z4s_set->set_gamma_b = json_int(b, "gamma_b", 100);
         z4s_set->set_cpu_mode = json_int(b, "cpu_mode", 0);
-        z4s_set->set_sfx_style = json_int(b, "sfx_style", 0);   /* 0=省电(默认) 1=高频 2=超频 */
+        z4s_set->set_sfx_style = json_int(b, "sfx_style", 0);   /* 注释沿用旧字段；CPU 档位见 cpu_mode */
         z4s_set->set_audio_out = json_int(b, "audio_out", 1);   /* 0=立体声 1=单声道（本机单扬声器默认 mono） */
         z4s_set->set_rgb_mode = json_int(b, "rgb_fx", json_int(b, "rgb_mode", 0));   /* 0关 1彩虹 2呼吸 3常亮(static) */
         z4s_set->set_rgb_bright = json_int(b, "rgb_bright", 100);
@@ -43,7 +43,7 @@ void settings_load(void)
             }
         }
     }
-    if (z4s_set->set_cpu_mode < 0 || z4s_set->set_cpu_mode >= NCPU_MODE) z4s_set->set_cpu_mode = 0;   /* 旧值 2=超频 → 归 0 */
+    if (z4s_set->set_cpu_mode < 0 || z4s_set->set_cpu_mode >= NCPU_MODE) z4s_set->set_cpu_mode = 0;   /* v104：settings_load 只做 0..NCPU_MODE-1 范围校验；OC 能力夹值在 cpu_status_load 之后（app.c）统一做 */
     if (z4s_set->set_audio_out < 0 || z4s_set->set_audio_out > 1) z4s_set->set_audio_out = 1;
     if (z4s_set->set_rgb_mode < 0 || z4s_set->set_rgb_mode >= RGB_FX_N) z4s_set->set_rgb_mode = 0;
     if (z4s_set->set_rgb_bright < 0) z4s_set->set_rgb_bright = 0;

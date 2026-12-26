@@ -290,7 +290,7 @@ static void nav_impl(int dx, int dy)
                     return;
                 }
                 if (z4s_set->setting_lock_idx == 6) {
-                    z4s_set->set_cpu_mode = (z4s_set->set_cpu_mode + (dx > 0 ? 1 : NCPU_MODE - 1)) % NCPU_MODE;
+                    z4s_set->set_cpu_mode = cpu_mode_step(z4s_set->set_cpu_mode, dx);   /* v104：只在可用档位循环（AIS 0/1/2；NGP 0/1） */
                     cpu_mode_apply();
                     settings_save();
                     dirty = 1;

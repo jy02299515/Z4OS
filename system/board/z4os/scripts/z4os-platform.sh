@@ -187,7 +187,7 @@ case "$CPU_MODE" in
     *)     CPU_MODE=stock; CPU_NOMINAL_KHZ=2016000 ;;
 esac
 CPU_OC_AVAILABLE=false
-[ -f /etc/z4os/oc-available ] && CPU_OC_AVAILABLE=true
+{ [ -f /etc/z4os/oc-available ] || [ -d /sys/devices/platform/pwm-fan ]; } && CPU_OC_AVAILABLE=true   # 2026-12-27: AIS 有 pwm-fan → 可 OC（与 z4os-cpu-oc.sh oc_available 一致）
 CPU_GUARD_ACTIVE=false
 CPU_GUARD_REASON=""
 if [ -f /run/z4os/cpu-cap ]; then
