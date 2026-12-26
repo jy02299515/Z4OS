@@ -379,6 +379,159 @@ static void add_game_commit(const char *sysdir, const char *sys, const char *fna
     z4s_lib->ngames++;
 }
 
+/* ---------- gamelist 自动补全 ----------
+ * 每次扫描完某机种后调用：把本次实际显示的游戏（m3u 隐藏分盘不在 games 内）与已有
+ * gamelist.xml 对比，只为缺少的 basename 追加 <game><path><name>；已有文件内容原样保留
+ * （中文名、<image>、注释、排序、未知标签一个字节不动），只在最后一个 </gameList> 前插入。
+ * 新 ROM → 自动出现骨架条目（name=当前显示名，方便后续在 gamelist 里改中文名）；
+ * 删除 ROM 不自动删旧条目（无害，避免误删已改好的名字）。Z4OS_GAMELIST_AUTO=0 可关闭。 */
+
+static void xml_escape_text(const char *in, char *out, size_t n)
+{
+    if (!n) return;
+    size_t o = 0;
+    for (; *in && o + 1 < n; in++) {
+        const char *r = NULL;
+        switch (*in) {
+        case '&': r = "&amp;"; break;
+        case '<': r = "&lt;"; break;
+        case '>': r = "&gt;"; break;
+        case '"': r = "&quot;"; break;
+        case '\'': r = "&apos;"; break;
+        default: break;
+        }
+        if (r) {
+            size_t rl = strlen(r);
+            if (o + rl >= n) break;
+            memcpy(out + o, r, rl); o += rl;
+        } else {
+            out[o++] = *in;
+        }
+    }
+    out[o] = 0;
+}
+
+static void gl_append(char **buf, size_t *len, size_t *cap, const char *s)
+{
+    size_t l = strlen(s);
+    if (*len + l + 1 > *cap) {
+        size_t nc = *cap ? *cap * 2 : 8192;
+        while (nc < *len + l + 1) nc *= 2;
+        char *nb = (char *)realloc(*buf, nc);
+        if (!nb) return;
+        *buf = nb; *cap = nc;
+    }
+    memcpy(*buf + *len, s, l);
+    *len += l; (*buf)[*len] = 0;
+}
+
+void gamelist_auto_add(const char *sysdir, const char *gl_path, int first_game, int last_game)
+{
+    LibraryState *z4s_lib = library_state();
+    const char *ae = getenv("Z4OS_GAMELIST_AUTO");
+    if (ae && !strcmp(ae, "0")) return;
+    if (last_game <= first_game || z4s_lib->ngl >= GL_ENT_MAX) return;
+
+    int total = last_game - first_game;
+    const char **bases = (const char **)calloc((size_t)total, sizeof(char *));
+    if (!bases) return;
+    int nb = 0;
+    char *add = NULL;
+    size_t alen = 0, acap = 0;
+    for (int i = first_game; i < last_game; i++) {
+        Game *g = &z4s_lib->games[i];
+        const char *rom = g->rom;
+        const char *base = strrchr(rom, '/');
+        base = base ? base + 1 : rom;
+        if (glent_find(z4s_lib, base) >= 0) continue;
+        int dup = 0;
+        for (int k = 0; k < nb; k++)
+            if (!strcasecmp(bases[k], base)) { dup = 1; break; }
+        if (dup) continue;
+        bases[nb++] = base;
+
+        size_t dl = strlen(sysdir);
+        const char *rel = rom;
+        if (!strncmp(rom, sysdir, dl) && rom[dl] == '/') rel = rom + dl + 1;
+        char rawpath[1024], rawname[256];
+        snprintf(rawpath, sizeof(rawpath), "./%s", rel);
+        ccpy(rawname, sizeof(rawname), g->name[0] ? g->name : base);
+        char epath[4096], ename[1024];
+        xml_escape_text(rawpath, epath, sizeof(epath));
+        xml_escape_text(rawname, ename, sizeof(ename));
+        char entry[6144];
+        snprintf(entry, sizeof(entry),
+                 "  <game>\n    <path>%s</path>\n    <name>%s</name>\n  </game>\n",
+                 epath, ename);
+        gl_append(&add, &alen, &acap, entry);
+    }
+    free(bases);
+    if (!add || nb == 0) { free(add); return; }
+
+    char *orig = NULL;
+    size_t olen = 0;
+    FILE *fi = fopen(gl_path, "rb");
+    if (fi) {
+        if (fseek(fi, 0, SEEK_END) == 0) {
+            long sz = ftell(fi);
+            if (sz > 0 && (unsigned long)sz <= GL_READ_MAX) {
+                olen = (size_t)sz;
+                orig = (char *)malloc(olen + 1);
+                if (orig) {
+                    fseek(fi, 0, SEEK_SET);
+                    if (fread(orig, 1, olen, fi) != olen) { free(orig); orig = NULL; olen = 0; }
+                    else orig[olen] = 0;
+                }
+            }
+        }
+        fclose(fi);
+        if (!orig) {
+            fprintf(stderr, "z4os-shell: gamelist auto %s: 已有文件读取失败/过大，跳过\n", gl_path);
+            free(add); return;
+        }
+    }
+
+    char *close = NULL;
+    if (orig) {
+        for (char *q = orig; (q = strstr(q, "</gameList>")) != NULL; q += 11) close = q;
+        if (!close) {
+            fprintf(stderr, "z4os-shell: gamelist auto %s: 找不到 </gameList>，跳过（不破坏原文件）\n", gl_path);
+            free(orig); free(add); return;
+        }
+    }
+
+    char tmp[1200];
+    snprintf(tmp, sizeof(tmp), "%s/.gamelist-auto.tmp.%d", sysdir, (int)getpid());
+    FILE *fo = fopen(tmp, "wb");
+    if (!fo) {
+        fprintf(stderr, "z4os-shell: gamelist auto %s: 无法写临时文件（只读？），跳过\n", gl_path);
+        free(orig); free(add); return;
+    }
+    int ok = 1;
+    if (orig) {
+        size_t pre = (size_t)(close - orig);
+        if (pre && fwrite(orig, 1, pre, fo) != pre) ok = 0;
+        if (ok && pre && orig[pre - 1] != '\n') fputc('\n', fo);
+        if (ok && fwrite(add, 1, alen, fo) != alen) ok = 0;
+        if (ok && fwrite(close, 1, strlen(close), fo) != strlen(close)) ok = 0;
+    } else {
+        static const char hdr[] = "<?xml version=\"1.0\"?>\n<gameList>\n";
+        static const char end[] = "</gameList>\n";
+        if (fwrite(hdr, 1, sizeof(hdr) - 1, fo) != sizeof(hdr) - 1) ok = 0;
+        if (ok && fwrite(add, 1, alen, fo) != alen) ok = 0;
+        if (ok && fwrite(end, 1, sizeof(end) - 1, fo) != sizeof(end) - 1) ok = 0;
+    }
+    if (fclose(fo) != 0) ok = 0;
+    if (!ok || rename(tmp, gl_path) != 0) {
+        unlink(tmp);
+        fprintf(stderr, "z4os-shell: gamelist auto %s: 写入失败，原文件未改\n", gl_path);
+    } else {
+        fprintf(stderr, "z4os-shell: gamelist auto %s: +%d 条（原 %d 条；已有名字/图片保留）\n", gl_path, nb, z4s_lib->ngl);
+    }
+    free(orig);
+    free(add);
+}
+
 void add_game_ex(const char *sysdir, const char *sys, const char *fname, int check_size)
 {
     {

@@ -53,6 +53,8 @@ void launch_script(const char *script, const char *needs);
 void launch_script_as(const char *script, const char *needs, const char *id, const char *system);
 void load_platform(void);
 void parse_gamelist(const char *path);
+/* 扫描后自动补全 gamelist：只追加缺失条目，已有 name/image/内容不改；Z4OS_GAMELIST_AUTO=0 关闭 */
+void gamelist_auto_add(const char *sysdir, const char *gl_path, int first_game, int last_game);
 void port_find_script(const char *dir, const char *launch, char *out, size_t n);
 void recent_load(void);
 void recent_push(const char *rom);

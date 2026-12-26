@@ -1209,6 +1209,12 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.9 之后，2026-12-26）— gamelist 自动补全（全核心，只追加缺失条目）
+
+- **需求**：用户问 gamelist 能否根据 ROM 自动生成，方便后续改名，其他核心也一样。实现为每次 UI 扫描后自动补全，全机种共用（3 M：proto_data.h 声明、apps_scan.c 每系统 scan_sys_dir 后调用、library.c `xml_escape_text/gl_append/gamelist_auto_add`）。
+- **行为**：`scan_library` 对每个 sysdir：`parse_gamelist`→`scan_sys_dir`→`gamelist_auto_add(sysdir,gl,_before,ngames)`；只遍历**本次实际显示**的新增游戏（m3u 隐藏分盘不在内）；按 basename（`glent_find` 大小写不敏感）比对已有条目，缺失则追加 `<game><path>./相对路径</path><name>当前显示名</name></game>`；已有 gamelist 只有最后 `</gameList>` 前插入，中文名/`<image>`/注释/排序/未知标签原样保留；无 gamelist 生成标准骨架；写 `.gamelist-auto.tmp.<pid>` + rename 原子替换；XML文本转义（&<>"'）；找不到闭合/读失败/过大/只读/临时写失败则跳过不破坏原文件；`Z4OS_GAMELIST_AUTO=0` 可关闭；自动名=当前显示名（不翻译英文）；**删除 ROM 不自动删旧条目**（不显示、保护已改名；重命名 ROM 会新增条目、旧条目保留）；Ports 不参与。记录已注明限制：新增条目去重使用线性 `bases` 扫描，超大库首次生成大量条目可能偏慢（AIS 86条正常，未做超大库首次生成压测）。
+- **验证/部署**：新UI **20e8e8b95e2a3255e513e9965152c2d2/519,208B**（旧d624357c备份.bak.pre-glauto）；z4run777f4542/190608B、catalog33afbe83/259不变；host/cross0warn、make test通过；独立Docker tests/check-private/preflight/diff check/sync29全过。AIS：部署后19个新gamelist +86条；fbneo原8条md5 `ba9a303f…` 完全不变；20个 XML ElementTree全部通过；`[sys]`93 ROM+1 Ports=94，`library 94 games`一致；PSX gamelist 9条含`./生化危机 2.m3u`、无A/B隐藏盘；第二次重启无任何auto日志（幂等）。FC改`super-mario-bros-cn.nes` `<name>`为`超级马里奥兄弟`→重启1条、无auto、搜索显示中文；复制`新ROM测试.nes`→auto +1条保留已有中文名，library95/FC两条，搜索出现新卡；删测试ROM+手删条目→回94/FC1中文名保留。AIS最终ui23734 Home、mount0/vtcon1=0/dropins0/无快照/RGBoff60、gl_count20；NGP部署20e8e8b9（ui10229 Home、off20、gl_count0无auto），z4run777f4542不变；XF未动。记录Z4OS-gamelist自动补全-20261226.md。
+
 ### 未发布（v0.3.9 之后，2026-12-26）— 多碟 m3u 换盘 + FBNeo/GB 核心选项长列表修复
 
 - **多碟 m3u / RE2 换盘**（6M）：`apps_scan.c` 只扫描当前目录 `.m3u`，收集引用文件的 stem（相对路径、`./`、子目录、CRLF/BOM、#注释；忽略绝对路径）→ `md_disc_hidden()` 隐藏被 m3u 引用的同 stem 光盘格式文件（cue/bin/chd/img/iso/mdf/ccd/mds/cdi/gdi/pbp/cso/toc/cbn/sub/sbi/wav），并隐藏被引用子目录整目录；`library.c` `.m3u` 豁免 <4KB 空占位过滤（m3u 自身永不隐藏）。**限制**：只按同 stem 隐藏，支持单 bin+cue（如 RE2）或单 chd；多轨 cue 各自独立 TrackNN.bin 未解析、可能仍单独显示；m3u 放子目录/ES-DE 式目录未支持（注释/记录已写）。

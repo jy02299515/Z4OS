@@ -376,9 +376,12 @@ void scan_library(void)
         Uint32 _g0 = SDL_GetTicks();
         parse_gamelist(gl);
         _gl_ms += SDL_GetTicks() - _g0;
+        int _g_before = z4s_lib->ngames;
         Uint32 _s0 = SDL_GetTicks();
         scan_sys_dir(sysdir, sys, 0);
         _scan_ms += SDL_GetTicks() - _s0;
+        /* 扫描后自动补全 gamelist（只追加缺失条目；已有中文名/图片原样保留） */
+        gamelist_auto_add(sysdir, gl, _g_before, z4s_lib->ngames);
     }
     closedir(d);
     qsort(z4s_lib->games, z4s_lib->ngames, sizeof(Game), cmp_games);
