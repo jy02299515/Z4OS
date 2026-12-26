@@ -94,13 +94,29 @@ void warm_covers(void)
 }
 
 /* 封面缩略图缓存：首次解码后写 240x320 小图到 /data/cache/coverthumb/，
- * 以后直接读小 PNG（解码 ~1ms），避免大图反复解码导致翻页卡顿。 */
+ * 以后直接读小图（解码 ~1ms），避免大图反复解码导致翻页卡顿。
+ * 缓存键 = 源路径 + 源文件 mtime + 大小：同名替换/重压封面会换键重建，不再命中旧缩略图。
+ * 注意：进程内 covc[] 纹理仍按 path 缓存，换图后需重开/重启 UI 才刷新画面；
+ *       磁盘缩略图键已自动失效，无需手动清封面缓存。 */
 
 void cover_thumb_path(const char *src, char *out, size_t n)
 {
     unsigned long h = 2166136261UL;
     for (const unsigned char *p = (const unsigned char *)src; p && *p; p++) {
         h ^= *p; h *= 16777619UL;
+    }
+    struct stat st;
+    if (stat(src, &st) == 0) {
+        unsigned long long v = (unsigned long long)st.st_mtime;
+        for (int i = 0; i < 8; i++) {
+            h ^= (unsigned long)((v >> (i * 8)) & 0xff);
+            h *= 16777619UL;
+        }
+        v = (unsigned long long)st.st_size;
+        for (int i = 0; i < 8; i++) {
+            h ^= (unsigned long)((v >> (i * 8)) & 0xff);
+            h *= 16777619UL;
+        }
     }
     snprintf(out, n, "/data/cache/coverthumb/%08lx.jpg", h & 0xffffffffUL);
 }

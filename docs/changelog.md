@@ -1209,6 +1209,12 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.9 之后，2026-12-26）— 换封面不生效：缩略图缓存键加入源文件 mtime+size
+
+- 用户反馈 PS1 铁拳封面换新后仍显示旧图。根因：`cover.c::cover_thumb_path()`的磁盘缩略图缓存键只哈希源路径；`cover_get()`优先读 `/data/cache/coverthumb/<hash>.jpg`，不检查源图mtime/size，旧path-only键`d94b0dd4.jpg`（旧PS the Best封面）一直被命中。另 `covc[]` 内存纹理按path缓存，换图后也要重开/重启UI才刷新。
+- 修复（1 M `frontend/src/cover.c`）：`cover_thumb_path()`的FNV-1a键在路径后追加源文件`st_mtime`8字节小端+`st_size`8字节小端；stat失败退回path-only旧行为；输出文件名格式仍8hex；裁剪/缓存目录/storage_trim（128MB/4096张）不变；旧键成为孤立文件（本次手动清103张，以后不需手动清）。**限制**：mtime只取秒级，同一秒/FAT同一时间粒度内等长内容覆盖极端情况仍可能命中旧键；运行中covc[]旧纹理仍要重启UI（已注释/record写清）。
+- **验证/部署**：UI **a03e96956b368d78f3e03db77b4415b5/519,208B**（备份.bak.pre-covcache=20e8e8b9）；z4run777f4542/190608B、catalog33afbe83/259不变；host/cross0warn、make test通过；独立Docker tests/check-private/preflight/diff check/sync29全过。AIS：清旧thumbs103→0→重启搜索“铁拳”自动重建7张、旧d94b0dd4.jpg不再存在、截图`tekken-cover-fixed.png`显示新标准版Tekken3封面；`touch`源图（mtime变/size/内容不变）→重启 thumbs7→8 新建`7e7e910d.jpg`→证明mtime参与键。AIS收尾ui27765 Home/无快照/RGBoff60/mount0/dropins0；NGP已部署a03e9695（ui11907 Home/off20/mount0/dropins0）；两机UI a03e9695、z4run777f4542；XF未动。记录Z4OS-封面缩略图缓存失效-20261226.md。
+
 ### 未发布（v0.3.9 之后，2026-12-26）— gamelist 自动补全（全核心，只追加缺失条目）
 
 - **需求**：用户问 gamelist 能否根据 ROM 自动生成，方便后续改名，其他核心也一样。实现为每次 UI 扫描后自动补全，全机种共用（3 M：proto_data.h 声明、apps_scan.c 每系统 scan_sys_dir 后调用、library.c `xml_escape_text/gl_append/gamelist_auto_add`）。
