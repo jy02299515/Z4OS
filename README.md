@@ -5,8 +5,8 @@
 [![license](https://img.shields.io/github/license/jy02299515/Z4OS.svg)](LICENSE)
 [![release](https://img.shields.io/github/v/release/jy02299515/Z4OS.svg)](https://github.com/jy02299515/Z4OS/releases)
 
-面向 **RK3562** 掌机的开源 Linux 系统：**系统镜像 + 手柄优先前端 + libretro 宿主 + 设备脚本**。
-An open-source Linux handheld system for **RK3562** devices: image, frontend, libretro host and device scripts.
+面向 **RK3562** 掌机的轻量开源 Linux 系统，基于**极简 Sway/Wayland 会话**：系统镜像 + 手柄优先前端 + libretro 宿主 + 设备脚本。
+A lightweight open-source Linux handheld system for **RK3562** devices built around a **minimal Sway/Wayland session**: image, gamepad-first frontend, libretro host and device scripts.
 
 > **最新发布 / Latest：[v0.3.9](https://github.com/jy02299515/Z4OS/releases/tag/v0.3.9)**（2026-12-26）
 > [发布说明 / Release notes](docs/release-notes-v0.3.9-short.md) · [更新日志 / Changelog](docs/changelog.md) · [全部发布 / Releases](https://github.com/jy02299515/Z4OS/releases)
@@ -30,7 +30,7 @@ An open-source Linux handheld system for **RK3562** devices: image, frontend, li
 
 ### v0.3.9 亮点
 
-- **手柄优先的 kiosk 前端**：首页 / 游戏 / 软件 / 模拟器 / 其他 五页；Sway/Wayland 为日常显示栈，KMSDRM 可作回退；不依赖 Electron。
+- **轻量极简 Sway/Wayland 会话（核心亮点）**：不做厚重桌面、不依赖 Electron；只运行裁剪后的 Sway kiosk 会话，五页手柄优先前端（首页/游戏/软件/模拟器/其他）、z4run、独立模拟器与常驻 OSD 都是同一会话内客户端。KMSDRM 仍保留为可选回退。
 - **同 Sway 会话流转**：进入游戏/应用不再重建合成器，消除约 0.85s 的 Sway 重建空窗，退出回 UI 仍在同一会话。
 - **英文界面 / OSD / eMMC 工具**：语言可切换并在确认后自动重启前端；英文 OSD（Sway 常驻层 + KMS z4run PNG + 内嵌音量兜底）；eMMC 工具 310 条英文；英文核心项直接显示原文。
 - **RGB 设置**：系统页总开关 + 设置子页（亮度 / 效果：彩虹流光·呼吸·常亮 / 颜色）；9 个预设色、彩虹流光时颜色锁定。AIS 按机型显示 `暗/中/亮` 三档；NGP45H 保留 0–100% 真彩亮度。实际灯光颜色已由用户验收。
@@ -88,11 +88,11 @@ An open-source Linux handheld system for **RK3562** devices: image, frontend, li
 
 ## English
 
-Z4OS is an open-source Linux handheld system for **RK3562** devices: a gamepad-first five-tab Sway/Wayland frontend (KMSDRM fallback), a minimal libretro host (`z4run`), device scripts and reproducible source/build tooling.
+Z4OS is a lightweight open-source Linux handheld system for **RK3562** devices built around a **minimal Sway/Wayland session**: a gamepad-first five-tab frontend, a minimal libretro host (`z4run`), device scripts and reproducible source/build tooling. KMSDRM remains available as an optional fallback.
 
 **Status (v0.3.9):** validated and deployed on **Pocket AIS** and **NGP45H** (1024×768). **XF55H** is an engineering unit and is **deferred** from per-release validation; v0.3.9 was not pushed to or validated on XF55H — do not flash it with this release's guide.
 
-**Highlights:** same-Sway game/app transition (removes the ~0.85s compositor-rebuild gap and returns to the same session); full English UI/OSD/eMMC tooling with language-confirm auto-restart; RGB sections (brightness / rainbow·breath·steady / 9 colors, color locked in rainbow), AIS three-level brightness vs NGP 0–100%; FBNeo `SET_ROTATION` and working libretro core-option pass-through/env cache; same-boot return to previous focus/filter/scroll with validated one-shot snapshots; eMMC tool, Moonlight per-model config, ARMSX2 settings; power-menu “Restart frontend”, unified setting mode1, gamma slider normalization, battery/SFX fixes and other-page 16-slot placeholders.
+**Highlights:** lightweight minimal Sway/Wayland session (no heavy desktop or Electron; UI, z4run, emulators and OSD live in the same session; KMSDRM optional fallback); same-Sway game/app transition (removes the ~0.85s compositor-rebuild gap and returns to the same session); full English UI/OSD/eMMC tooling with language-confirm auto-restart; RGB sections (brightness / rainbow·breath·steady / 9 colors, color locked in rainbow), AIS three-level brightness vs NGP 0–100%; FBNeo `SET_ROTATION` and working libretro core-option pass-through/env cache; same-boot return to previous focus/filter/scroll with validated one-shot snapshots; eMMC tool, Moonlight per-model config, ARMSX2 settings; power-menu “Restart frontend”, unified setting mode1, gamma slider normalization, battery/SFX fixes and other-page 16-slot placeholders.
 
 **Downloads (v0.3.9):** from the [GitHub Release](https://github.com/jy02299515/Z4OS/releases/tag/v0.3.9) — `z4os-apps-v0.3.9.tar.zst` (422,182,400B, complete `/apps`) and `z4os-20261226-v98.img.zst` (304,278,235B, generic clean v98 full-card image, zstd-compressed raw). Each has `.sha256` / `.manifest.txt`; full hashes, flashing steps and known limitations are in the [release notes](docs/release-notes-v0.3.9-short.md). A full-card image erases the card; back up first. The boot partition ships only `wpa.conf.example`; WiFi credentials are not included. Extract `/apps` on PC/WSL with `zstd -dc z4os-apps-v0.3.9.tar.zst | tar -xpf - -C <mounted-root>`.
 
