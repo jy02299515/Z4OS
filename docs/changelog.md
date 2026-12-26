@@ -1215,7 +1215,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **RGB**：系统页总开关 + RGB 设置子页三段（亮度/效果：彩虹流光/呼吸/常亮/颜色）；彩虹流光颜色锁定不可调，呼吸/常亮可选 9 个预设色（/#RRGGBB+色点），默认主题粉 #ff5c7c；系统 v94 颜色契约（breath/static带色，rainbow/off不带）。AIS 三档亮度按机型显示暗/中/亮，切档写5/50/100，NGP保持0..100%；实际灯光颜色用户已真机验收。系统 v95 vcc-led 修复；AIS MCU 呼吸速度暂不可调（等作者）。
 - **FBNeo/coreopts**：z4run 实现 SET_ROTATION（软件路径），修正 GET_OVERSCAN/SET_MESSAGE 误读 av_info、env_str缓存key栈指针串值；launch.sh 导出 /data/config/coreopts/<SYS>.conf → Z4RUN_OPT_*。竖屏模式开关真实生效（AIS 1941 enabled/disabled 实机），所有 libretro 核心 coreopts 从此真正生效（正向行为变化）；GET_VARIABLE_UPDATE 仍 false；硬件渲染旋转未处理。
 - **系统 v93–v98**：v93 RK817 关机清 POWER_EN_SAVE + 电量计哨兵 GAUGE-ANOMALY；v94 AIS RGB MCU 后端；v95 vcc-led enable_count 累计修复；v97 AIS三档亮度；v98 自写 UART（**删除原厂 mcu_led，无 vendor 二进制**，已并入 main；AIS现场static green→bright5/50/100→breath ff0000→rainbow→off每步status正确、无/usr/bin/mcu_led）。v92同Sway/v91开机震动/DTB选择延续；XF55H仍暂缓未动。
-- **产物/验证**：apps z4os-apps-v0.3.9.tar.zst（完整载荷/新UI0.3.9/z4run/launch/eMMC等）；通用 clean镜像 `z4os-20261226-v98.img.zst` 304,278,235B/SHA c4d15145…（raw a2448697…/rootfs e7338d84…/initramfs c0e4fbef…，v98交接包f1b33583…已并入main）；AIS/NGP UI/功能验证；host/cross/test/SAN/check-private/preflight全过；详见 docs/release-notes-v0.3.9-short.md。v0.3.8及更早 tag/assets未动。
+- **产物/验证**：apps **z4os-apps-v0.3.9.tar.zst 422,182,400B / SHA-256 f6758099…0d1d36 / 4,040成员**（完整载荷/新UI0.3.9/z4run/launch/eMMC等）；通用 clean镜像 `z4os-20261226-v98.img.zst` 304,278,235B/SHA c4d15145…（raw a2448697…/rootfs e7338d84…/initramfs c0e4fbef…，v98交接包f1b33583…已并入main）；AIS/NGP UI/功能验证；host/cross/test/SAN/check-private/preflight全过；详见 docs/release-notes-v0.3.9-short.md。v0.3.8及更早 tag/assets未动。
 
 ### v0.3.9 内容明细（2026-12-26）— 退出游戏/应用恢复进入前焦点 + 其他页 16 槽占位
 

@@ -7,7 +7,7 @@
 ### 下载与校验
 
 - **源码**：tag `v0.3.9`；`main` 为纯源码树，GitHub 自动生成源码归档。`v0.3.8` 及更早 tag/Release 资产保持原样。
-- **设备载荷** `z4os-apps-v0.3.9.tar.zst`：**{{APPS_BYTES}} 字节**，SHA-256 `{{APPS_SHA256}}`；**{{APPS_MEMBERS}} 成员**，内含 `/apps` 全量载荷（设备根下解包）。其中 `z4os-ui` 510,824B MD5 `f5eb4f3cf1b7860485bfa0de5733aad4`；ui.en-US 词典 11,577B / 259 条 / MD5 `33afbe83d88ad09834ddd082d50bb1f0`；about 129bd91e25356003ab9fef785dac8a99。其它关键载荷：`z4run` fa26fc4b0919132411ee39f33eaa3c5d，`launch.sh` 84b9a024cc194e507efa26f0096c59a5，eMMC 工具/英文 OSD 等延续 v0.3.8。
+- **设备载荷** `z4os-apps-v0.3.9.tar.zst`：**422,182,400 字节**，SHA-256 `f67580994461ea6c65876c4bcf89e7f2469caf49c4c54967372f67d8880d1d36`；**4,040 成员**，内含 `/apps` 全量载荷（设备根下解包）。其中 `z4os-ui` 510,824B MD5 `f5eb4f3cf1b7860485bfa0de5733aad4`；ui.en-US 词典 11,577B / 259 条 / MD5 `33afbe83d88ad09834ddd082d50bb1f0`；about 129bd91e25356003ab9fef785dac8a99。其它关键载荷：`z4run` fa26fc4b0919132411ee39f33eaa3c5d，`launch.sh` 84b9a024cc194e507efa26f0096c59a5，eMMC 工具/英文 OSD 等延续 v0.3.8。
 - **通用系统镜像** `z4os-20261226-v98.img.zst`：**304,278,235 字节**，SHA-256 `c4d15145523d1a8fca29b75ecf65093521004a90677e4470ec9dcdc0548dac36`；zstd 解压得 `z4os-20261226-v98.img`（3,959,422,976 字节，SHA-256 `a244869710335f6410f6fc149b71f041599957b0e3d86df54ddabf0e1c188057`）。rootfs MD5 `e7338d8454ceda442abbb78c9a0ccca5`，initramfs MD5 `c0e4fbefc5882d5692c22cc18d1df4b2`；boot 只有 `wpa.conf.example`、无 WiFi 凭据。本轮只发通用 v0.3.9 镜像，无 hybrid/XF55H；v0.3.8/0.3.7/0.3.6/0.3.5 附件未动。二进制附件同时有 `.sha256` 与 `.manifest.txt`。
 
 ### 本版重点（v0.3.8 之后）
@@ -65,7 +65,7 @@
 ### Downloads and verification
 
 - **Source**: tag `v0.3.9`; `main` stays source-only and GitHub supplies automatic source archives. `v0.3.8` and older release assets are unchanged.
-- **Device payload** `z4os-apps-v0.3.9.tar.zst`: **{{APPS_BYTES}} bytes**, SHA-256 `{{APPS_SHA256}}`; **{{APPS_MEMBERS}} members**, complete `/apps` payload. Key files: `z4os-ui` 510,824B MD5 `f5eb4f3cf1b7860485bfa0de5733aad4`; ui.en-US 11,577B / 259 entries / MD5 `33afbe83d88ad09834ddd082d50bb1f0`; about 129bd91e25356003ab9fef785dac8a99; `z4run` fa26fc4b0919132411ee39f33eaa3c5d, `launch.sh` 84b9a024cc194e507efa26f0096c59a5.
+- **Device payload** `z4os-apps-v0.3.9.tar.zst`: **422,182,400 bytes**, SHA-256 `f67580994461ea6c65876c4bcf89e7f2469caf49c4c54967372f67d8880d1d36`; **4,040 members**, complete `/apps` payload. Key files: `z4os-ui` 510,824B MD5 `f5eb4f3cf1b7860485bfa0de5733aad4`; ui.en-US 11,577B / 259 entries / MD5 `33afbe83d88ad09834ddd082d50bb1f0`; about 129bd91e25356003ab9fef785dac8a99; `z4run` fa26fc4b0919132411ee39f33eaa3c5d, `launch.sh` 84b9a024cc194e507efa26f0096c59a5.
 - **Generic clean system image** `z4os-20261226-v98.img.zst`: **304,278,235 bytes**, SHA-256 `c4d15145523d1a8fca29b75ecf65093521004a90677e4470ec9dcdc0548dac36`; decompresses to `z4os-20261226-v98.img` (3,959,422,976 bytes, SHA-256 `a244869710335f6410f6fc149b71f041599957b0e3d86df54ddabf0e1c188057`), rootfs MD5 `e7338d8454ceda442abbb78c9a0ccca5`, initramfs MD5 `c0e4fbefc5882d5692c22cc18d1df4b2`; boot only `wpa.conf.example`, no WiFi credentials. Generic v0.3.9 only; no hybrid/XF55H. v0.3.8/0.3.7/0.3.6/0.3.5 assets untouched. Each binary has `.sha256`/`.manifest.txt`.
 
 ### Highlights (since v0.3.8)
