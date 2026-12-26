@@ -1,0 +1,13 @@
+diff --git a/projects/ROCKNIX/devices/RK356X/linux/dts/rockchip/rk3562-pocket-ais.dts b/projects/ROCKNIX/devices/RK356X/linux/dts/rockchip/rk3562-pocket-ais.dts
+index 87f9589..8686827 100644
+--- a/projects/ROCKNIX/devices/RK356X/linux/dts/rockchip/rk3562-pocket-ais.dts
++++ b/projects/ROCKNIX/devices/RK356X/linux/dts/rockchip/rk3562-pocket-ais.dts
+@@ -71,7 +71,7 @@
+ 		interrupt-parent = <&gpio2>;
+ 		interrupts = <RK_PA1 IRQ_TYPE_EDGE_FALLING>;
+ 		pwms = <&pwm4 0 50000 0>;
+-		cooling-levels = <0 50 100 150 200 255>;
++		cooling-levels = <0 50 100 150 200 200>;
+ 		rockchip,temp-trips = <50000 1
+ 				       55000 2
+ 				       60000 3

@@ -79,7 +79,7 @@ fi
 cp -f "$OUT/tools/z4os-fallback-ui" "$T/usr/bin/z4os-fallback-ui"
 chmod +x "$T/usr/bin/z4os-fallback-ui"
 # 契约命令去掉 .sh 后缀（/usr/bin/z4os-status 这种更好敲）
-for n in z4os-status z4os-platform z4os-brightness z4os-volume z4os-audio z4os-power z4os-video-mode z4os-run-game z4os-format-romcard z4os-gpu z4os-zram z4os-cpu-oc z4os-bt z4os-perfw z4os-degraded-check z4os-irqpin z4wifi z4os-pmbind z4os-romcard; do
+for n in z4os-status z4os-platform z4os-brightness z4os-volume z4os-audio z4os-power z4os-video-mode z4os-run-game z4os-format-romcard z4os-gpu z4os-zram z4os-cpu-oc z4os-fan z4os-bt z4os-perfw z4os-degraded-check z4os-irqpin z4wifi z4os-pmbind z4os-romcard; do
   [ -f "$T/usr/bin/$n.sh" ] && ln -sf "$n.sh" "$T/usr/bin/$n"
 done
 
@@ -163,6 +163,7 @@ ln -sf /etc/systemd/system/z4os-idle.service       "$WANTS/z4os-idle.service"
 ln -sf /etc/systemd/system/z4os-splash.service     "$WANTS/z4os-splash.service"
 ln -sf /etc/systemd/system/z4os-zram.service       "$WANTS/z4os-zram.service"
 ln -sf /etc/systemd/system/z4os-cpu-oc.service    "$WANTS/z4os-cpu-oc.service"
+ln -sf /etc/systemd/system/z4os-fan.service     "$WANTS/z4os-fan.service"
 ln -sf /etc/systemd/system/z4os-rgb.service      "$WANTS/z4os-rgb.service"
 # P0-12?PortMaster ??????? + ??????
 ln -sf /etc/systemd/system/z4os-pmbind.service "$WANTS/z4os-pmbind.service"

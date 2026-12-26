@@ -1,0 +1,36 @@
+diff --git a/drivers/hwmon/pwm-fan.c b/drivers/hwmon/pwm-fan.c
+index 10f935e9a..b0d3d052c 100644
+--- a/drivers/hwmon/pwm-fan.c
++++ b/drivers/hwmon/pwm-fan.c
+@@ -542,6 +542,10 @@ static int pwm_fan_thermal_notifier_call(struct notifier_block *nb,
+ 	if (event != SYSTEM_MONITOR_CHANGE_TEMP)
+ 		return NOTIFY_OK;
+ 
++	/* Z4OS: auto only when pwm1_enable == 2; manual (1) / off (0) keep user value */
++	if (ctx->enable_mode != pwm_enable_reg_enable)
++		return NOTIFY_OK;
++
+ 	state = pwm_fan_temp_to_state(ctx, event_data->temp);
+ 	if (state > ctx->pwm_fan_max_state)
+ 		return NOTIFY_BAD;
+@@ -614,13 +618,16 @@ static int pwm_fan_probe(struct platform_device *pdev)
+ 		return -EINVAL;
+ 	}
+ 
+-	ctx->enable_mode = pwm_disable_reg_enable;
++	/* Z4OS: default AUTO (pwm1_enable=2) so system_monitor temp-trips drives it.
++	 * pwm1_enable=1 manual (pwm1 not overridden), 0 off. */
++	ctx->enable_mode = pwm_enable_reg_enable;
+ 
+ 	/*
+-	 * Set duty cycle to maximum allowed and enable PWM output as well as
+-	 * the regulator. In case of error nothing is changed
++	 * Z4OS: start at 0 instead of MAX_PWM; otherwise the fan blips to full
++	 * speed (255) at probe until the first temp event sets the real level.
++	 * In case of error nothing is changed
+ 	 */
+-	ret = set_pwm(ctx, MAX_PWM);
++	ret = set_pwm(ctx, 0);
+ 	if (ret) {
+ 		dev_err(dev, "Failed to configure PWM: %d\n", ret);
+ 		return ret;

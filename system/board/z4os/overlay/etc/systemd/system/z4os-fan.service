@@ -1,0 +1,16 @@
+[Unit]
+Description=Z4OS fan control (AIS pwm-fan: auto via DTS temp-trips, manual via z4os-fan)
+Documentation=file:/usr/bin/z4os-fan
+After=local-fs.target
+Before=z4os-frontend.service
+ConditionPathExists=/sys/devices/platform/pwm-fan
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/z4os-fan boot
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

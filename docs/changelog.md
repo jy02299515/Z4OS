@@ -1209,6 +1209,12 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.9 之后，2026-12-26）— 系统 v100：AIS 风扇 PWM 驱动 + z4os-fan 接口（前端风扇分类配套）
+
+- **接口/驱动**（system6）：`kernel/z4os.config` 加 `CONFIG_SENSORS_PWM_FAN=y`（AIS DTS已有pwm-fan pwm4/fan_vcc；NGP/XF无节点）；新 `kernel/patches/0002-pwm-fan-control.patch`：thermal notifier只在pwm1_enable==2(auto)驱动，manual(1)/off(0)不被覆盖；probe默认auto；probe初始set_pwm0替代MAX_PWM+255，消除开机满转一下。新 `kernel/patches/0003-ais-fan-cooling-levels-200.patch`（按src/dts路径）：AIS cooling-levels最高255→200，`<50°C停/50→50/55→100/60→150/65→200/70→200`（src/kernel同名未跟踪DTS也同步，补丁按src/dts生成）。新 `overlay/etc/systemd/system/z4os-fan.service`（oneshot，ExecStart=/usr/bin/z4os-fan boot，After local-fs，Before z4os-frontend，ConditionPathExists=/sys/devices/platform/pwm-fan，WantedBy multi-user）；新 `scripts/z4os-fan.sh`：status→present/mode(auto|off|manual)/enable/pwm1/max/temp_mc一行JSON；mode auto/off/manual<0..200>；auto先按当前温度应用表后交给notifier；manual数字校验≤200；off=enable0；持久化/data/config/fan_mode；boot读取应用。`build/61-rootfs-inject.sh`：z4os-fan加入无.sh软链名单+service wants。**自编GPL代码，无vendor二进制**。
+- **交接包/验证**：`z4os-system-20261226-v100.tar.gz` 2,608,056B / 405条 / SHA-256 `39c3029c5fd7274dd2cb55980a30208c091bd2b09c8e496fd3e4c9461de590e4`，preflight6/6；6个system文件md5与包一致，新增handoff `system/docs/2026-12-26-fan-handoff.md`；相对main aaf6de3实际system6+doc（包底e0a60b8前端不影响）。AIS .203：Image1dd7c424/dtbe27a5379/rootfs7dfacd67；hwmon pwmfan出现、z4os-fan.service active、status auto/enable2/pwm1=0(41°C)；manual100保持5s仍100、manual200 ok、300被拒rc2、off enable0/pwm10、auto恢复；manual150+sync后重启恢复manual/1/150（最后恢复auto）。**未在NGP实机验证新U（NGP .157离线；DTB无pwm-fan预期present:false，前端已用Z4OS_FAN_ABSENT模拟）**；sysrq重启不sync可能丢fan_mode。相关前端风扇UI已单独提交aaf6de3（frontend10+changelog）；本commit不含前端。
+- **状态**：基于aaf6de3（system v100）；未bump/tag/发布；v0.3.9 tag3fdb6bf/assets未动；XF未动。
+
 ### 未发布（v0.3.9 之后，2026-12-26）— 风扇独立设置分类（AIS present only）
 
 - **需求/系统接口**：AIS 风扇接口 `/usr/bin/z4os-fan`（rootfs7dfacd67）：status→present/mode(auto|off|manual)/pwm1/max/temp_mc；无风扇NGP/XF present:false；mode auto|off|manual <0..200>，持久化/data/config/fan_mode。用户要求风扇单开一项，不挤在系统页。
