@@ -6,10 +6,12 @@ Before=z4os-frontend.service
 ConditionPathExists=/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq
 
 [Service]
+# 2026-12-27: no ExecStop. Previously ExecStop=z4os-cpu-oc off -> do_mode stock ->
+# write_mode stock, which overwrote the saved cpu-mode (saver) on every shutdown/reboot.
+# Stopping the unit must not persist a different user mode; boot applies the saved one.
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/bin/z4os-cpu-oc boot
-ExecStop=/usr/bin/z4os-cpu-oc off
 StandardOutput=journal
 StandardError=journal
 

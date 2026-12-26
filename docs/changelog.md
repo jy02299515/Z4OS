@@ -1209,6 +1209,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.4.0 之后，2026-12-27）— 系统 v101 hotfix：CPU 档位重启复位（z4os-cpu-oc.service 移除 ExecStop）
+
+- **现象/根因**：用户设CPU默认1.8GHz（settings cpu_mode0、marker=saver、max1800000）→重启回stock/2016000。`z4os-cpu-oc.service`第12行原为`ExecStop=/usr/bin/z4os-cpu-oc off`；脚本`off`→`do_mode stock`→`write_mode stock`，关机/重启时systemd执行ExecStop把用户marker覆写stock。`systemctl stop z4os-cpu-oc.service`可独立复现（saver→stock/max1800→2016）；前端CPU逻辑无bug。**只修系统unit根因；不加前端启动兜底**（系统marker为权威，避免前端/systemd抢状态）。
+- **修法**：`system/board/z4os/overlay/etc/systemd/system/z4os-cpu-oc.service` 删除`ExecStop=/usr/bin/z4os-cpu-oc off`并加3行注释；stop/关机不再写marker/CPU设置，档位以`/data/config/cpu-mode`为权威，boot由`z4os-cpu-oc boot`应用（md5 702c9224…→504ab889…）。新增handoff `system/docs/2026-12-27-cpu-oc-unit-hotfix.md`。
+- **交接/验证**：`z4os-system-20261227-v101.tar.gz` 2,608,651B / 406条 / SHA-256 `deb41f44ab5cd3f1cdd516c6b971a2e15f3b44713a1bd50f86ffce8aa0c0dd4d`；相对462bf00只改该unit+doc；preflight过；包/工作树md5一致。新rootfs `8e1b1a5d7eb9a09f7005397ec977073d`/318,922,752B/SHA `515caeef…`；新raw `out/z4os-20261227-v101.img` 3,959,422,976B/SHA-256 `bb4a8edb63b8ea3c13f18c918dc50c405de0cef0611af99b79c21a2e2916a425`；rootfs内unit已独立确认无ExecStop。已推AIS `.203`（00:48:16重启）/NGP `.156`（00:55:11重启）。系统侧真实重启：AIS saver→仍saver/max1800000/schedutil/“省电档1800MHz”；stock→仍stock/max2016000；再设saver→仍saver；NGP saver→saver ✓（后恢复原stock）；两机systemctl show ExecStop空。前端UI0.4.0截图：`cpu-final-18-before`（重启后设置默认1.8GHz）、`cpu-final-set20`（高频2.0GHz）、`cpu-final-20-afterreboot`（真实重启后仍高频2.0GHz）；AIS最终留saver/1.8、fan manual100保留、RGBoff60（前端最终回执另补）。
+- **状态**：v0.4.0（462bf00）之后 system hotfix；本commit仅unit+doc+changelog，**不自动bump/tag/Release**；v0.4.0/v0.3.9 tag/assets不动；XF未动。若用户确认发补丁版按v0.4.1。
+
 ## v0.4.0（2026-12-27）— 多碟换盘 + gamelist 自动补全 + 充电/风扇硬件体验完善
 
 - **多碟/核心选项**：多碟 `.m3u` 归并扫描/隐藏分盘；z4run 接 libretro Disk Control，SELECT+R1下一张/SELECT+L1上一张、RE2 实测A↔B；PCSX无自动盘末信号，当前一键换盘。FBNeo CPU速度/GB/GBC超长调色板值列表截断修复（Copt.vals3200/line4096/tmp3200/items1024）；热键独立状态不注入L3/R3。
