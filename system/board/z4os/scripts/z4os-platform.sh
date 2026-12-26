@@ -128,8 +128,14 @@ BAT_CAP=$(cat "$BATT/capacity" 2>/dev/null || echo 0)
 BAT_UV=$(cat "$BATT/voltage_now" 2>/dev/null || echo 0)
 BAT_ST=$(cat "$BATT/status" 2>/dev/null || echo Unknown)
 BAT_AC=$(cat /sys/class/power_supply/ac/online 2>/dev/null || echo 0)
+BAT_CUR=$(cat "$BATT/current_now" 2>/dev/null || true)
+case "$BAT_CUR" in ''|*[!0-9-]*) BAT_CUR= ;; esac
 BAT_CHARGING=false
-{ [ "$BAT_AC" = "1" ] || [ "$BAT_ST" = "Charging" ] || [ "$BAT_ST" = "Full" ]; } && BAT_CHARGING=true
+# 2026-12-26: current_now 符号优先（>0 充, <0 放）；=0/缺省回退 status。
+# ac/online 在 NGP 未充电时会 stale 卡 1，不能单独当依据。
+if [ -n "$BAT_CUR" ] && [ "$BAT_CUR" -gt 0 ] 2>/dev/null; then BAT_CHARGING=true
+elif [ -n "$BAT_CUR" ] && [ "$BAT_CUR" -lt 0 ] 2>/dev/null; then BAT_CHARGING=false
+else { [ "$BAT_ST" = "Charging" ] || [ "$BAT_ST" = "Full" ]; } && BAT_CHARGING=true; fi
 BAT_LOW=false
 [ -f /run/z4os/battery-low ] && BAT_LOW=true
 

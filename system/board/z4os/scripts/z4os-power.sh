@@ -78,6 +78,7 @@ read_bat() {
     v=$(cat "$BAT/voltage_now" 2>/dev/null)
     st=$(cat "$BAT/status" 2>/dev/null)
     ac=$(cat "$AC/online" 2>/dev/null)
+    cur=$(cat "$BAT/current_now" 2>/dev/null)
     [ -n "$cap" ] || cap=100
     [ -n "$v" ] || v=0
     [ -n "$st" ] || st=Unknown
@@ -85,7 +86,10 @@ read_bat() {
 }
 
 charging() {
-    [ "$ac" = "1" ] && return 0
+    # 2026-12-26: current_now 符号优先（>0 充, <0 放）；=0/缺省回退 status。
+    # ac/online 在 NGP 未充电时会 stale 卡 1，不能单独当依据。
+    if [ -n "$cur" ] && [ "$cur" -gt 0 ] 2>/dev/null; then return 0; fi
+    if [ -n "$cur" ] && [ "$cur" -lt 0 ] 2>/dev/null; then return 1; fi
     case "$st" in Charging|Full) return 0 ;; esac
     return 1
 }

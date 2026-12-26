@@ -1209,6 +1209,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.9 之后，2026-12-26）— 系统 v99：AIS 摇杆统一死区 + 充电判据修复（current_now 优先）
+
+- **摇杆统一死区**（`system/board/z4os/src/z4os-inputnorm.c`，仅AIS；NGP driver自带）：原AIS归一化后无死区、小漂移；新增`CANON_ABS_DEADZONE=216`（1800的12%，对齐NGP rocknix-joypad adc_deadzone=0xd8/max1800）；canon_isqrt；X/Y、RX/RY成对计算scaled radial：mag<=216→0，否则按（mag-216）缩放并向±1800拉伸，最后clamp±1800；只在输出值变化时emit（居中噪声不再发事件）；按键/扳机不变；无-lm依赖。AIS实测居中3秒0 ABS事件/移动值在±1800内；NGP无改动。
+- **充电判据修复**（`z4os-status.sh`/`z4os-platform.sh`/`z4os-power.sh`）：NGP未充电时rk817 `status=Charging`、`ac/online=1`均stale，但`current_now=-498000`；改为 `current_now>0→充电，<0→不充，=0/缺省/读不到才回退status Charging|Full`，不再用ac/online。三脚本同口径；根因（驱动stale）未解，本次只改用户态判据。
+- **交接/验证**：`z4os-system-20261226-v99.tar.gz` 2,603,392B / 400条 / SHA-256 `c6370fba68918ace4cd7a233259fc0d8992ede15cd59ac5f35ba1e6ed1a41d7c`，preflight6/6；相对main ad92727d改4文件+新handoff文档；包内inputnorm.c mode755，已恢复repo原644（无mode变更）。rootfs **64b9ea076306300c1376ab9f7f697569** 已推AIS/NGP（15:22:08/15:25:21）；AIS current_now=+1388000→z4os-status charging:true、platform.json true；NGP重启后current_now=-507000/status Discharging→z4os-status false、platform false，不再误报；inputnorm md5 344da836…两台；XF未动。AIS/NGP SSH曾因sshd penalty reset，暂停后恢复。
+- **状态**：基于ad92727d；本commit仅 system4+handoff doc+changelog（不包含同时在工作树的前端充电图标6M；其待NGP回执另commit）。未bump/tag/发布；v0.3.9 tag3fdb6bf/assets未动；XF未动。记录 `system/docs/2026-12-26-deadzone-charging-handoff.md`。
+
 ### 未发布（v0.3.9 之后，2026-12-26）— 换封面不生效：缩略图缓存键加入源文件 mtime+size
 
 - 用户反馈 PS1 铁拳封面换新后仍显示旧图。根因：`cover.c::cover_thumb_path()`的磁盘缩略图缓存键只哈希源路径；`cover_get()`优先读 `/data/cache/coverthumb/<hash>.jpg`，不检查源图mtime/size，旧path-only键`d94b0dd4.jpg`（旧PS the Best封面）一直被命中。另 `covc[]` 内存纹理按path缓存，换图后也要重开/重启UI才刷新。

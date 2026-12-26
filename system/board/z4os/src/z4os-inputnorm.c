@@ -76,6 +76,9 @@ static const int pad_keys[] = {
 #define CANON_ABS_FUZZ 54
 #define CANON_ABS_FLAT 54
 
+/* 2026-12-26 统一摇杆死区：与 NGP45H rocknix-joypad adc_deadzone=0xd8 / max 1800 (=12%) 对齐 */
+#define CANON_ABS_DEADZONE 216
+
 /* ------------------------------------------------------------------ */
 /* small helpers                                                       */
 /* ------------------------------------------------------------------ */
@@ -227,6 +230,16 @@ static int emit_ev(int fd, unsigned int type, unsigned int code, int value)
 	ev.code = code;
 	ev.value = value;
 	return write(fd, &ev, sizeof(ev)) == (ssize_t)sizeof(ev) ? 0 : -1;
+}
+
+/* integer sqrt (avoid -lm; v <= 1800^2*2) */
+static int canon_isqrt(long v)
+{
+	long x, y;
+	if (v <= 0) return 0;
+	x = v; y = (x + 1) / 2;
+	while (y < x) { x = y; y = (x + v / x) / 2; }
+	return (int)x;
 }
 
 /* ------------------------------------------------------------------ */
@@ -458,6 +471,10 @@ int main(void)
 	sigaction(SIGTERM, &sa, NULL);
 	sigaction(SIGINT, &sa, NULL);
 
+	/* 2026-12-26: 统一摇杆死区状态 — canonical X,Y,RX,RY（未加死区输入值 / 上次发出值） */
+	int a_in[4] = { 0, 0, 0, 0 };
+	int a_out[4] = { 0, 0, 0, 0 };
+
 	for (;;) {
 		struct input_event ev;
 		ssize_t n = read(src, &ev, sizeof(ev));
@@ -495,9 +512,41 @@ int main(void)
 			    ev.code == ABS_RX || ev.code == ABS_RY) {
 				/* source range is -32767..32767; canonical
 				 * (NGP45H) range is -1800..1800 */
-				int v = ev.value;
-				v = (int)((long)v * CANON_ABS_MAX / 32767);
-				emit_ev(pad, EV_ABS, ev.code, v);
+				/* 2026-12-26: 径向死区 216 (~12%) + scaled radial，和 NGP45H
+				 * rocknix-joypad 的一致；X/Y、RX/RY 成对算、成对发。 */
+				int slot = (ev.code == ABS_X) ? 0 :
+					   (ev.code == ABS_Y) ? 1 :
+					   (ev.code == ABS_RX) ? 2 : 3;
+				int base = slot & 2;      /* 0: X/Y, 2: RX/RY */
+				int x, y, mag, ox, oy;
+				long vv;
+				a_in[slot] = (int)((long)ev.value * CANON_ABS_MAX / 32767);
+				x = a_in[base]; y = a_in[base + 1];
+				vv = (long)x * x + (long)y * y;
+				mag = canon_isqrt(vv);
+				if (mag <= CANON_ABS_DEADZONE) {
+					ox = 0; oy = 0;
+				} else {
+					ox = (int)((((long)CANON_ABS_MAX * x / mag) *
+					      (mag - CANON_ABS_DEADZONE)) /
+					     (CANON_ABS_MAX - CANON_ABS_DEADZONE));
+					oy = (int)((((long)CANON_ABS_MAX * y / mag) *
+					      (mag - CANON_ABS_DEADZONE)) /
+					     (CANON_ABS_MAX - CANON_ABS_DEADZONE));
+				}
+				/* 和 driver 一样最后 clamp 到 [-1800,1800]（缩放后可能略超） */
+				if (ox > CANON_ABS_MAX) ox = CANON_ABS_MAX;
+				else if (ox < CANON_ABS_MIN) ox = CANON_ABS_MIN;
+				if (oy > CANON_ABS_MAX) oy = CANON_ABS_MAX;
+				else if (oy < CANON_ABS_MIN) oy = CANON_ABS_MIN;
+				if (ox != a_out[base]) {
+					a_out[base] = ox;
+					emit_ev(pad, EV_ABS, base == 0 ? ABS_X : ABS_RX, ox);
+				}
+				if (oy != a_out[base + 1]) {
+					a_out[base + 1] = oy;
+					emit_ev(pad, EV_ABS, base == 0 ? ABS_Y : ABS_RY, oy);
+				}
 			} else if (prof->has_trigger_abs &&
 				   ev.code == ABS_Z) {
 				int on = tl2;

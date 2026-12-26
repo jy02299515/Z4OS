@@ -17,9 +17,19 @@ if [ -r /sys/class/power_supply/battery/capacity ]; then
     PCT=$(cat /sys/class/power_supply/battery/capacity 2>/dev/null)
     case "$PCT" in ''|*[!0-9]*) PCT=null ;; esac
     ST=$(cat /sys/class/power_supply/battery/status 2>/dev/null)
-    case "$ST" in
-        Charging|Full) CHG=true ;;
-    esac
+    # 2026-12-26: rk817 的 ac/online 与 status 在 NGP 未充电时会卡在 online=1/status=Charging；
+    # 以 current_now 符号为准（>0 充电，<0 放电），=0/缺省才回退 status。
+    CUR=$(cat /sys/class/power_supply/battery/current_now 2>/dev/null)
+    case "$CUR" in ''|*[!0-9-]*) CUR= ;; esac
+    if [ -n "$CUR" ] && [ "$CUR" -gt 0 ] 2>/dev/null; then
+        CHG=true
+    elif [ -n "$CUR" ] && [ "$CUR" -lt 0 ] 2>/dev/null; then
+        CHG=false
+    else
+        case "$ST" in
+            Charging|Full) CHG=true ;;
+        esac
+    fi
 fi
 
 # ── 网络 ───────────────────────────────────────────────────────
