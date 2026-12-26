@@ -202,7 +202,11 @@ int main(int argc, char **argv)
     } else {
         if (system("systemctl start dropbear >/dev/null 2>&1") != 0) { }
     }
-    cpu_boot_sync();      /* 按系统标记恢复频率档 */
+    /* 2026-12-27 v103 (B): 不再在这里调 z4os-cpu-oc boot。它会在每次前端启动时后台再做一遍
+     * set_high_toggle(1800→2016) + verify_or_fallback；若正好撞上第一次进游戏（cpu_boost 写
+     * governor=performance），实测 2016 档 CPLL 锁不住（PMU 396/577/520MHz）→ verify 读 0.573
+     * → fallback max=1800 → "首次启动应用降频"。开机已由 z4os-cpu-oc.service 应用档位（stock
+     * 档开机即 performance）；这里的 cpu_status_load() 只读状态，不改频率。 */
     cpu_status_load();    /* 读标称频率/温度/限频原因 */
     if (z4s_cpu->cpu_sys_tier >= 0) z4s_set->set_cpu_mode = z4s_cpu->cpu_sys_tier > 0 ? 1 : 0;   /* 以系统实际档位为准（oc 视为高频） */
     if (z4s_cpu->cpu_sys_tier == 2) { z4s_set->set_cpu_mode = 1; cpu_mode_apply(); }     /* 本机型不提供超频，落回 2.0G */

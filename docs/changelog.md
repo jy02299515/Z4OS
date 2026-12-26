@@ -1209,6 +1209,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.4.0 之后，2026-12-27）— v103 hotfix：首次启动应用仍降频（CPLL toggle/verify 撞首局）→ stock 改 performance + 去前端重复 boot
+
+- **实测根因（v102后仍有fallback）**：stock开机+PMU采样+前端`Z4OS_AUTOLAUNCH_SYS=ps2`真实launch→scaling_cur=2016000时PMU实测396/577/520/395/590MHz，`cpu-oc.log fallback want=2016000 ghz=0.573 -> 1800000`→max变1800000。链条：前端`cpu_boot_sync()`（app.c:205）每次启动后台再跑`z4os-cpu-oc boot`→do_boot stock的set_high_toggle(1800→sleep1→2016)+verify撞第一次进游戏的cpu_boost(performance)+GPU/DDR锁频→2016 CPLL锁不住→verify读0.573→fallback1800；退出重进=前端重启再boot，verify通过恢复2016。AURKNIX开机即performance、无toggle/verify所以无此问题。
+- **修法A+B（2源码）**：A `system/board/z4os/scripts/z4os-cpu-oc.sh`：do_mode stock改`set_gov_perf`；do_boot stock分支先`set_gov_perf`再`set_high_toggle`（**stock档默认始终performance，学AURKNIX；saver仍schedutil；1.2V保持不动；保留v102先governor后toggle次序**）；md5 725a4647…→8f021617…。B `frontend/src/app.c`：删除启动时`cpu_boot_sync();`调用（不再每次前端启动重复boot/重复toggle+verify；开机由z4os-cpu-oc.service应用；cpu_status_load仍读状态/首次无marker仍cpu_mode_apply）；md5 a8e320d3…→23814c07…。重编UI **7e840eb94ead6910ec5825a1ccdc05f8/523,560B**（旧fe3db5b3，.bak.pre-v103；已部署AIS/NGP；strings仍唯一0.4.0）。
+- **交接/验证**：`z4os-system-20261227-v103.tar.gz` 2,621,081B/411条/SHA-256 `284149b54a56b1b346b4392d4ff4611cfb2fa72b890724e348ac49a54c1149f5`；相对main e72de5c改2源码+新doc `system/docs/2026-12-27-v103-cpu-performance-governor-hotfix.md`；preflight过/包md5与工作树一致。新rootfs `5e84cebfac4984105710fb07597e185b`/318,922,752B/SHA `acc1f61054493e557e690831bce44cf51069baa44a6b986fa14b8dd4f4584d5a`；新raw `out/z4os-20261227-v103.img` 3,959,422,976B/SHA `fa55666bdebf8063260d68c0c5dfa6f6608229904982a00173bd77425eddfae8`；p2md5==rootfs；已推AIS（01:43:28重启）/NGP（01:47:30重启）；90-selfcheck过；rootfs内脚本md5 8f021617…及set_gov_perf已用unsquashfs独立确认。系统侧：AIS重启后gov=performance/max2016000/cpuclk2013；重跑autolaunch→ps2（01:44:17）govperformance/max&cur2016000，游戏运行中cpuclk1887/1952/1956、cpu-oc.log无fallback；NGP重启后govperformance/max2016000/cpuclk2081；新UI7e840eb9已加载。前端已同步apps/frontend/z4os-ui=7e840eb9（01:49:27）并开始AIS验证（v103-ais-settings.png）；独立Docker tests/check-private/preflight/diff/sync全过，最终文字回执后补记录。
+- **状态**：v0.4.0（462bf00）后第3个system hotfix（v101/v102/v103）；本commit仅2源码+doc+changelog；**不自动bump/tag/Release**；v0.4.0/v0.3.9 tag/assets不动；XF未动。若用户确认补丁版按v0.4.1（需带v101–v103/新rootfs5e84cebf/raw v103/新UI7e840eb9）。
+
 ### 未发布（v0.4.0 之后，2026-12-27）— 系统 v102 hotfix：首次进游戏 CPU 跑不满（z4os-cpu-oc 切档 governor race）
 
 - **现象/根因**：用户切2.0后立刻进首个游戏，CPU只跑schedutil（首局跑不满；退出再进正常）。日志同秒`z4os-cpu-oc mode stock`与`launch sys=ps2`；`do_mode stock`原序列 set_high_toggle(1800→sleep1→2016000) 末尾才`set_gov_auto`（写schedutil），把前端`cpu_boost_for_game`刚写的performance覆盖回schedutil。修前复现：schedutil+后台mode stock+0.2s后performance→3s后gov=schedutil/cur1416000。前端CPU设置逻辑无bug。
