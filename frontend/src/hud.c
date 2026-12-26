@@ -9,7 +9,9 @@ void clock_str(char *out, int n)
     snprintf(out, n, "%02d:%02d", tm.tm_hour, tm.tm_min);
 }
 
-void draw_battery(int x, int cy, int w, int h, int pct, Uint32 col)
+/* 非充电：四格按电量比例；充电：四格替换为横向闪电（电量仍由右侧百分比文字给出）。
+ * 闪电图标 64x32 嵌入（ICON_CHARGE），按内腔宽度 70% 居中绘制，tint C_ACC。 */
+void draw_battery(int x, int cy, int w, int h, int pct, int charging, Uint32 col)
 {
     UiPagesState *z4s_ui = ui_pages_state();
     int capw = px(3);
@@ -18,6 +20,16 @@ void draw_battery(int x, int cy, int w, int h, int pct, Uint32 col)
     card((R){ x, cy - h / 4, capw, h / 2 }, px(1), col);
     int pad = px(2), gap = px(2);
     int inner = body.w - 2 * pad;
+    if (charging) {
+        int bw = inner - px(6);
+        if (bw < px(10)) bw = inner;
+        int bh = bw / 2;
+        if (bh > body.h - 2 * pad) bh = body.h - 2 * pad;
+        int bx = body.x + (body.w - bw) / 2;
+        int by = body.y + (body.h - bh) / 2;
+        icon_draw_wh(ICON_CHARGE, bx, by, bw, bh, C_ACC);
+        return;
+    }
     int filled = (pct + 24) / 25;
     if (filled < 0) filled = 0;
     if (filled > 4) filled = 4;
@@ -90,7 +102,8 @@ void hud_top(void)
     rx += cw + px(18);
     icon_draw(ICON_WIFI, rx + px(11), ymid, px(22), z4s_wifi->wifi == 1 ? 0xdfe5f0 : 0x5a6478);
     rx += px(22) + px(10);
-    draw_battery(rx, ymid, px(30), px(15), z4s_sys->battery > 0 ? z4s_sys->battery : 0, 0xdfe5f0);
+    draw_battery(rx, ymid, px(30), px(15), z4s_sys->battery > 0 ? z4s_sys->battery : 0,
+                 z4s_sys->charging == 1, 0xdfe5f0);
     rx += px(30) + px(8);
     text_cy_b(bs, rx, ymid, 13, 0x9aa4b8);
 }

@@ -14,6 +14,7 @@ SDL_Texture *icon_tex(int id, Uint32 color)
     int len = (int)sizeof(icon_battery);
     if (id == ICON_GEAR) { buf = icon_gear; len = (int)sizeof(icon_gear); }
     if (id == ICON_WIFI) { buf = icon_wifi; len = (int)sizeof(icon_wifi); }
+    if (id == ICON_CHARGE) { buf = icon_charge; len = (int)sizeof(icon_charge); }
     int w = 0, h = 0, n = 0;
     unsigned char *data = stbi_load_from_memory(buf, len, &w, &h, &n, 4);
     if (!data) return NULL;
@@ -47,6 +48,15 @@ void icon_draw(int id, int cx, int cy, int size, Uint32 color)
     SDL_Texture *tx = icon_tex(id, color);
     if (!tx) return;
     SDL_Rect d = { cx - size / 2, cy - size / 2, size, size };
+    SDL_RenderCopy(ren, tx, NULL, &d);
+}
+
+/* 非正方形图标（如横向闪电）：指定左上角 + 宽高，保持图片比例 */
+void icon_draw_wh(int id, int x, int y, int w, int h, Uint32 color)
+{
+    SDL_Texture *tx = icon_tex(id, color);
+    if (!tx) return;
+    SDL_Rect d = { x, y, w, h };
     SDL_RenderCopy(ren, tx, NULL, &d);
 }
 

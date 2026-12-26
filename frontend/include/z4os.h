@@ -65,7 +65,7 @@
 #define OSK_NROWS 4
 
 /* ---------------- 枚举 ---------------- */
-enum { ICON_BATTERY = 0, ICON_GEAR = 1, ICON_WIFI = 2 };
+enum { ICON_BATTERY = 0, ICON_GEAR = 1, ICON_WIFI = 2, ICON_CHARGE = 3 };
 enum { SFX_WARM, SFX_CRISP, SFX_OK, SFX_BACK, SFX_N };
 
 /* ---------------- 类型 ---------------- */

@@ -1209,6 +1209,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.9 之后，2026-12-26）— 顶栏充电图标：电池内横向闪电 + current_now 充电判据
+
+- **需求/根因**：用户要顶栏电池充电显示（非充电仍四格比例）。旧 `sysfs.c refresh_status` 只看 `battery/status`含Charging；实测NGP未充电时 status=Charging、ac/online=1均stale，但current_now=-498000；AIS充电 current_now=+1425000。→ 改 `battery_charging_now()`：current_now>0=充电，<0=不充电，=0/读不到才回退 status Charging|Full；refresh_status 日志加 cur。
+- **前端6 M**：`vendor/icons.h` 嵌入64×32透明闪电PNG `icon_charge`；`include/z4os.h` 加`ICON_CHARGE=3`；`proto_gfx.h` `draw_battery(...,int charging,Uint32 col)` + `icon_draw_wh`声明；`theme.c` icon_tex支持ICON_CHARGE tint + `icon_draw_wh`；`hud.c` draw_battery充电时保留外框/极柱、内腔70%宽画横向闪电 tint `C_ACC`（蓝色）后返回；非充电四格原逻辑完全不变；hud_top传 `z4s_sys->charging == 1`。`icon_draw_wh`目前按给定w/h绘制（调用方按64:32算bh）。
+- **系统配套 v99**（已单独提交a60d941）：`z4os-status.sh`/`z4os-platform.sh`/`z4os-power.sh`同口径 current_now 符号优先，不再用ac/online；driver status/ac stale根因未解（用户态判据修复）。AIS/NGP rootfs64b9ea07、inputnorm死区344da836已推。
+- **验证/部署**：UI **1e4a2669fe1b145cf59cec44f2fea055/519,280B**（备份.bak.pre-chargeicon/.bak.pre-chgdetect；旧a03e9695）；z4run777f4542/190608B、catalog33afbe83/259不变；host/cross0warn/make test；独立Docker tests/check-private/preflight/diff check/sync29全过。AIS rootfs64b9ea07充电46% current_now=+1408000 statusCharging→z4os-status charging:true；UI1e4a2669保留，顶栏46%+蓝色横向闪电（charge-ais3-crop.png）；ui1217、RGBoff60。NGP .157 rootfs64b9ea07重启后Discharging92%、current_now=-473000/ac0/usb0；补部署UI1e4a2669后日志`status b=92 c=0 cur=-539000`、z4os-status charging:false、顶栏92%+四格无闪电（charge-ngp-discharge-crop.png）；ui2115、mount0/dropins0、RGBoff20、无快照。两机均UI1e4a2669/z4run777f4542/catalog33afbe83、rootfs64b9ea07、系统3脚本新判据生效、inputnorm344da836 active。AIS/NGP曾因dropbear未认证槽打满SSH reset，暂停后已恢复，不再高频重试。
+- **状态**：基于a60d941（系统v99已合入）；本commit仅前端6 M+changelog；未bump/tag/发布；v0.3.9 tag3fdb6bf/assets未动；XF未动。记录Z4OS-充电图标与电流判据-20261226.md。
+
 ### 未发布（v0.3.9 之后，2026-12-26）— 系统 v99：AIS 摇杆统一死区 + 充电判据修复（current_now 优先）
 
 - **摇杆统一死区**（`system/board/z4os/src/z4os-inputnorm.c`，仅AIS；NGP driver自带）：原AIS归一化后无死区、小漂移；新增`CANON_ABS_DEADZONE=216`（1800的12%，对齐NGP rocknix-joypad adc_deadzone=0xd8/max1800）；canon_isqrt；X/Y、RX/RY成对计算scaled radial：mag<=216→0，否则按（mag-216）缩放并向±1800拉伸，最后clamp±1800；只在输出值变化时emit（居中噪声不再发事件）；按键/扳机不变；无-lm依赖。AIS实测居中3秒0 ABS事件/移动值在±1800内；NGP无改动。
