@@ -275,12 +275,13 @@ void rgb_load(void)
  *   status → {"present":true,"mode":"auto|off|manual","enable":2,"pwm1":0,"max":200,"temp_mc":41176}
  *   无风扇机型 NGP/XF → {"present":false}；命令缺失也视为无风扇。
  * 前端不直接写 sysfs；统一调 `z4os-fan mode auto|off|manual <pwm>`。
- * 设置项用 0..100% 表示手动转速，PWM = pct*2（系统上限 200）。模式/数值由系统 /data/config/fan_mode 持久化。 */
+ * 设置项用 50..100% 表示手动转速（低于 50% 不提供；系统仍接受 0..200），PWM = pct*2（上限 200）。
+ * 模式/数值由系统 /data/config/fan_mode 持久化。 */
 void fan_load(void)
 {
     SettingsState *z4s_set = settings_state();
     z4s_set->set_fan_present = 0;
-    if (z4s_set->set_fan_pct < 0 || z4s_set->set_fan_pct > 100) z4s_set->set_fan_pct = 50;
+    if (z4s_set->set_fan_pct < 50 || z4s_set->set_fan_pct > 100) z4s_set->set_fan_pct = 50;
     if (getenv("Z4OS_FAN_ABSENT")) { fprintf(stderr, "z4os-shell: fan absent (debug Z4OS_FAN_ABSENT)\n"); return; }
     FILE *p = popen("z4os-fan status 2>/dev/null", "r");
     if (!p) return;
@@ -298,8 +299,8 @@ void fan_load(void)
         z4s_set->set_fan_pwm = pwm;
         z4s_set->set_fan_temp = temp / 1000;
         if (m == 2) {
-            int pct = (pwm + 1) / 2;          /* PWM 200 → 100%；150 → 75% */
-            if (pct < 0) pct = 0;
+            int pct = (pwm + 1) / 2;          /* PWM 200 → 100%；150 → 75%；旧 <100 → 按 50% 显示 */
+            if (pct < 50) pct = 50;
             if (pct > 100) pct = 100;
             z4s_set->set_fan_pct = pct;
         }
@@ -315,8 +316,8 @@ void fan_mode_apply(void)
     int m = z4s_set->set_fan_mode;
     if (m < 0 || m > 2) m = 0;
     z4s_set->set_fan_mode = m;
-    int pct = z4s_set->set_fan_pct;
-    if (pct < 0) pct = 0;
+    int pct = z4s_set->set_fan_pct;      /* 手动范围 50..100%（PWM 100..200） */
+    if (pct < 50) pct = 50;
     if (pct > 100) pct = 100;
     z4s_set->set_fan_pct = pct;
     char cmd[128];

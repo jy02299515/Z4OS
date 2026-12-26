@@ -13,20 +13,24 @@ static const char *lang_display(const char *l)
     return (l && !strcmp(l, "en-US")) ? "English" : "简体中文";
 }
 
-void setting_slider(R area, const char *label, int value, int max, int focused, int act, int idx)
+/* 轨道长度不变，填充按 [min,max] 归一化：fill=(value-min)/(max-min)。
+ * 既有滑条 min=0 → 保持原行为（gamma 0..150：100 在 2/3、150 满格）；
+ * 风扇转速 min=50,max=100 → 50% 空条、75% 半条、100% 满条（轨道长度不变）。 */
+void setting_slider(R area, const char *label, int value, int min, int max, int focused, int act, int idx)
 {
     text_cy(label, area.x, area.y - px(8), 14, C_TXT);
     R track = { area.x, area.y + px(14), area.w, px(10) };   /* 2026-12-15: 文字与滑块条拉近（24→14），焦点框收紧 */
     card(track, px(5), C_CARD2);
-    /* 轨道长度不变，填充按 max 归一化：gamma 量程 50..150（max=150），
-     * 100 在 2/3 处、150 满格，不再出现 value=150 画到 1.5 倍轨道外。 */
+    if (min < 0) min = 0;
     if (max <= 0) max = 100;
-    int fill = value;
+    if (max <= min) max = min + 1;
+    int span = max - min;
+    int fill = value - min;
     if (fill < 0) fill = 0;
-    if (fill > max) fill = max;
-    if (fill > 0) card((R){ track.x, track.y, track.w * fill / max, track.h }, px(5), C_ACC);
+    if (fill > span) fill = span;
+    if (fill > 0) card((R){ track.x, track.y, track.w * fill / span, track.h }, px(5), C_ACC);
     char vb[16];
-    snprintf(vb, sizeof(vb), "%d%%", value);   /* 一律带 %（用户要求：gamma 也显示 150% 方便判断；max=150 只用于填充归一） */
+    snprintf(vb, sizeof(vb), "%d%%", value);   /* 显示实际值（0..100）；fill 用 [min,max] 归一 */
     text_cy(vb, track.x + track.w - text_w(vb, 12), area.y - px(8), 12, C_DIM);
     R hit = { area.x - px(10), area.y - px(24), area.w + px(20), px(54) };   /* 下沿到 y+30，离滑条底 6px，不重叠 */
     reg(hit, act, idx);
@@ -93,10 +97,10 @@ void page_settings(void)
     int cx = p.x + px(250);
     int cwid = p.w - px(300);
     if (z4s_set->set_cat == 0) {
-        setting_slider((R){ cx, p.y + px(66), cwid, px(46) }, ui_tr("亮度"), z4s_set->set_brightness, 100, 0, 12, 0);
-        setting_slider((R){ cx, p.y + px(124), cwid, px(46) }, ui_tr("伽马 R"), z4s_set->set_gamma_r, 150, 0, 12, 2);
-        setting_slider((R){ cx, p.y + px(182), cwid, px(46) }, ui_tr("伽马 G"), z4s_set->set_gamma_g, 150, 0, 12, 3);
-        setting_slider((R){ cx, p.y + px(240), cwid, px(46) }, ui_tr("伽马 B"), z4s_set->set_gamma_b, 150, 0, 12, 4);
+        setting_slider((R){ cx, p.y + px(66), cwid, px(46) }, ui_tr("亮度"), z4s_set->set_brightness, 0, 100, 0, 12, 0);
+        setting_slider((R){ cx, p.y + px(124), cwid, px(46) }, ui_tr("伽马 R"), z4s_set->set_gamma_r, 0, 150, 0, 12, 2);
+        setting_slider((R){ cx, p.y + px(182), cwid, px(46) }, ui_tr("伽马 G"), z4s_set->set_gamma_g, 0, 150, 0, 12, 3);
+        setting_slider((R){ cx, p.y + px(240), cwid, px(46) }, ui_tr("伽马 B"), z4s_set->set_gamma_b, 0, 150, 0, 12, 4);
         text_cy(ui_tr("待机时间"), cx, p.y + px(308), 14, C_TXT);
         char sv[32];
         if (STANDBY_MIN[z4s_set->set_standby] == 0) snprintf(sv, sizeof(sv), "%s", ui_tr("永不"));
@@ -104,7 +108,7 @@ void page_settings(void)
         text_cy(sv, cx + cwid - text_w(sv, 14), p.y + px(308), 14, C_ACC);
         reg((R){ cx - px(10), p.y + px(282), cwid + px(20), px(52) }, 13, 0);   /* 中心=308 与文字对齐 */
     } else if (z4s_set->set_cat == 1) {
-        setting_slider((R){ cx, p.y + px(66), cwid, px(46) }, ui_tr("音量"), z4s_set->set_volume, 100, 0, 12, 1);
+        setting_slider((R){ cx, p.y + px(66), cwid, px(46) }, ui_tr("音量"), z4s_set->set_volume, 0, 100, 0, 12, 1);
         setting_row((R){ cx, p.y + px(136), cwid, px(42) }, ui_tr("音频输出"),
                     ui_tr(z4s_set->set_audio_out ? "单声道" : "立体声"), focus_is(29, 0), 29, 0);
         /* 按键音效开关（模式1：A 进入/确认，←→ 开/关；关闭后 move/ok/back 全部静音） */
@@ -163,8 +167,10 @@ void page_settings(void)
         if (fm == 2) {
             /* 2026-12-26：滑条下移到 y=230；setting_slider 热区是 y-24..y+30，
              * 放 204 会与模式行(150..192)重叠 12px，按↓到不了滑条（正常按键路径实测踩到）。 */
+            /* 2026-12-26：手动范围收窄为 50..100%（PWM 100..200）；轨道长度/位置不变，
+             * 填充按 50..100 映射（50% 空条、75% 半条、100% 满条）。 */
             setting_slider((R){ cx, p.y + px(230), cwid, px(46) }, ui_tr("风扇转速"),
-                           z4s_set->set_fan_pct, 100, 0, 12, SET_LOCK_FAN_SPEED);
+                           z4s_set->set_fan_pct, 50, 100, 0, 12, SET_LOCK_FAN_SPEED);
         } else {
             text(ui_tr("自动按温度调节 · 手动固定转速 · 关闭停转"), cx, p.y + px(214), 12, C_DIM);
         }
@@ -208,7 +214,7 @@ void page_rgb_settings(void)
     int y = p.y + px(86);
     if (P.ws2812) {
         setting_slider((R){ cx, y, cwid, px(46) }, ui_tr("亮度"),
-                       z4s_set->set_rgb_bright, 100, 0, 30, 0);
+                       z4s_set->set_rgb_bright, 0, 100, 0, 30, 0);
         y += px(66);
     } else {
         setting_row((R){ cx, y, cwid, px(42) }, ui_tr("亮度"),

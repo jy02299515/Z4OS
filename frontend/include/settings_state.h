@@ -34,7 +34,7 @@ typedef struct {
     /* 风扇（AIS 有 pwmfan；NGP/XF present=false → 设置项隐藏）。由 z4os-fan 持久化，不进 settings.json */
     int set_fan_present;       /* 1=有风扇/接口可用；0=无（隐藏） */
     int set_fan_mode;          /* 0=自动 1=关闭 2=手动 */
-    int set_fan_pct;           /* 手动目标 0..100（映射 PWM 0..200，步进 5） */
+    int set_fan_pct;           /* 手动目标 50..100（映射 PWM 100..200，步进 5；低于 50% 不提供） */
     int set_fan_pwm;           /* 最近一次 status 的 pwm1（风扇页状态行显示） */
     int set_fan_temp;          /* 最近一次 status 的 temp_mc/1000（°C） */
     int set_gamma_r, set_gamma_g, set_gamma_b;   /* 伽马 50..150 */

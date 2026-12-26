@@ -1209,6 +1209,12 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.9 之后，2026-12-26）— 风扇手动转速范围收窄为 50%–100%（滑条量程重映射）
+
+- 用户要求风扇转速条只给50–100%、轨道长度不变。5前端M（base6b38d59）：`proto_ui.h` setting_slider原型增`min`；ui_settings.c `setting_slider(value,min,max)`填充改为`(value-min)/(max-min)`（min<0→0；max<=0→100；max<=min→min+1防除零），风扇min50/max100→50%空条左端/75%半条/100%满条，轨道位置长度不变、显示实际50..100%；其他滑条全部min0保持原映射（亮度0–100、gamma0–150 100仍2/3、音量0–100、RGB亮度0–100）。nav.c风扇步进下限50（PWM=pct*2→100..200；>100夹100，同值不写）；settings.c fan_load/fan_mode_apply clamp50..100，旧manual pwm<100按50%显示（不改只读状态）；settings_state.h注释50..100。系统侧 z4os-fan 无需改（仍接受0–200，UI只发100–200）。
+- 验证/部署：UI **1c2012db5d09943cb59ae8548f07a88a/523,560B**；catalog729a5fba/266、z4run777f4542/190608B不变；host/cross0warn、make test、Docker tests/check-private/preflight/diff check/sync29全过。AIS .203实测（Z4OS_SETLOCK=16 Z4OS_TRACE_ACT=1，起始manual200=100%）：100%满条PWM200→←×10 manual200→…→manual100/pct50/pwm1=100/空条显示50%→再←cfg仍manual100不再降；→manual110(55%)/pwm1=110/约10%填充；日志fan mode pct50..80 applied/pct50→pwm100/pct55→pwm110；截图fanrange-100/50/55.png。AIS清场ui28309 Home/fan auto enable2 pwm0/RGBoff60/mount0/dropins0/无快照；NGP .156已部署同UI1c2012db（备份.bak.pre-fanrange=14cf0d65）、ui37039 Home/RGBoff20/无快照、catalog/z4run不变、无风扇仍隐藏（上一轮真机验证）。
+- **状态**：仅5前端M+changelog；未bump/tag/发布；v0.3.9 tag3fdb6bf/assets未动；XF未动。记录Z4OS-风扇设置UI-20261226.md 23:52段。
+
 ### 未发布（v0.3.9 之后，2026-12-26）— 系统 v100：AIS 风扇 PWM 驱动 + z4os-fan 接口（前端风扇分类配套）
 
 - **接口/驱动**（system6）：`kernel/z4os.config` 加 `CONFIG_SENSORS_PWM_FAN=y`（AIS DTS已有pwm-fan pwm4/fan_vcc；NGP/XF无节点）；新 `kernel/patches/0002-pwm-fan-control.patch`：thermal notifier只在pwm1_enable==2(auto)驱动，manual(1)/off(0)不被覆盖；probe默认auto；probe初始set_pwm0替代MAX_PWM+255，消除开机满转一下。新 `kernel/patches/0003-ais-fan-cooling-levels-200.patch`（按src/dts路径）：AIS cooling-levels最高255→200，`<50°C停/50→50/55→100/60→150/65→200/70→200`（src/kernel同名未跟踪DTS也同步，补丁按src/dts生成）。新 `overlay/etc/systemd/system/z4os-fan.service`（oneshot，ExecStart=/usr/bin/z4os-fan boot，After local-fs，Before z4os-frontend，ConditionPathExists=/sys/devices/platform/pwm-fan，WantedBy multi-user）；新 `scripts/z4os-fan.sh`：status→present/mode(auto|off|manual)/enable/pwm1/max/temp_mc一行JSON；mode auto/off/manual<0..200>；auto先按当前温度应用表后交给notifier；manual数字校验≤200；off=enable0；持久化/data/config/fan_mode；boot读取应用。`build/61-rootfs-inject.sh`：z4os-fan加入无.sh软链名单+service wants。**自编GPL代码，无vendor二进制**。

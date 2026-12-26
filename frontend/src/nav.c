@@ -268,9 +268,9 @@ static void nav_impl(int dx, int dy)
                     dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
                     return;
                 }
-                if (z4s_set->setting_lock_idx == SET_LOCK_FAN_SPEED) {   /* 风扇转速：0..100%，步进 5%，PWM=pct*2 */
+                if (z4s_set->setting_lock_idx == SET_LOCK_FAN_SPEED) {   /* 风扇转速：50..100%，步进 5%，PWM=pct*2（100..200） */
                     int np = z4s_set->set_fan_pct + dx * 5;
-                    if (np < 0) np = 0;
+                    if (np < 50) np = 50;      /* 低于 50% 无意义：下限锁 50% */
                     if (np > 100) np = 100;
                     if (np != z4s_set->set_fan_pct) {
                         z4s_set->set_fan_pct = np;
