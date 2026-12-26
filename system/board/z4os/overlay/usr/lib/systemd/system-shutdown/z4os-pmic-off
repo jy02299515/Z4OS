@@ -22,14 +22,25 @@ LOG=/data/logs/pmic-off.log
 DBG=/sys/pmic/rk8xx_dbg
 
 log() { [ -d /data/logs ] && echo "$(date '+%F %T') $*" >> "$LOG" 2>/dev/null; }
+klog() { echo "<6>z4os-pmic-off: $*" > /dev/kmsg 2>/dev/null; }
 
 [ "$1" = "poweroff" ] || exit 0
 
 [ -w "$DBG" ] || { log "没有 $DBG，跳过"; exit 0; }
 
 sync
+# 2026-12-26: 先清 POWER_EN_SAVE0/1 (0x99 / 0xa4)。
+# 我们的内核 rk808.c 的 rk817_reboot_notifier_handler 在关机时会检查 POWER_EN_SAVE0：
+#   非 0 → 按 SAVE 值恢复 POWER_EN 寄存器（PMIC 又把电源轨拉起来 → 关机后又有点电/又起）
+#   =0   → 走 "reboot: not restore POWER_EN" 分支
+# dArkOS 的 rk817-fix-shutdown.sh 就是先清这两位再写 DEV_OFF。
+log "清 POWER_EN_SAVE0/1 (0x99/0xa4)=0"
+echo w 99 00 > "$DBG" 2>/dev/null
+echo w a4 00 > "$DBG" 2>/dev/null
+klog "cleared POWER_EN_SAVE0/1 (99/a4)"
 log "写 RK817 SYS_CFG(3)=0x01 (DEV_OFF, SLPPIN=NULL)"
-echo w f4 01 > "$DBG" 2>/dev/null || log "写入失败"
+echo w f4 01 > "$DBG" 2>/dev/null || { log "写入失败"; klog "DEV_OFF write failed"; }
+klog "wrote DEV_OFF (f4=01)"
 
 # 给 PMIC 一点时间执行断电；正常情况下内核到这里就停了
 sleep 1

@@ -17,7 +17,7 @@ Open-source handheld system for **RK3562** devices (dev unit: Xifan NGP45H, 1024
 > - **构建设备镜像 / Build a device image**：需要带 SDL2/SDL2_ttf/libdrm 的 buildroot sysroot，以及从自有设备或厂商固件提取的 blobs；见 [`docs/build-and-deploy.md`](docs/build-and-deploy.md) 与 [`system/docs/building.md`](system/docs/building.md)。
 > - **仅主机编译 / Host-only**：需要本机 SDL2、SDL2_ttf、libdrm 开发包，运行 `make -C frontend && make -C frontend test SAN=1`。
 >
-> **最新发布：[v0.3.8](https://github.com/jy02299515/Z4OS/releases/tag/v0.3.8)** — 同 Sway 会话过渡（消除 Sway 重建空窗）、English UI/OSD/eMMC工具、ARMSX2设置固化、电源重启前端、v91开机震动/DTB选择；详见 [发布说明](docs/release-notes-v0.3.8-short.md)。自 **2026-12-23** 起，`main` 只跟踪源码与文档；编译后的设备 `apps/` 载荷改由带 SHA-256 的发行制品交付。v0.3.4 及更早标签保留历史完整树；迁移说明见 [`docs/repository-migration.md`](docs/repository-migration.md)，打包工具见 [`tools/release/README.md`](tools/release/README.md)。
+> **最新发布：[v0.3.9](https://github.com/jy02299515/Z4OS/releases/tag/v0.3.9)** — 焦点/导航与设置体验修复、RGB 三段颜色与 AIS 三档亮度、FBNeo 旋转/coreopts 真正生效、退出游戏/应用恢复进入前焦点；详见 [发布说明](docs/release-notes-v0.3.9-short.md)。自 **2026-12-23** 起，`main` 只跟踪源码与文档；编译后的设备 `apps/` 载荷改由带 SHA-256 的发行制品交付。v0.3.4 及更早标签保留历史完整树；迁移说明见 [`docs/repository-migration.md`](docs/repository-migration.md)，打包工具见 [`tools/release/README.md`](tools/release/README.md)。
 >
 > **目录提示**：`frontend/`、`system/` 等是源码；设备 `/apps` 是发行制品，不再由 `main` 跟踪。维护者本地构建可保留 `apps/` 目录用于打包，但不要提交回 Git；第三方许可/源码说明见 `legal/`。
 >
@@ -116,7 +116,7 @@ sh frontend/tools/gate.sh baseline out
 
 ### Source and release artifacts
 
-Starting with **v0.3.5**, `main` tracks source code, build scripts, docs, and notices only. The latest **v0.3.8** release attaches checksummed assets `z4os-apps-v0.3.8.tar.zst` (device `/apps`) and `z4os-20261225-v92.img.zst` (generic clean v92 image, zstd-compressed raw). Tags through `v0.3.4` remain historical full-snapshot trees and their existing assets are unchanged; v0.3.5, v0.3.6 and v0.3.7 remain available. No hybrid/XF55H-specific image is published for v0.3.8. System images include vendor blobs; review `legal/` and `system/docs/blobs.md`. See [`docs/release-notes-v0.3.8-short.md`](docs/release-notes-v0.3.8-short.md), [`docs/repository-migration.md`](docs/repository-migration.md) and [`tools/release/README.md`](tools/release/README.md).
+Starting with **v0.3.5**, `main` tracks source code, build scripts, docs, and notices only. The latest **v0.3.9** release attaches checksummed assets `z4os-apps-v0.3.9.tar.zst` (device `/apps`) and `z4os-20261226-v98.img.zst` (generic clean v98 image, zstd-compressed raw). Tags through `v0.3.4` remain historical full-snapshot trees and their existing assets are unchanged; v0.3.5, v0.3.6, v0.3.7 and v0.3.8 remain available. No hybrid/XF55H-specific image is published for v0.3.9. System images include vendor blobs; review `legal/` and `system/docs/blobs.md`. See [`docs/release-notes-v0.3.9-short.md`](docs/release-notes-v0.3.9-short.md), [`docs/repository-migration.md`](docs/repository-migration.md) and [`tools/release/README.md`](tools/release/README.md).
 
 ### License
 
@@ -174,7 +174,7 @@ LICENSES/   GPL-3.0、GPL-2.0（内核补丁）、OFL-1.1（字体）
 
 ### 设备载荷与发行版（源码 / 制品分离）
 
-自 **2026-12-23** 起，`main` 只跟踪源码、构建脚本、文档与许可声明；编译后的设备 `/apps` 载荷（PPSSPP、ARMSX2 3.0.3、Dolphin、DSperate、Ruffle、Ren'Py、KrKr2、ONScripter、PortMaster、Azahar/Flycast/Ymir AppImages、libretro 核心、libs/assets/fonts/tools 等）以独立发行制品交付，不再写入源码历史。**v0.3.4 及更早的 tag 仍是历史完整快照**，旧 Release 归档保持不动；新制品的打包说明见 [`tools/release/README.md`](tools/release/README.md)。 **v0.3.5** 是首个采用该布局的发布；最新 **v0.3.8** Release 附件为 `z4os-apps-v0.3.8.tar.zst`（独立 `/apps` 载荷，含统一 OSD、0.3.8 UI、English UI/OSD/eMMC工具、ARMSX2设置固化等）与 `z4os-20261225-v92.img.zst`（clean v92 通用镜像的 zstd 紧凑形式，含同 Sway 会话、v91开机震动/DTB选择、v90默认sway等）。本轮只发通用 v92，无 hybrid/XF55H 专属镜像；v0.3.5/v0.3.6/v0.3.7 附件保持可用。刷机/升级步骤与校验值见[发布说明](docs/release-notes-v0.3.8-short.md)。
+自 **2026-12-23** 起，`main` 只跟踪源码、构建脚本、文档与许可声明；编译后的设备 `/apps` 载荷（PPSSPP、ARMSX2 3.0.3、Dolphin、DSperate、Ruffle、Ren'Py、KrKr2、ONScripter、PortMaster、Azahar/Flycast/Ymir AppImages、libretro 核心、libs/assets/fonts/tools 等）以独立发行制品交付，不再写入源码历史。**v0.3.4 及更早的 tag 仍是历史完整快照**，旧 Release 归档保持不动；新制品的打包说明见 [`tools/release/README.md`](tools/release/README.md)。 **v0.3.5** 是首个采用该布局的发布；最新 **v0.3.9** Release 附件为 `z4os-apps-v0.3.9.tar.zst`（独立 `/apps` 载荷，含新UI0.3.9、z4run旋转/coreopts、launch coreopts、RGB三段、AIS三档等）与 `z4os-20261226-v98.img.zst`（clean v98 通用镜像的 zstd 紧凑形式，含v93电源/电量、v94/v95/v97/v98 RGB自写 UART、v92同Sway、v91震动/DTB等）。本轮只发通用 v98，无 hybrid/XF55H 专属镜像；v0.3.5/v0.3.6/v0.3.7/v0.3.8 附件保持可用。刷机/升级步骤与校验值见[发布说明](docs/release-notes-v0.3.9-short.md)。
 
 **请先读 `legal/`**：`THIRD-PARTY-NOTICES.md`（逐组件许可）、`COMPONENT-MANIFEST.tsv`（版本/来源/许可/源码说明）、`licenses/`（许可证全文）、`SOURCE-OFFER.md`（对应源码获取方式）。
 

@@ -1,4 +1,4 @@
-Z4OS 0.3.8
+Z4OS 0.3.9
 ================================================
 
 This frontend is the graphical interface for Z4OS and is responsible for

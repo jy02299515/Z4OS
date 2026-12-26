@@ -36,6 +36,7 @@ CAP_LOW=5
 CAP_CRIT=1
 V_LOW=0                 # 0 = 关闭电压告警（满载压降会误报）
 V_CRIT=3250000          # 深度欠压兜底
+V_SANE_HIGH=3750000     # 电量计哨兵：cap<=CAP_CRIT 但电压>=此值 → dsoc 异常(非真没电)
 INTERVAL=10
 
 [ -f /etc/z4os/power-guard.conf ] && . /etc/z4os/power-guard.conf
@@ -115,12 +116,42 @@ led_update() {
     fi
 }
 
+# 2026-12-26: rk817 电量计 dsoc 归零 → 置 BAT_CON (0x57 bit4 "battery uninitialized")
+#   → 下次开机 rk817_battery first_pwron() 会用 PWRON_VOL 做 OCV 重算
+gauge_mark_reset() {
+    regs=/sys/kernel/debug/regmap/0-0020/registers
+    [ -r "$regs" ] || return 1
+    cur=$(grep '^57:' "$regs" 2>/dev/null | sed 's/.*: *//' | tr -d ' \r\n')
+    [ -n "$cur" ] || return 1
+    new=$(printf '%02x' $((0x$cur | 0x10)))
+    echo "w 57 $new" > /sys/pmic/rk8xx_dbg 2>/dev/null || return 1
+    return 0
+}
+
 check_once() {
     read_bat
 
     if charging; then
         rm -f "$STATE" "$STATE.logged" 2>/dev/null
         set_red_led 1          # 充电中 → 红灯亮
+        return 0
+    fi
+
+    # 2026-12-26: 电量计哨兵 —— cap 报极低但电压正常(>=V_SANE_HIGH) → dsoc 归零(非真没电)，不 critical 关机
+    if [ "$cap" -le "$CAP_CRIT" ] && [ "$v" -ge "$V_SANE_HIGH" ]; then
+        log_guard "GAUGE-ANOMALY: cap=${cap}% v=${v}uV (>=${V_SANE_HIGH}) -> 电量计异常，不关机"
+        now=$(date +%s 2>/dev/null || echo 0)
+        last=$(cat /data/config/gauge-reset.ts 2>/dev/null || echo 0)
+        case "$last" in ''|*[!0-9]*) last=0 ;; esac
+        if [ $((now - last)) -ge 1800 ] && gauge_mark_reset; then
+            echo "$now" > /data/config/gauge-reset.ts 2>/dev/null
+            log_guard "GAUGE-RESET: BAT_CON set -> reboot for OCV recompute"
+            log_power "gauge-reset"
+            sync
+            systemctl reboot
+            return 0
+        fi
+        set_red_led 1
         return 0
     fi
 

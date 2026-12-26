@@ -53,7 +53,7 @@ void page_sysinfo(void)
 
     /* 系统版本 */
     snprintf(rows[n][0], 96, "%s", ui_tr("系统版本"));
-    snprintf(rows[n][1], 96, "Z4OS ver0.3.8");
+    snprintf(rows[n][1], 96, "Z4OS ver0.3.9");
     n++;
 
     /* 前端版本/体积 */
@@ -62,7 +62,7 @@ void page_sysinfo(void)
         char hs[24];
         human_size((unsigned long long)st.st_size, hs, sizeof(hs));
         snprintf(rows[n][0], 96, "%s", ui_tr("前端程序"));
-        snprintf(rows[n][1], 96, "z4os-shell 0.3.8 (%s)", hs);
+        snprintf(rows[n][1], 96, "z4os-shell 0.3.9 (%s)", hs);
         n++;
     }
 

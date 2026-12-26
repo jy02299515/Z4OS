@@ -1209,7 +1209,15 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
-### 未发布（v0.3.8 之后，2026-12-26）— 退出游戏/应用恢复进入前焦点 + 其他页 16 槽占位
+## v0.3.9（2026-12-26）— 焦点/设置体验修复、RGB 三段与 AIS 三档亮度、FBNeo 旋转/coreopts、退出返回焦点
+
+- **UI/导航**：OSK 上主焦点框隐藏、回机种再右移回第一行、关闭/重启回首页第一、末行不满可下移；设置页右侧统一模式1（音频/RGB/Wi-Fi/SSH/语言）；语言 A 确定自动重启前端（B 不落盘）；gamma 滑条 max150 归一填充仍显示%；电池填充方向+右侧内沿填满；按键音效开关；退出游戏/应用（同一次开机）恢复进入前焦点/筛选/滚动，冷启动仍回首页第一；其他页 16 槽占位（6–15 不显示）。
+- **RGB**：系统页总开关 + RGB 设置子页三段（亮度/效果：彩虹流光/呼吸/常亮/颜色）；彩虹流光颜色锁定不可调，呼吸/常亮可选 9 个预设色（/#RRGGBB+色点），默认主题粉 #ff5c7c；系统 v94 颜色契约（breath/static带色，rainbow/off不带）。AIS 三档亮度按机型显示暗/中/亮，切档写5/50/100，NGP保持0..100%；实际灯光颜色用户已真机验收。系统 v95 vcc-led 修复；AIS MCU 呼吸速度暂不可调（等作者）。
+- **FBNeo/coreopts**：z4run 实现 SET_ROTATION（软件路径），修正 GET_OVERSCAN/SET_MESSAGE 误读 av_info、env_str缓存key栈指针串值；launch.sh 导出 /data/config/coreopts/<SYS>.conf → Z4RUN_OPT_*。竖屏模式开关真实生效（AIS 1941 enabled/disabled 实机），所有 libretro 核心 coreopts 从此真正生效（正向行为变化）；GET_VARIABLE_UPDATE 仍 false；硬件渲染旋转未处理。
+- **系统 v93–v98**：v93 RK817 关机清 POWER_EN_SAVE + 电量计哨兵 GAUGE-ANOMALY；v94 AIS RGB MCU 后端；v95 vcc-led enable_count 累计修复；v97 AIS三档亮度；v98 自写 UART（**删除原厂 mcu_led，无 vendor 二进制**，已并入 main；AIS现场static green→bright5/50/100→breath ff0000→rainbow→off每步status正确、无/usr/bin/mcu_led）。v92同Sway/v91开机震动/DTB选择延续；XF55H仍暂缓未动。
+- **产物/验证**：apps z4os-apps-v0.3.9.tar.zst（完整载荷/新UI0.3.9/z4run/launch/eMMC等）；通用 clean镜像 `z4os-20261226-v98.img.zst` 304,278,235B/SHA c4d15145…（raw a2448697…/rootfs e7338d84…/initramfs c0e4fbef…，v98交接包f1b33583…已并入main）；AIS/NGP UI/功能验证；host/cross/test/SAN/check-private/preflight全过；详见 docs/release-notes-v0.3.9-short.md。v0.3.8及更早 tag/assets未动。
+
+### v0.3.9 内容明细（2026-12-26）— 退出游戏/应用恢复进入前焦点 + 其他页 16 槽占位
 
 - **需求**：保留关机/重启回首页第一项；新增退出游戏/应用回到进入前焦点；其他页预留更多槽位（不显示）便于以后扩展。
 - **新 `frontend/src/return_focus.c`**（base 6cefbd6，10路径=9M+新文件）：`return_focus_save()` 在外部启动前写 `/data/config/return_focus.txt`（tmp+rename）：boot=/proc/sys/kernel/random/boot_id（兜底 /proc/stat btime）、tab、焦点身份act/idx、sel_game/sel_chip/sel_emu/sel_tile/sel_core、grid_first、fav_page、soft_top/emu_top、search；无有效焦点不写并删旧。`return_focus_restore()` 在 app.c `scan_library()+scan_softs()` 之后读快照并一次性删除；boot不符/缺失/损坏/字段非法→忽略→保持session_load首页第一；同boot→恢复tab/选中/搜索/滚动/收藏页，refilter()并登记 pending act/idx。`return_focus_apply()` 在 render.c 页面渲染完focus[]后按act+idx身份落位（不按旧focus_idx，recent_push重排不影响Home的act7 idx因为它是games[]全局下标）并page lock。
@@ -1219,7 +1227,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **验证**：UI **26af914458364ea9ee751ed20d438c2b/510,824B**（old edc2954e作废；备份.bak.pre-rfvalidate=/old edc2954e，.bak.pre-retfocus=1ea4d88a）；catalog8d749273不变259条；z4run fa26fc4b/launch84b9a024未变。host/cross0warn、test+SAN、Docker tests/check-private/preflight/diff check/sync29全过。AIS真机：Home第二格1941启动后退出，recent变1941|啪嗒砰但焦点仍在1941（按act+idx身份，非旧index1）；移到啪嗒砰后systemctl restart→首页第一1941；伪boot=deadbeef-bad→忽略删快照回第一；游戏页FC筛选下1个super-mario启动/退出→仍游戏页、FC高亮、焦点super-mario，截图hash同69e35d…；加固后合法快照Grid滚动grid_first=1：测试游戏火枪英雄（act7 idx9 sel_game9 grid_first1）退出→同页第二行/同视口，日志落位focus_idx15；截图rfv-ais-valid-before/after（时钟差使hash不同）。**17/17损坏快照矩阵**（sel_chip=-5/24,sel_emu38,sel_tile999999,sel_core-1/32,grid_first-1/999999,fav_page-1/4,soft_top-1/999999,emu_top-1/999999,tab9,act-1,idx-1）逐一重启均`字段非法→忽略`+快照删除+Home第一；截图rfv-ais-home-after-invalid.png。其他页占位不显示不聚焦（rf-ais-tab4.png）。**未单独真机验证PortMaster等其它外部应用路径**（与游戏共用同一函数；launch_script_as已接线）。
 - **部署/状态**：AIS/NGP已部署26af9144；AIS ui27415/NGP ui11389 Home；mount0/vtcon1=0/dropins0；AIS static60/ff0000（static无rgb进程正常）、NGP rgb4444 breath20/ff0000 running:true；AIS recent_top火枪英雄焦点第一格；无快照。备份.bak.pre-rfvalidate=edc2954e、.bak.pre-retfocus=1ea4d88a。记录Z4OS-退出返回焦点-其他页占位-20261226.md已追加加固章节。未bump/未tag/未发布；v0.3.8 tag/assets未动，XF未动；0.3.9等用户。
 
-### 未发布（v0.3.8 之后，2026-12-26）— AIS RGB 亮度三档按机型显示（系统 v97）
+### v0.3.9 内容明细（2026-12-26）— AIS RGB 亮度三档按机型显示（系统 v97）
 
 - 系统 v97（rootfs d18ddf39…/z4os-rgb 899fcf92…）：AIS MCU 亮度只有3档（0-33暗/34-66中/67-100亮），接口仍0-100/status返回原值；建议前端AIS显示3档且**不隐藏**，NGP保留0-100%。
 - 实现按 platform.json features `ws2812`（7 M）：`z4os.h Platform`加`P.ws2812`，platform.c `features_has(buf,"features")`只在features数组内找`"ws2812"`；proto_sys/settings.c加`rgb_bright_level(v)`（≤33=0暗/≤66=1中/否则2亮）及`rgb_bright_level_name()`暗/中/亮。ui_settings page_rgb_settings亮度段：P.ws2812→原0-100% setting_slider（NGP）；否则setting_row `亮度 暗/中/亮`（AIS，focus_is(30)/act30同lock7，行不隐藏），后续效果/颜色行随y上移。nav.c lock7：!P.ws2812按当前档←→切相邻档（clamp0..2，档变化才写代表值5/50/100 + rgb_bright_apply()+settings_save()，同档不写保留精确值）；P.ws2812保持原±5/0..100%逻辑。颜色仍 #RRGGBB+色点，无颜色名。
@@ -1227,7 +1235,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **验证/部署**：新UI **1ea4d88ac3ed9ff20f4dd4aa30070859/506,128B**；catalog最终8d749273/259条；z4run fa26fc4b/launch84b9a024不变；host/cross0warn、test+SAN、Docker tests/check-private/preflight/diff check/sync29全过。AIS初始bright60→页显示`亮度 中`；中→亮(status bright100)→中50→暗(bright5)；settings同步；恢复bright60。NGP初始breath/20→页显示`亮度 20%`滑条，值未改。AIS最终ui5996/Home/status static/bright60/ff0000；NGP ui3613/Home/breath20/ff0000 running:false；均mount0/vtcon1=0/dropins0；备份.bak.pre-bright3(UI c73891dc/catalog旧54b78479)。记录Z4OS-AIS三档亮度-按机型-20261226.md。
 - **状态**：基于31a9876d（post-v0.3.8），7 tracked M + changelog；未bump/未tag/未发布；是否v0.3.9由用户定；v0.3.8 tag/assets未动，XF未动；系统v94/v95/v97待系统侧合入。
 
-### 未发布（v0.3.8 之后，2026-12-26）— FBNeo 竖屏模式修复（z4run SET_ROTATION + coreopts 传递 + env 缓存）
+### v0.3.9 内容明细（2026-12-26）— FBNeo 竖屏模式修复（z4run SET_ROTATION + coreopts 传递 + env 缓存）
 
 - **现象/根因三层**：用户报核心设置“竖屏模式”无效，核心本身没问题。①`frontend/z4run.c env_cb`未实现`RETRO_ENVIRONMENT_SET_ROTATION`(env1)→FBNeo SetRotation被丢；且case2(GET_OVERSCAN)/case6(SET_MESSAGE)误当SET_SYSTEM_AV_INFO读av_info导致垃圾日志。②`launch.sh`从未把`/data/config/coreopts/<SYS>.conf`导出为`Z4RUN_OPT_<key>`→所有libretro核心选项实际未生效。③`env_str()`缓存只存调用方栈指针（GET_VARIABLE用栈`ek`拼Z4RUN_OPT_*）→后续查询全命中同一缓存值，vertical-mode拿垃圾回退0。
 - **修复**：z4run.c新增g_rotation；env1写g_rotation=*(unsigned*)data&3返回1/日志`[rot] SET_ROTATION=N`；软件路径按rotation计算rw/rh(90/270宽高对调)，`calc_viewport(ow,oh,rw,rh,g_aspect,...)`，`SDL_RenderCopyEx`角度=(4-rot)%4*90（libretro CCW→SDL CW），90/270 dst宽高对调中心对齐；overlay_build_sdl按rw/rh、overlay铺最终view_r；env2写bool overscan=true返回1，env6只打日志返回1，32 SET_SYSTEM_AV_INFO只用32；env_str把key复制到 `g_envc_names[80][128]`（不再存栈指针）。z4run_min.h补 SET_ROTATION1/GET_OVERSCAN2/SET_MESSAGE6/SET_SYSTEM_AV_INFO32/SET_GEOMETRY37常量。tools/emulators/launch.sh启动前读 `/data/config/coreopts/$SYS.conf`逐行key=value，key非字母数字→_，`export "Z4RUN_OPT_${_ks}=${_v}"`值原样（含空格/%=/=）；空行/注释/无等号/空key跳过。
@@ -1235,21 +1243,21 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **验证/部署**：z4run **fa26fc4b0919132411ee39f33eaa3c5d/190,424B**（旧bak.pre-rotation=2984f541）；launch **84b9a024cc194e507efa26f0096c59a5/11,365B**（旧bak.pre-coreopts）；apps=build-dev、canonical同步；UI c73891dc/catalog54b78479不变；无新payload行。make dev-z4run 0 warnings、make test+SAN、Docker tests/check-private/preflight/diff check/sync29、sh -n launch.sh全过；独立 coreopts export自测：vertical_mode=disabled/samplerate=44K (44%)/dipswitch=1 Coin, 1 Credit=false/weird_key_name=value=left%20ok。AIS真机1941(Z4OS_AUTOLAUNCH_SYS=fbneo,Z4RUN_TRACE)：enabled→opt-ovr enabled→SET_ROTATION=0→aspect1.3333横躺4:3(TATE)；disabled→opt-ovr disabled→SET_ROTATION=1(90°CCW)+aspect0.7500→转正竖画面；截图rot-1941-enabled/disabled-coreopts-fixed.png。当前AIS fbneo.conf=disabled（原enabled备份/tmp/fbneo.conf.enabled-test）；AIS/NGP部署z4run/launch，AIS ui1202/NGP ui4497、无z4run/mount0/vtcon1=0/dropins0；AIS测试中07:40自动重启一次后持久生效。AIS status static/bright60/ff0000、NGP rainbow/10/ff0000保留；XF未动。记录Z4OS-FBNeo竖屏模式-旋转-coreopts-20261226.md。
 - **状态**：基于4681bd5c（post-v0.3.8），3 tracked M + changelog；未bump/未tag/未发布；是否v0.3.9由用户定；v0.3.8 tag/assets未动；XF未动；系统v94/v95改动仍待系统侧合入。
 
-### 未发布（v0.3.8 之后，2026-12-26）— RGB 设置三段（亮度/效果/颜色）+ 系统 v94 RGB 契约对接
+### v0.3.9 内容明细（2026-12-26）— RGB 设置三段（亮度/效果/颜色）+ 系统 v94 RGB 契约对接
 
 - **用户需求/系统契约**：RGB 设置页分三部分 ①亮度 ②效果（彩虹流光/呼吸/常亮）③颜色（彩虹流光时锁定不可调）；已与系统侧确认 **v94** 兼容命令：`z4os-rgb set off|on|rainbow|breath [RRGGBB]|static RRGGBB`、bright/status/list 不变；static必须带色/breath可带/rainbow/off不带，status带color；常亮=static；默认#ff5c7c。AIS=MCU后端（颜色按阈值量化/rainbow忽略color），NGP WS2812真彩；前端不分机型。**系统v94改动（z4os-rgb MCU后端/mcu_led/rootfs）系统侧尚未commit，另行合入；本前端颜色契约依赖v94系统。**
 - **前端10M**：z4os.h/app.c `RGB_COLOR_DEFAULT 0xff5c7c`、`RGB_COLOR_N 9`、色板主题粉/红/橙/黄/绿/青/蓝/紫/白（ff5c7c,ff0000,ff9500,ffd60a,30d158,32d6d6,0a84ff,af52de,ffffff）；RGB_FX_NAME[3] 静态→常亮（RGB_FX_KEY仍static）。settings_state `set_rgb_color`默认粉、SET_LOCK_RGB_COLOR=15。settings.c load/save rgb_color hex字符串（旧settings无则默认，status.color覆盖）；rgb_apply breath/static带%06x颜色、rainbow/off不带；rgb_load解析status.color。ui_settings page_rgb_settings三段：亮度 slider act30/lock7（max100）；效果 act35/lock9（彩虹→呼吸→常亮循环，非关）；颜色自定义行 act36（呼吸/常亮 #RRGGBB+色点；A锁→←→9预设色→A确定；彩虹cur==1显示“不可调”暗显，A/左右无效）。action act36守卫彩虹不可锁；nav lock15预设色循环+从任意非预设色dx>0落首色/dx<0落末色+rgb_apply/save；render lock15→act36。i18n +效果=Effect/颜色=Color/不可调=Locked/常亮=Steady（亮度复用）；257条（255 keys）、md5 54b78479ae292794ed9279b82a4c0186/11,556B。
 - **验证/部署**：新UI **c73891dcbec7bfa10682518acce826f9/506,008B**；catalog54b78479/257条；host/cross0warnings、make test+SAN、Docker tests/check-private/preflight/diff check/sync29、257条占位符0 mismatch全过。AIS v94真机（z4os-rgb status对照）：默认rainbow/15/ff0000显示不可调，A/左右不改/status仍rainbow/ff0000/15/settings无rgb_color；切呼吸→status breath/ff0000→颜色解锁#FF0000→右#FF9500（status breath/ff9500、settings rgb_color ff9500）→B回系统RGB设置 呼吸；切常亮→status static/ff9500→颜色左改红→static/ff0000；恢复rainbow/15/ff0000、settings rgb_fx1/bright15/color ff0000/last1。NGP v94实际 static/5/ff0000 running:false保留，RGB页 亮度5%/常亮/#FF0000正确。截图rgb3-*.png。AIS ui6785/NGP ui4445均c73891dc Home、mount0/vtcon1=0/dropins0；备份.bak.pre-rgb3（UI7378367f/旧catalog22460830）。**未实测AIS MCU实际灯光颜色**（按系统侧说明阈值量化属预期），只用status验证命令/配置生效。
 - **状态**：基于67835d1a（post-v0.3.8），10 tracked M + changelog；未bump/未tag/未发布；是否v0.3.9由用户定；v0.3.8 tag/assets未动，XF未动；系统v94另行合入。
 
-### 未发布（v0.3.8 之后，2026-12-26）— 电池图标右侧 3px 空隙填满
+### v0.3.9 内容明细（2026-12-26）— 电池图标右侧 3px 空隙填满
 
 - 用户反馈最右亮格到内沿空一点：768高时 body inner=25，4格旧 `cell=(inner-3*gap)/4=4` → 4*4+3*2=22，右侧余3px。
 - `frontend/src/hud.c draw_battery`：`total=inner-(nkeys-1)*gap; base=total/nkeys; rem=total%nkeys; cw=base+(i<rem?1:0)`，余数分给前几格（25px→5/5/5/4），总宽正好填满内沿；`filled`钳到nkeys（viewer_open用2格时也安全）；填充方向不变（平面侧→凸起侧铺，空电先空凸起侧）。`total<nkeys`回退至少1px/格。
 - 验证/部署：新UI **7378367ff72a60e0722b2d378a4b0639 /505,928B**；catalog 22460830…/253条不变。NGP 19%一格最右亮格贴内沿无空隙（bpad-ngp-battery-after.png）；AIS84%四格整宽（bpad-ais-battery.png）。host/cross0warnings、make test+SAN、Docker tests/check-private/preflight/diff check/sync29全过。AIS ui1590/NGP ui6350均7378367f Home、mount0/vtcon1=0/dropins0；AIS settings保留（gamma104/standby2/cpu高频/audio0/rgb0/bright100/last1/sfx_on1/zh），NGP原值；备份.bak.pre-batterypad=b63f2856；XF未动。记录追加至Z4OS-电池-按键音效-RGB设置-20261226.md。
 - **状态**：基于88d61ef（post-v0.3.8），1 tracked M + changelog；未bump/未tag/未发布；是否v0.3.9由用户定；v0.3.8 tag/assets未动，XF未动。
 
-### 未发布（v0.3.8 之后，2026-12-26）— 电池方向 + 按键音效开关 + RGB 总开关/RGB 设置子页
+### v0.3.9 内容明细（2026-12-26）— 电池方向 + 按键音效开关 + RGB 总开关/RGB 设置子页
 
 - **电池图标方向**：`hud.c draw_battery` cap在左，旧`i<filled`从左(凸起侧)填→空平面侧；改`first=nkeys-filled`，填充从右/平面侧向凸起侧铺，空电先空凸起侧。NGP 21%实机旧UI亮左格、新UI亮最右格；截图b3-ngp-battery-{before,after}.png。
 - **按键音效开关**：SettingsState加`set_sfx_on`默认1（旧settings缺省1）；settings.c load/save `sfx_on`；`sfx.c::sfx_play`加`!set_sfx_on`全静音门控；Sound页新增`按键音效 开/关` act32，模式1（A锁→←→→A确认，SET_LOCK_SFX_ON=13，render映射32）；AIS实测sfx_on1→0→1、pid不变、落盘（未耳听实际出声）。i18n +`按键音效=Key Sounds`。
@@ -1257,14 +1265,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **验证/部署**：新UI **b63f2856e519bbafe1c30d6cf206ada6 /505,928B**；ui.en-US **2246083023a40bc083fe782102db54a9 /11,494B /253条**（+按键音效/RGB 设置）；apps=build-dev/catalog；备份.bak.pre-batch3(UI f30dc730/旧catalog)。host/cross0warnings、make test+SAN、独立Docker tests/check-private/preflight/diff check/sync29全过；253条占位符0 mismatch。AIS/NGP均部署UI+catalog；AIS ui4658/NGP ui4566 Home、mount0/vtcon1=0/dropins0；AIS用户自测设置保留(gamma104/88/80,standby2,cpu高频,audio0,rgb0,bright100,last1,sfx_on1,zh)；NGP原值保留(audio1等，新字段默认last1/sfx_on1)；备份.bak.pre-batch3。AIS实测：电池21%亮最右格；sfx_on落盘1→0→1 pid4050不变；RGB子页进入→灯效右=呼吸rgb_fx2→确认→亮度左=95→确认→B回系统页焦点RGB设置→总开关关rgb_fx0/rgb_last2→开恢复2→恢复rgb_fx0,last1,bright100；pid3119不变。未耳听音效实际出声；RGB实际灯光效果/亮度等系统侧按机型后续适配；未逐一其它设置项回归。
 - **状态**：基于d394638（post-v0.3.8），15 tracked M + changelog；未bump/未tag/未发布；是否v0.3.9由用户定；v0.3.8 tag/assets未动，XF未动。记录 Z4OS-电池-按键音效-RGB设置-20261226.md。
 
-### 未发布（v0.3.8 之后，2026-12-26）— Gamma 滑条按 max 归一填充（数值仍显示%）
+### v0.3.9 内容明细（2026-12-26）— Gamma 滑条按 max 归一填充（数值仍显示%）
 
 - 用户拍板：gamma 滑条按 **150 为满格、轨道长度不变**，数值仍显示 `%`（150% 方便判断）。
 - `frontend/include/proto_ui.h`+`frontend/src/ui_settings.c`：`setting_slider(area,label,value,max,focused,act,idx)` 增max；填充 `track.w*clamp(value,0,max)/max`，max<=0回退100；gamma R/G/B调用max=150，亮度/音量/RGB亮度max=100；显示仍`%d%%`（gamma150%/100%/50%）。内部gamma 50..150校正系数（100中性，LUT指数=100/系数；150→γ0.67提亮、50→γ2.0压暗）未改；settings范围/计算/catalog未改。修复value=150时填充画到1.5倍轨道外；截图gamma-slider-pct-150-100-50.png：150%到末端、100%在2/3、50%在1/3，亮度60%正常。
 - **验证/部署**：新UI **f30dc730468a61f16b117af279518725 /501,736B**（两机备份 .bak.pre-gammapct=01b74d68 中间版、.bak.pre-gammaslider=0374aa87；旧4a56e64 UI即0374aa87）；apps=build-dev；host/cross0warnings、make test+SAN、独立Docker tests/check-private/preflight/diff check/sync29全过。AIS ui18931/NGP ui7361均f30dc730 Home、mount0/vtcon1=0/dropins0；AIS settings standby2/cpu_mode0为用户自测所改保留，gamma100/88/80/audio0/rgb0/zh；NGP原gamma100/90/82/audio_out1保留；XF未动。记录Z4OS-Gamma滑条-20261226.md。
 - **状态**：基于4a56e645（post-v0.3.8），2 tracked M + changelog；未bump/未tag/未发布；是否v0.3.9由用户定；v0.3.8 tag/assets未动，XF未动。
 
-### 未发布（v0.3.8 之后，2026-12-26）— 语言切换自动重启前端 + 设置页右侧统一“模式1”
+### v0.3.9 内容明细（2026-12-26）— 语言切换自动重启前端 + 设置页右侧统一“模式1”
 
 - **A 语言自动重启**：`action.c` 抽 `restart_frontend_now()`（power_arm=-1 → dirty → sway_splash_bg → SDL_Quit → `_exit(0)`），电源菜单“重启前端”与语言切换共用。语言行（act31）模式1：A进锁定 → ←→ 只改 `set_lang` 挂起值（不保存不重启、界面仍旧语言）→ A确定时若 pending≠`ui_lang_current()` 则 `settings_save()` 后 `restart_frontend_now()`；新进程 `ui_lang_init` 读 settings.lang 即生效。B取消（go_back）恢复 `ui_lang_current()`，不落盘不重启；同语言确定仅解锁。AIS zh→en→zh 真机：pid13818→14231→14555，journal rc=0重启、active en-US/zh-CN entries251，新进程Home第一项；截图ais-langtest-after-*.png。
 - **B 设置右侧统一模式1**：新增 `SET_LOCK_AUDIO_OUT=8/RGB_FX=9/WIFI=10/SSH=11/LANG=12`（settings_state.h）。原 A 直接切的 音频输出(29)、RGB灯效(28)、Wi-Fi(26)、SSH(27)、语言(31) 全改 A进入/确认+←→调值。action.c 对 26/27/28/29/31 的 A 只进/退锁定；删除旧直切 case26/27；扫描并连接Wi-Fi(25)仍旧动作按钮A直接打开。nav.c 锁定块新增：音频→翻转+audio_out_apply+settings_save；RGB→+1/-1四态循环+rgb_apply+save+toast；Wi-Fi→翻转+原z4wifi on/off逻辑/toast/等待；SSH→翻转+原dropbear start/stop/ssh-off持久化；语言→仅待确认翻转。render.c 锁定高亮映射8→29,9→28,10→26,11→27,12→31；ui_settings注释更新。原有亮度/音量/伽马/待机/CPU/RGB亮度模式1不变。
@@ -1272,7 +1280,7 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 - **gamma疑问（无代码改动）**：gamma_r/g/b是50..150校正系数/增益（100=中性），LUT指数=100/系数；>100提亮中间调、<100压暗，UI用%d%%显示成“150% gamma”易误解；AIS100/88/80、NGP100/90/82均未>100；是否改显示/上限待用户决定。
 - **状态**：基于c57ce158（post-v0.3.8），6 tracked M + changelog；未bump/未tag/未发布；是否v0.3.9由用户定；v0.3.8 tag/assets未动，XF未动。
 
-### 未发布（v0.3.8 之后，2026-12-26）— 焦点框/导航 4 项回归修复（AIS/NGP 已部署，未 bump）
+### v0.3.9 内容明细（2026-12-26）— 焦点框/导航 4 项回归修复（AIS/NGP 已部署，未 bump）
 
 - **① Games 搜索 OSK 上压着主焦点框**：`render.c` 主焦点框条件漏了 OSK→加 `!z4s_osk->open`；OSK打开时只留键盘自身键焦点框。
 - **② 游戏第二行→机种→右移仍回第二行**：`nav.c` 回机种只改focus_idx未清`sel_game`→回机种/`jump_chips`/`tab_focus_sync`进游戏页都重置 `sel_game=0; nav_grid_first_set(0)`并page_dirty；`ui_games.c`消费`NAV_WANT_CHIP`再兜底归零；滚动回顶；右移回第1行第1张。

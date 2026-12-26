@@ -39,11 +39,18 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <linux/spi/spidev.h>
+#include <sys/wait.h>
+#include <termios.h>
 
 #define SPIDEV_PATH   "/dev/spidev0.0"
 #define PIDFILE       "/run/z4os/rgb.pid"
 #define CONF_PATH     "/data/config/rgb.conf"
 #define OLD_MODE_PATH "/data/config/rgb_mode"
+
+/* AIS: 灯环是 UART MCU（/dev/ttyS1，9600 8N1），不是 WS2812 spidev。
+ * UART 协议自写实现（不再依赖 AisOS 的 mcu_led 二进制）。 */
+#define MCU_TTY      "/dev/ttyS1"
+#define VCCLED_PATH  "/sys/kernel/debug/regulator/vcc-led/enable"
 
 #define LED_N         8
 #define LED_BYTES     24
@@ -370,9 +377,130 @@ static void conf_save(void)
     rename(tmp, CONF_PATH);
 }
 
+
+/* ---- AIS 灯环（UART MCU）：有 ttyS1 + vcc-led 且无 spidev 的机型走这里 ---- */
+static int mcu_backend(void)
+{
+    if (access(SPIDEV_PATH, F_OK) == 0) return 0;
+    if (access(MCU_TTY, F_OK) == 0 && access(VCCLED_PATH, F_OK) == 0) return 1;
+    return 0;
+}
+
+static void file_write_str(const char *path, const char *s)
+{
+    int fd = open(path, O_WRONLY);
+    if (fd < 0) return;
+    if (write(fd, s, strlen(s)) < 0) {}
+    close(fd);
+}
+
+static int vccled_get(void)
+{
+    FILE *f = fopen(VCCLED_PATH, "r");
+    int v = -1;
+    if (!f) return -1;
+    if (fscanf(f, "%d", &v) != 1) v = -1;
+    fclose(f);
+    return v;
+}
+
+/* 注意：每次写 "1" 都会 regulator_enable() 累加 enable_count（实测叠到 140+ 次才降回 0）；
+ * 必须像 AisOS 的 mcu_led_ctrl.sh 一样先读状态，只在变化时才写。 */
+static void vccled_set(int on)
+{
+    if (vccled_get() == on) return;
+    file_write_str(VCCLED_PATH, on ? "1" : "0");
+}
+
+/* 自写 UART 下发（不依赖外部 mcu_led 二进制，2026-12-26）
+ * AIS 灯环 MCU：/dev/ttyS1，B9600 8N1；每条命令 = 单字节重复 count 次、每次间隔 3ms。
+ *   init:      0x22 (34) x6   （= AisOS mcu_led init 12 6 的字节）
+ *   bri N:     51-N x6        （N=1..3 → 50/49/48；实测 MCU 只 3 档亮度）
+ *   chgmode M: M x6           （1..7 常亮组合, 8 流动, 17..24 呼吸, 9 关）
+ */
+static int mcu_uart_send(unsigned char byte, int count)
+{
+    int fd, i, st = 0;
+    struct termios options;
+
+    fd = open(MCU_TTY, O_WRONLY | O_NOCTTY | O_NONBLOCK);
+    if (fd < 0) return -1;
+    if (tcgetattr(fd, &options) < 0) { close(fd); return -1; }
+    cfsetospeed(&options, B9600);
+    options.c_cflag &= ~PARENB;
+    options.c_cflag &= ~CSTOPB;
+    options.c_cflag &= ~CSIZE;
+    options.c_cflag |= CS8;
+    options.c_cflag |= CREAD;
+    if (tcsetattr(fd, TCSANOW, &options) < 0) st = -1;
+
+    for (i = 0; st == 0 && i < count; i++) {
+        if (write(fd, &byte, 1) != 1) { st = -1; break; }
+        usleep(3000);
+    }
+    close(fd);
+    return st;
+}
+
+/* AisOS mcu_led_ctrl.sh 的 chgmode 编号: 1=G 2=B 3=R 4=G+B 5=R+G 6=B+R 7=R+B+G */
+static int mcu_color_code(void)
+{
+    int m = 0;
+    if (g_conf.g >= 64) m |= 1;
+    if (g_conf.b >= 64) m |= 2;
+    if (g_conf.r >= 64) m |= 4;
+    switch (m) {
+        case 1: return 1;
+        case 2: return 2;
+        case 4: return 3;
+        case 3: return 4;
+        case 5: return 5;
+        case 6: return 6;
+        case 7: return 7;
+        default: return 0;
+    }
+}
+
+static void mcu_clear(void)
+{
+    vccled_set(0);
+    mcu_uart_send(9, 6);
+}
+
+static void mcu_apply(void)
+{
+    int code;
+    if (g_conf.mode == MODE_OFF) { mcu_clear(); return; }
+    vccled_set(1);
+    mcu_uart_send(0x22, 6);
+    /* 2026-12-26: AIS 的亮度是 mcu_led bri N (N=1..9) → 发 51-N = 50..42；
+     * 实测 9 最亮、1 最暗（差别不大）。N>9 会落到模式区（bri 30→21=呼吸）禁止。
+     * MCU brightness: map our 0..100 → bri 1..9 (9 brightest). */
+    /* 实测 (2026-12-26): MCU 只有 3 档亮度 —— bri 1/2/3 有区别，4..9 同最亮。
+     * 用户手动测: 5%→1 档, 10%→2 档, 20%→3 档(最亮), 再往上无变化。
+     * 所以 0..100 分三段映射到 1..3: 0-33→1, 34-66→2, 67-100→3。 */
+    {
+        int n = 1 + (g_conf.bright * 3) / 100;
+        if (n < 1) n = 1;
+        if (n > 3) n = 3;
+        mcu_uart_send((unsigned char)(51 - n), 6);
+    }
+    if (g_conf.mode == MODE_RAINBOW) {
+        code = 8;                       /* LED_SCROLLING */
+    } else if (g_conf.mode == MODE_BREATH) {
+        code = mcu_color_code();
+        code = code ? 16 + code : 24;    /* 17..23 单色呼吸；24 LED_BREATH */
+    } else {
+        code = mcu_color_code();
+        code = code ? code : 3;          /* MODE_STATIC */
+    }
+    mcu_uart_send((unsigned char)code, 6);
+}
+
 static void apply_conf(void)
 {
     effect_stop();
+    if (mcu_backend()) { mcu_apply(); return; }
     if (g_conf.mode == MODE_OFF) {
         clear_leds();
         return;
@@ -410,14 +538,14 @@ int main(int argc, char **argv)
     }
     if (!strcmp(argv[1], "stop")) {
         effect_stop();
-        clear_leds();
+        if (mcu_backend()) mcu_clear(); else clear_leds();
         return 0;
     }
     if (!strcmp(argv[1], "status")) {
         conf_load();
         printf("{\"mode\":\"%s\",\"bright\":%d,\"color\":\"%02x%02x%02x\",\"running\":%s}\n",
                MODE_NAMES[g_conf.mode], g_conf.bright, g_conf.r, g_conf.g, g_conf.b,
-               pid_alive(pid_read()) ? "true" : "false");
+               (mcu_backend() ? (g_conf.mode != MODE_OFF) : pid_alive(pid_read())) ? "true" : "false");
         return 0;
     }
     if (!strcmp(argv[1], "list")) {
