@@ -89,7 +89,7 @@ void coreopts_load(const char *sys)
     }
     FILE *f = fopen("/apps/emulators/conf/coreopts.txt", "r");
     if (!f) return;
-    char line[1024];
+    char line[4096];   /* gambatte_gb_palette_twb64_* 单行最长 ~3005 字符（原 1024 截断） */
     int in = 0;
     while (fgets(line, sizeof(line), f) && z4s_core->ncopts < MAX_COPT) {
         size_t l = strlen(line);
@@ -245,12 +245,15 @@ void coreopts_step(int dir)
     if (z4s_core->core_sel < 0 || z4s_core->core_sel >= z4s_core->n_copt_vis) return;
     Copt *c = &z4s_core->copts[z4s_core->copt_vis[z4s_core->core_sel]];
     if (!c->vals[0]) return;
-    char tmp[600];
+    char tmp[3200];
     snprintf(tmp, sizeof(tmp), "%s", c->vals);
-    char *items[64];
+    /* 必须容纳完整值列表：
+     * - fbneo-cpu-speed-adjust / analog-speed ~104 值（25..400%），旧 items[64] 在 88% 截断；
+     * - gambatte GB 调色板（TWB64 3 等）最多 ~560 值（值列表 ~2956 字符），故 1024 项/3200 缓冲。 */
+    char *items[1024];
     int n = 0;
     char *p = tmp;
-    while (p && *p && n < 64) {
+    while (p && *p && n < 1024) {
         items[n++] = p;
         char *comma = strchr(p, ',');
         if (comma) { *comma = 0; p = comma + 1; } else break;

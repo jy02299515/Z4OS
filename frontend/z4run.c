@@ -235,6 +235,21 @@ int g_hw_mode, g_hw_w, g_hw_h;
 int g_clear_frames;   /* 几何变化后强制清屏的剩余帧数 */
 float g_aspect;
 static unsigned g_rotation;  /* libretro SET_ROTATION: 0=0°,1=90°CCW,2=180°,3=270°CCW（前端负责转显示） */
+/* libretro Disk Control（env 13；PCSX-ReARMed 等用）：核心给回调，前端在换盘热键里调用。
+ * 只存前 7 个字段（base 与 ext 回调结构体开头一致）；ext 版本由 env 57 返回 0 回退到 base。 */
+struct z4_disk_cb {
+    bool (*set_eject_state)(bool);
+    bool (*get_eject_state)(void);
+    unsigned (*get_image_index)(void);
+    bool (*set_image_index)(unsigned);
+    unsigned (*get_num_images)(void);
+    bool (*replace_image_index)(unsigned, const struct retro_game_info *);
+    bool (*add_image_index)(void);
+};
+static const struct z4_disk_cb *g_disk_cb;
+/* 换盘热键独立防连发状态（不要用 g_joy[14/15] 作虚拟槽：libretro id14/15 = L3/R3，
+ * input_state() 会把它们当成 L3/R3 按下暴露给核心）。 */
+static int g_disc_l1_hold, g_disc_r1_hold;
 int g_disp_w, g_disp_h;      /* 核心实际画面尺寸（base）*/
 int g_disp_x, g_disp_y;      /* 画面在 FBO 中的偏移（GL 左下原点）*/
 int g_auto_disp = 0;         /* 自动探测 FBO 内的画面区域（默认关，仅 SwanStation 等需要）*/
@@ -744,6 +759,11 @@ static int env_cb(unsigned cmd, void *data)
     case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
     case RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL:
         return 1;
+    case RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE: {   /* 13：核心注册换盘回调（PCSX-ReARMed 等） */
+        g_disk_cb = (const struct z4_disk_cb *)data;
+        fprintf(stderr, "z4run: [disc] disk control interface %s\n", data ? "registered" : "cleared");
+        return 1;
+    }
     case RETRO_ENVIRONMENT_SET_ROTATION: {   /* 1：FBNeo 等核心请求前端旋转显示（0..3 = 0/90/180/270° CCW） */
         unsigned r = data ? (*(const unsigned *)data) & 3u : 0;
         g_rotation = r;
@@ -954,6 +974,52 @@ static int platform_input_path(const char *key, char *out, size_t outsz)
     return 0;
 }
 
+/* 换盘：标准 RetroArch Disk Control 顺序 = Eject(true) → set_image_index(next) → Eject(false)。
+ * dir=+1 下一张、-1 上一张（循环）。无 Disk Control / 单盘时只打日志。 */
+static void disc_swap(int dir)
+{
+    if (!g_disk_cb || !g_disk_cb->get_num_images || !g_disk_cb->set_image_index ||
+        !g_disk_cb->get_image_index || !g_disk_cb->set_eject_state) {
+        fprintf(stderr, "z4run: [disc] no disk control interface (single-disc core?)\n");
+        return;
+    }
+    unsigned n = g_disk_cb->get_num_images();
+    if (n < 2) {
+        fprintf(stderr, "z4run: [disc] only %u image(s), nothing to swap\n", n);
+        return;
+    }
+    unsigned cur = g_disk_cb->get_image_index();
+    unsigned next = (dir > 0) ? (cur + 1 >= n ? 0 : cur + 1) : (cur == 0 ? n - 1 : cur - 1);
+    bool ej1 = g_disk_cb->set_eject_state(true);
+    bool sw  = g_disk_cb->set_image_index(next);
+    bool ej2 = g_disk_cb->set_eject_state(false);
+    fprintf(stderr, "z4run: [disc] swap %u→%u / %u  eject=%d set=%d insert=%d\n",
+            cur, next, n, ej1 ? 1 : 0, sw ? 1 : 0, ej2 ? 1 : 0);
+    if (!sw) fprintf(stderr, "z4run: [disc] set_image_index(%u) failed\n", next);
+}
+
+/* 只有核心注册了 Disk Control 且盘数 >= 2 时，SELECT+L1/R1 才作为换盘热键并吞掉 L/R；
+ * 单盘/无接口时 L/R 照常传给核心（不置虚拟槽、不暴露 L3/R3）。 */
+static int disc_can_swap(void)
+{
+    return g_disk_cb && g_disk_cb->get_num_images && g_disk_cb->get_num_images() >= 2;
+}
+
+/* SELECT+L1/R1 热键处理（input_poll 与 Z4RUN_TEST_HOTKEY 自测共用同一函数）。
+ * 返回 1=已消费（换盘）；0=不消费（input_poll 会把 L/R 当普通按键传核心）。
+ * 绝不使用 g_joy[14/15]（libretro id14/15 = L3/R3）。 */
+static int disc_hotkey_l1r1(int code, int down)
+{
+    int is_next = (code == 311);
+    int *hold = is_next ? &g_disc_r1_hold : &g_disc_l1_hold;
+    if (down && g_joy[RETRO_DEVICE_ID_JOYPAD_SELECT] && disc_can_swap()) {
+        if (!*hold) { *hold = 1; disc_swap(is_next ? 1 : -1); }
+        return 1;
+    }
+    *hold = 0;
+    return 0;
+}
+
 static void input_poll(void)
 {
     if (g_pad < 0) return;
@@ -995,8 +1061,13 @@ static void input_poll(void)
             case 305: id = RETRO_DEVICE_ID_JOYPAD_A; break;   /* 物理 A */
             case 307: id = RETRO_DEVICE_ID_JOYPAD_Y; break;
             case 308: id = RETRO_DEVICE_ID_JOYPAD_X; break;
-            case 310: id = RETRO_DEVICE_ID_JOYPAD_L; break;
-            case 311: id = RETRO_DEVICE_ID_JOYPAD_R; break;
+            case 310:   /* L1：SELECT+L1 上一张盘 */
+            case 311:   /* R1：SELECT+R1 下一张盘 */
+                if (disc_hotkey_l1r1(code, down)) continue;   /* 仅可换盘时吞掉 L/R；不写 g_joy[14/15] */
+                id = (code == 311) ? RETRO_DEVICE_ID_JOYPAD_R : RETRO_DEVICE_ID_JOYPAD_L;
+                break;
+            /* 历史已知：L2/R2 热键用 g_joy[12/13]（libretro id12/13 = L2/R2）作防连发；
+             * 保持旧行为不动（不扩大），新换盘热键已改用独立 hold 状态。 */
             case 312:   /* L2：SELECT+L2 即时存档 */
             case 313:   /* R2：SELECT+R2 即时读档 */
                 if (down && g_state_hotkey && g_joy[RETRO_DEVICE_ID_JOYPAD_SELECT]) {
@@ -1558,6 +1629,31 @@ int main(int argc, char **argv)
                 if (!(g_osd_daemon && osd_available())) vol_osd_show();
             }
         }
+        /* 调试：Z4RUN_TEST_HOTKEY=1 在第 N 帧模拟 SELECT+R1、N+120 模拟 SELECT+L1（走 input_poll 同一处理函数），
+         * 打印 consumed/pass_LR/g_joy14/g_joy15，用于回归“不注入 L3/R3、单盘不吞 L/R”。 */
+        if (env_str("Z4RUN_TEST_HOTKEY")) {
+            long f1 = 600;
+            const char *e = env_str("Z4RUN_TEST_HOTKEY_FRAME");
+            if (e && e[0]) f1 = atol(e);
+            if (g_run_frames == f1 || g_run_frames == f1 + 120) {
+                int code = (g_run_frames == f1) ? 311 : 310;
+                g_joy[RETRO_DEVICE_ID_JOYPAD_SELECT] = 1;
+                int consumed = disc_hotkey_l1r1(code, 1);
+                fprintf(stderr, "z4run: [hotkey-test] SELECT+%s consumed=%d pass_LR=%d g_joy14=%d g_joy15=%d g_joyL=%d g_joyR=%d\n",
+                        code == 311 ? "R1" : "L1", consumed, !consumed,
+                        g_joy[14], g_joy[15], g_joy[RETRO_DEVICE_ID_JOYPAD_L], g_joy[RETRO_DEVICE_ID_JOYPAD_R]);
+                disc_hotkey_l1r1(code, 0);
+                g_joy[RETRO_DEVICE_ID_JOYPAD_SELECT] = 0;
+            }
+        }
+        /* 调试：Z4RUN_TEST_DISC=1 在第 N 帧切下一张、N+120 切回（默认 N=600；用于真机验 m3u 换盘） */
+        if (env_str("Z4RUN_TEST_DISC")) {
+            long f1 = 600;
+            const char *e = env_str("Z4RUN_TEST_DISC_FRAME");
+            if (e && e[0]) f1 = atol(e);
+            if (g_run_frames == f1) disc_swap(1);
+            else if (g_run_frames == f1 + 120) disc_swap(-1);
+        }
         /* 调试：Z4RUN_TEST_STATE=save 在第 N 帧存档、N+60 帧读档（默认 N=150） */
         if (env_str("Z4RUN_TEST_STATE")) {
             long f1 = 150;
@@ -1589,6 +1685,8 @@ int main(int argc, char **argv)
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_QUIT) g_running = 0;
             if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) g_running = 0;
+            if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F1) disc_swap(1);    /* 调试/键盘：下一张盘 */
+            if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F2) disc_swap(-1);   /* 上一张盘 */
         }
         if ((g_run_frames % 300) == 0 && g_run_frames) {
             Uint32 dt = SDL_GetTicks() - t0;

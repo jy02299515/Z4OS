@@ -90,7 +90,7 @@ typedef struct { int id; Uint32 color; SDL_Texture *t; Uint32 used; } IconTex;
 typedef struct { int w, h, radius, thick, top_only, alpha; Uint32 color; SDL_Texture *t; Uint32 used; } Card;
 typedef struct { char ssid[64]; int sig; int enc; } WifiAp;
 typedef struct { char name[256]; char rom[512]; char img[512]; char sys[24]; char eng[16]; char needs_hint[16]; } Game;
-typedef struct { char key[64]; char def[32]; char vals[600]; char cur[32]; int common; } Copt;
+typedef struct { char key[64]; char def[32]; char vals[3200]; char cur[32]; int common; } Copt; /* GB 调色板值列表最长 ~2956 字符（原 600 会截断） */
 typedef struct { int w, h, r, spread, alpha; SDL_Texture *t; Uint32 used; } ShadowTex;
 typedef struct { char base[256]; char name[128]; char img[512]; } GLent;
 typedef struct {

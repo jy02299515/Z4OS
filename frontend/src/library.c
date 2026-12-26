@@ -402,13 +402,21 @@ void add_game_scan(const char *sysdir, const char *sys, const char *fname, int h
 {
     LibraryState *z4s_lib = library_state();
     if (z4s_lib->ngames >= MAX_GAMES) return;
-    if (have_size) {
-        if (size < 4096) return;
-    } else if (glent_find(z4s_lib, fname) < 0) {
-        char full[512];
-        struct stat st;
-        snprintf(full, sizeof(full), "%s/%s", sysdir, fname);
-        if (stat(full, &st) != 0 || st.st_size < 4096) return;
+    /* m3u 播放列表本身就是几十字节文本：不能按“<4KB 空占位”过滤掉 */
+    int is_m3u = 0;
+    {
+        const char *dot = strrchr(fname, '.');
+        if (dot && !strcasecmp(dot, ".m3u")) is_m3u = 1;
+    }
+    if (!is_m3u) {
+        if (have_size) {
+            if (size < 4096) return;
+        } else if (glent_find(z4s_lib, fname) < 0) {
+            char full[512];
+            struct stat st;
+            snprintf(full, sizeof(full), "%s/%s", sysdir, fname);
+            if (stat(full, &st) != 0 || st.st_size < 4096) return;
+        }
     }
     add_game_commit(sysdir, sys, fname);
 }

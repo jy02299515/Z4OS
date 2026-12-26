@@ -1209,6 +1209,16 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.9 之后，2026-12-26）— 多碟 m3u 换盘 + FBNeo/GB 核心选项长列表修复
+
+- **多碟 m3u / RE2 换盘**（6M）：`apps_scan.c` 只扫描当前目录 `.m3u`，收集引用文件的 stem（相对路径、`./`、子目录、CRLF/BOM、#注释；忽略绝对路径）→ `md_disc_hidden()` 隐藏被 m3u 引用的同 stem 光盘格式文件（cue/bin/chd/img/iso/mdf/ccd/mds/cdi/gdi/pbp/cso/toc/cbn/sub/sbi/wav），并隐藏被引用子目录整目录；`library.c` `.m3u` 豁免 <4KB 空占位过滤（m3u 自身永不隐藏）。**限制**：只按同 stem 隐藏，支持单 bin+cue（如 RE2）或单 chd；多轨 cue 各自独立 TrackNN.bin 未解析、可能仍单独显示；m3u 放子目录/ES-DE 式目录未支持（注释/记录已写）。
+- **z4run Disk Control（env13）**：保存前7字段回调（ext版本env57返回0回退base）；`disc_swap(dir)` 标准 Eject(true)→set_image_index(next)→Eject(false)，循环/日志；**SELECT+R1 下一张 / SELECT+L1 上一张**，F1/F2 键盘调试，`Z4RUN_TEST_DISC`/`Z4RUN_TEST_HOTKEY` 调试钩子。**review修复**：热键改独立 `g_disc_l1_hold/g_disc_r1_hold`，绝不用 `g_joy[14/15]`（libretro id14/15=L3/R3，会向核心注入假按键）；抽 `disc_hotkey_l1r1` 共用；新增 `disc_can_swap()`只有注册Disk Control且盘数≥2才吞L/R，单盘/无接口正常传L/R。旧L2/R2热键g_joy12/13保持并注明历史已知。自动换盘：PCSX-ReARMed不支持核心侧盘末信号/自动回调，当前是一键换盘，不做伪自动。
+- **FBNeo CPU 速度/GB 长列表**：`coreopts_step()` items[64]只取前64值→FBNeo cpu-speed-adjust/analog-speed ~104值（25..400%）在第64个88%截断回绕，89%+/100%不可选。扩为 `Copt.vals[3200]`（z4os.h）、`coreopts_load line[4096]`、`coreopts_step tmp[3200]/items[1024]`，同时容纳 gambatte GB/GBC TWB64等最长~560值/~2956字符调色板列表；catalog33afbe83不变。
+- **验证/部署**：UI **d624357c6deb3d5e641598c8e0bb233d/514,952B**；z4run **777f45427be763c6ccbde21fe5328288/190,608B**（前序89cef14d/8fab2adc/cdb60afa作废）；host/cross0warn、make test通过；独立Docker tests/check-private/preflight/diff check/sync29全过。AIS真机：RE2 m3u解析后搜索“生化危机”2张→1张`生化危机 2`；原cue GBK长名FILE修正为实际UTF-8短bin（备份），新建m3u42B+封面别名；轨道02 AUDIO载入；`[disc] disk control registered`；热键自测（Z4RUN_TEST_HOTKEY同一disc_hotkey_l1r1）两盘：SELECT+R1 consumed=1 pass_LR=0 g_joy14/15/L/R=0 → swap0→1 B.cue，SELECT+L1 →swap1→0 A.cue；单盘FBNeo1941 consumed=0 pass_LR=1 g_joy14/15=0。物理手柄无法工具注入（uinput≠固定event5），以同函数调试钩子+核心真实swap日志验；钩子默认关。
+- **FBNeo选项实测**：AIS `Z4OS_CORE=fbneo`从88%→89→100→150%逐级写fbneo.conf；现设150%（原88%备份）；mslug2 150% env `Z4RUN_OPT_fbneo_cpu_speed_adjust=150%` 生效。MS2原版慢动作需超频模拟CPU（过高可能有NeoGeo红字警告，建议100/125/150/200%按游戏调）；GB抽测宝可梦红启动正常（gambatte colorization auto传入，59.2–59.4fps）。其它核心设置数据审计无长截断，未逐一双跑。
+- **NGP事故/恢复**：NGP待机时部署截断→UI172032B/z4run24576B、rc135循环黑屏；用户插卡，物理读p3/p4→loop镜像恢复备份（UI f5eb4f3c/z4run fa26fc4b/catalog33afbe83）→fsck→写回并回读MD5与镜像一致；NGP恢复开机后已补部署最终UI d624357c+z4run777f4542，Home正常、无异常日志。AIS/NGP最终：AIS ui17067 Home、RGB off/60、fbneo.cpu150%；NGP Home off/20、catalog33afbe83/259、mount0/dropins0、无快照；两机均最新UI/z4run。**XF未动**。
+- **状态**：基于30e720b（v0.3.9已发布），6 tracked M + changelog；未bump/未tag/未发布；v0.3.9 tag3fdb6bf/assets未动；XF未动。
+
 ## v0.3.9（2026-12-26）— 焦点/设置体验修复、RGB 三段与 AIS 三档亮度、FBNeo 旋转/coreopts、退出返回焦点
 
 - **UI/导航**：OSK 上主焦点框隐藏、回机种再右移回第一行、关闭/重启回首页第一、末行不满可下移；设置页右侧统一模式1（音频/RGB/Wi-Fi/SSH/语言）；语言 A 确定自动重启前端（B 不落盘）；gamma 滑条 max150 归一填充仍显示%；电池填充方向+右侧内沿填满；按键音效开关；退出游戏/应用（同一次开机）恢复进入前焦点/筛选/滚动，冷启动仍回首页第一；其他页 16 槽占位（6–15 不显示）。

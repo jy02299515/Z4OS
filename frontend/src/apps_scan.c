@@ -127,11 +127,112 @@ void scan_softs(void)
 
 /* 启动一个脚本型应用（port / APPS 共用）：写 launch.json + launch.sh 后让出 */
 
+/* ---------------- 多碟 m3u：m3u 当一张卡；隐藏被它引用的分盘/子目录 ----------------
+ * 约定（与 Batocera/muOS 等类似的简单布局）：
+ *   psx/生化危机 2.m3u        <- 列表：生化危机 2 A.cue / 生化危机 2 B.cue
+ *   psx/生化危机 2 A.cue + .bin ...
+ * 同目录里被 m3u 引用的 cue/chd/bin（按 stem 匹配）不再单独显示；m3u 引用的子目录也不单独显示。
+ * 支持分盘放隐藏目录（. / _ 开头）或普通子目录（目录本身会被隐藏）；m3u 可放同目录。
+ * 只处理当前目录下的 m3u（不解析 m3u 嵌套目录）= 常见布局；m3u 自己是 <4KB，由 add_game_scan 放行。
+ * 限制（未处理）：只按“同 stem”隐藏分盘——支持单 bin+cue（如 RE2）或单文件 chd；
+ * 若 cue 为多轨、TrackNN.bin 为独立文件，这些 bin 可能仍单独显示（不解析 cue 的 FILE/TRACK 列表）；
+ * m3u 放游戏子目录内（ES-DE 式 .m3u 目录）也未支持。 */
+#define MD_IGN_MAX 64
+static int md_ext_in(const char *name, const char *const *exts)
+{
+    const char *dot = strrchr(name, '.');
+    if (!dot) return 0;
+    for (int i = 0; exts[i]; i++)
+        if (!strcasecmp(dot, exts[i])) return 1;
+    return 0;
+}
+
+static void md_add(char dst[][128], int *n, int max, const char *s)
+{
+    if (!s || !s[0] || *n >= max || strlen(s) >= 128) return;
+    for (int i = 0; i < *n; i++) if (!strcasecmp(dst[i], s)) return;
+    snprintf(dst[*n], 128, "%s", s);
+    (*n)++;
+}
+
+/* 扫描 dir 下的 .m3u，收集被引用盘的 stem 与引用到的子目录名 */
+static void md_collect(const char *dir, char stems[][128], int *ns, int maxs,
+                       char subs[][128], int *nd, int maxd)
+{
+    DIR *md = opendir(dir);
+    if (!md) return;
+    struct dirent *me;
+    while ((me = readdir(md)) != NULL) {
+        if (me->d_name[0] == '.') continue;
+        const char *dot = strrchr(me->d_name, '.');
+        if (!dot || strcasecmp(dot, ".m3u") != 0) continue;
+        char mp[400];
+        snprintf(mp, sizeof(mp), "%s/%s", dir, me->d_name);
+        FILE *f = fopen(mp, "rb");
+        if (!f) continue;
+        char line[512];
+        while (fgets(line, sizeof(line), f)) {
+            char *p = line;
+            if ((unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB && (unsigned char)p[2] == 0xBF) p += 3;
+            while (*p == ' ' || *p == '\t') p++;
+            size_t l = strlen(p);
+            while (l && (p[l-1] == '\n' || p[l-1] == '\r' || p[l-1] == ' ' || p[l-1] == '\t')) p[--l] = 0;
+            if (!*p || *p == '#' || *p == '/') continue;      /* 注释/空行/绝对路径不映射 */
+            while (p[0] == '.' && (p[1] == '/' || p[1] == '\\')) p += 2;   /* ./ 前缀 */
+            if (!*p || *p == '/') continue;
+            char *slash = strrchr(p, '/');
+            char *bs = strrchr(p, '\\');
+            if (!slash || (bs && bs > slash)) slash = bs;
+            if (slash) {
+                char sub[128];
+                size_t sl = (size_t)(slash - p);
+                if (sl >= sizeof(sub)) sl = sizeof(sub) - 1;
+                memcpy(sub, p, sl); sub[sl] = 0;
+                if (sub[0] && strcmp(sub, ".") && strcmp(sub, "..")) md_add(subs, nd, maxd, sub);
+            }
+            const char *base = slash ? slash + 1 : p;
+            char stem[128];
+            size_t bl = strlen(base);
+            if (bl >= sizeof(stem)) bl = sizeof(stem) - 1;
+            memcpy(stem, base, bl);
+            stem[bl] = 0;
+            char *b = strrchr(stem, '.');
+            if (b) *b = 0;
+            if (stem[0]) md_add(stems, ns, maxs, stem);
+        }
+        fclose(f);
+    }
+    closedir(md);
+}
+
+/* 被 m3u 引用的分盘文件：按 stem 匹配、仅限光盘/音频镜像扩展；m3u 自身永不隐藏 */
+static int md_disc_hidden(const char *name, char stems[][128], int ns)
+{
+    static const char *const dexts[] = {
+        ".bin", ".cue", ".chd", ".img", ".iso", ".mdf", ".ccd", ".mds", ".cdi",
+        ".gdi", ".pbp", ".cso", ".toc", ".cbn", ".sub", ".sbi", ".wav", NULL
+    };
+    if (!md_ext_in(name, dexts)) return 0;
+    char stem[128];
+    size_t nl = strlen(name);
+    if (nl >= sizeof(stem)) nl = sizeof(stem) - 1;
+    memcpy(stem, name, nl);
+    stem[nl] = 0;
+    char *dot = strrchr(stem, '.');
+    if (dot) *dot = 0;
+    for (int i = 0; i < ns; i++)
+        if (!strcasecmp(stem, stems[i])) return 1;
+    return 0;
+}
+
 void scan_sys_dir(const char *dir, const char *sys, int depth)
 {
     if (depth > 2) return;
     DIR *sd = opendir(dir);
     if (!sd) return;
+    char md_stem[MD_IGN_MAX][128], md_sub[MD_IGN_MAX][128];
+    int n_md_stem = 0, n_md_sub = 0;
+    md_collect(dir, md_stem, &n_md_stem, MD_IGN_MAX, md_sub, &n_md_sub, MD_IGN_MAX);
     struct dirent *se;
     while ((se = readdir(sd)) != NULL) {
         if (se->d_name[0] == '.') continue;
@@ -149,6 +250,12 @@ void scan_sys_dir(const char *dir, const char *sys, int depth)
             if (!is_dir) { have_size = 1; fsize = (long long)st.st_size; }
         }
         if (is_dir) {
+            {   /* m3u 引用的子目录：不单独作为目录卡/递归扫描 */
+                int hid = 0;
+                for (int k = 0; k < n_md_sub; k++)
+                    if (!strcasecmp(se->d_name, md_sub[k])) { hid = 1; break; }
+                if (hid) continue;
+            }
             /* 跳过元数据/资源目录：RPG Maker(NW.js) 的 www 里有 save.zip 等，
              * 递归进去会把存档当成 ROM 加进列表（曾出现一个叫 "save" 的卡片） */
             static const char *skipdirs[] = {
@@ -181,6 +288,7 @@ void scan_sys_dir(const char *dir, const char *sys, int depth)
             }
             scan_sys_dir(path, sys, depth + 1);
         } else if (has_rom_ext(se->d_name)) {
+            if (md_disc_hidden(se->d_name, md_stem, n_md_stem)) continue;   /* m3u 已收录该盘 */
             /* 不再调 add_game()（它会再 stat 一次）：交给 add_game_scan；
              * 普通文件 d_type 已知，gamelist 命中则完全免 stat。 */
             add_game_scan(dir, sys, se->d_name, have_size, fsize);
