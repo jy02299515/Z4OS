@@ -161,6 +161,7 @@ static void nav_impl(int dx, int dy)
         if (z4s_set->setting_lock) {
             if (dx) {
                 int *v = NULL;
+                if (getenv("Z4OS_TRACE_ACT")) fprintf(stderr, "z4os-shell: [fanui] nav dx=%d locked idx=%d (adjust)\n", dx, z4s_set->setting_lock_idx);
                 if (z4s_set->setting_lock_idx == SET_LOCK_AUDIO_OUT) {   /* 音频输出：立体声/单声道 */
                     z4s_set->set_audio_out = !z4s_set->set_audio_out;
                     audio_out_apply();
@@ -254,6 +255,28 @@ static void nav_impl(int dx, int dy)
                 if (z4s_set->setting_lock_idx == SET_LOCK_LANG) {        /* 语言：仅改待确认值，A 确定才保存+重启；B 取消 */
                     const char *cur = z4s_set->set_lang;
                     snprintf(z4s_set->set_lang, sizeof(z4s_set->set_lang), "%s", strcmp(cur, "en-US") ? "en-US" : "zh-CN");
+                    dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
+                    return;
+                }
+                if (z4s_set->setting_lock_idx == SET_LOCK_FAN_MODE) {   /* 风扇模式：自动→关闭→手动 循环 */
+                    int nm = z4s_set->set_fan_mode;
+                    if (dx > 0) nm = (nm + 1) % 3; else nm = (nm + 2) % 3;
+                    if (nm != z4s_set->set_fan_mode) {
+                        z4s_set->set_fan_mode = nm;
+                        fan_mode_apply();
+                    }
+                    dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
+                    return;
+                }
+                if (z4s_set->setting_lock_idx == SET_LOCK_FAN_SPEED) {   /* 风扇转速：0..100%，步进 5%，PWM=pct*2 */
+                    int np = z4s_set->set_fan_pct + dx * 5;
+                    if (np < 0) np = 0;
+                    if (np > 100) np = 100;
+                    if (np != z4s_set->set_fan_pct) {
+                        z4s_set->set_fan_pct = np;
+                        z4s_set->set_fan_mode = 2;
+                        fan_mode_apply();
+                    }
                     dirty = 1; page_dirty = 1; last_input = SDL_GetTicks();
                     return;
                 }
@@ -425,10 +448,12 @@ int nav(int dx, int dy)
     if (z4s_set->overlay && !z4s_set->setting_lock && dx != 0 && z4s_nav->nfocus > 0 && z4s_nav->focus_idx < z4s_nav->nfocus) {
         int a = z4s_nav->focus[z4s_nav->focus_idx].act;
         if (dx < 0 && !z4s_ui->rgb_open && (a == 12 || a == 13 || a == 14 || a == 25 || a == 26 || a == 27 ||
-                       a == 28 || a == 29 || a == 30 || a == 31 || a == 32 || a == 34)) {
+                       a == 28 || a == 29 || a == 30 || a == 31 || a == 32 || a == 34 ||
+                       a == 37)) {   /* 2026-12-26：风扇模式行按左也回分类（act12 风扇转速已覆盖） */
             /* 右侧选项按左 → 回到当前分类标签（set_cat）；RGB 设置子页内不返回分类 */
             int t = focus_find(10, z4s_set->set_cat);
             if (t >= 0) {
+                if (getenv("Z4OS_TRACE_ACT")) fprintf(stderr, "z4os-shell: [fanui] left act=%d → category (locked=0)\n", a);
                 z4s_nav->focus_idx = t;
                 page_dirty = 1; dirty = 1;
                 last_input = SDL_GetTicks();
@@ -448,10 +473,17 @@ int nav(int dx, int dy)
     }
     unsigned a = nav_fp();
     nav_impl(dx, dy);
-    /* 设置页：焦点移到分类即直接切换右侧内容（无需按 A） */
+    /* 设置页：焦点移到分类即直接切换右侧内容（无需按 A）。
+     * 2026-12-26：分类数按风扇 present 动态为 5（AIS）或 4（NGP/XF）；切入“风扇”(idx4)时刷新 PWM/温度。 */
     if (z4s_set->overlay && z4s_nav->nfocus > 0 && z4s_nav->focus_idx < z4s_nav->nfocus && z4s_nav->focus[z4s_nav->focus_idx].act == 10) {
         int c = z4s_nav->focus[z4s_nav->focus_idx].idx;
-        if (c >= 0 && c < 4 && c != z4s_set->set_cat) { z4s_set->set_cat = c; page_dirty = 1; }
+        int nmax = (z4s_set->set_fan_present == 1) ? 5 : 4;
+        if (c >= 0 && c < nmax && c != z4s_set->set_cat) {
+            if (getenv("Z4OS_TRACE_ACT")) fprintf(stderr, "z4os-shell: [fanui] focus category c=%d nmax=%d old=%d → switch\n", c, nmax, z4s_set->set_cat);
+            z4s_set->set_cat = c;
+            if (c == 4) fan_load();   /* 与 action.c A 路径一致：进入风扇页刷新状态行 */
+            page_dirty = 1;
+        }
     }
     return nav_fp() != a;
 }

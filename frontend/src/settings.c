@@ -267,3 +267,67 @@ void rgb_load(void)
     }
     pclose(p);
 }
+
+
+
+/* ---------------- 风扇（2026-12-26，AIS only） ----------------
+ * 系统接口 /usr/bin/z4os-fan（rootfs 7dfacd67+）：
+ *   status → {"present":true,"mode":"auto|off|manual","enable":2,"pwm1":0,"max":200,"temp_mc":41176}
+ *   无风扇机型 NGP/XF → {"present":false}；命令缺失也视为无风扇。
+ * 前端不直接写 sysfs；统一调 `z4os-fan mode auto|off|manual <pwm>`。
+ * 设置项用 0..100% 表示手动转速，PWM = pct*2（系统上限 200）。模式/数值由系统 /data/config/fan_mode 持久化。 */
+void fan_load(void)
+{
+    SettingsState *z4s_set = settings_state();
+    z4s_set->set_fan_present = 0;
+    if (z4s_set->set_fan_pct < 0 || z4s_set->set_fan_pct > 100) z4s_set->set_fan_pct = 50;
+    if (getenv("Z4OS_FAN_ABSENT")) { fprintf(stderr, "z4os-shell: fan absent (debug Z4OS_FAN_ABSENT)\n"); return; }
+    FILE *p = popen("z4os-fan status 2>/dev/null", "r");
+    if (!p) return;
+    char b[320] = "";
+    if (fgets(b, sizeof(b), p) && strstr(b, "\"present\":true")) {
+        int m = 0, pwm = 0, temp = 0;
+        if (strstr(b, "\"mode\":\"off\"")) m = 1;
+        else if (strstr(b, "\"mode\":\"manual\"")) m = 2;
+        char *pp = strstr(b, "\"pwm1\":");
+        if (pp) pwm = atoi(pp + 7);
+        char *tp = strstr(b, "\"temp_mc\":");
+        if (tp) temp = atoi(tp + 10);
+        z4s_set->set_fan_present = 1;
+        z4s_set->set_fan_mode = m;
+        z4s_set->set_fan_pwm = pwm;
+        z4s_set->set_fan_temp = temp / 1000;
+        if (m == 2) {
+            int pct = (pwm + 1) / 2;          /* PWM 200 → 100%；150 → 75% */
+            if (pct < 0) pct = 0;
+            if (pct > 100) pct = 100;
+            z4s_set->set_fan_pct = pct;
+        }
+        fprintf(stderr, "z4os-shell: fan present mode=%d pwm=%d pct=%d temp=%d\n", m, pwm, z4s_set->set_fan_pct, z4s_set->set_fan_temp);
+    }
+    pclose(p);
+}
+
+
+void fan_mode_apply(void)
+{
+    SettingsState *z4s_set = settings_state();
+    int m = z4s_set->set_fan_mode;
+    if (m < 0 || m > 2) m = 0;
+    z4s_set->set_fan_mode = m;
+    int pct = z4s_set->set_fan_pct;
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    z4s_set->set_fan_pct = pct;
+    char cmd[128];
+    if (m == 0) snprintf(cmd, sizeof(cmd), "z4os-fan mode auto >/dev/null 2>&1");
+    else if (m == 1) snprintf(cmd, sizeof(cmd), "z4os-fan mode off >/dev/null 2>&1");
+    else snprintf(cmd, sizeof(cmd), "z4os-fan mode manual %d >/dev/null 2>&1", pct * 2);
+    if (system(cmd) != 0) {
+        fprintf(stderr, "z4os-shell: fan_mode_apply failed mode=%d pct=%d → reload\n", m, pct);
+        fan_load();
+    } else {
+        fprintf(stderr, "z4os-shell: fan mode=%d pct=%d applied\n", m, pct);
+        fan_load();          /* 刷新 pwm1/temp_mc（状态行）并确认系统实际值 */
+    }
+}

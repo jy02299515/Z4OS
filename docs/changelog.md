@@ -1209,6 +1209,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.3.9 之后，2026-12-26）— 风扇独立设置分类（AIS present only）
+
+- **需求/系统接口**：AIS 风扇接口 `/usr/bin/z4os-fan`（rootfs7dfacd67）：status→present/mode(auto|off|manual)/pwm1/max/temp_mc；无风扇NGP/XF present:false；mode auto|off|manual <0..200>，持久化/data/config/fan_mode。用户要求风扇单开一项，不挤在系统页。
+- **前端10M**：`assets/i18n/ui.en-US.txt` +7条（Fan/Fan Mode/Fan Speed/Auto/Manual/当前PWM·温度/提示）；proto_sys.h声明fan_load/fan_mode_apply；settings_state.h加set_fan_present/mode/pct/pwm/temp + SET_LOCK_FAN_SPEED=16/FAN_MODE=17；settings_state.c默认 present0/mode0auto/pct50；settings.c fan_load（调用z4os-fan status，present:false/命令缺失→隐藏；manual时pct=(pwm1+1)/2；temp_mc/1000；Z4OS_FAN_ABSENT debug强制隐藏）；fan_mode_apply（system("z4os-fan mode ...")成功后reload；失败日志+reload）。**不写sysfs、不写settings.json fan字段**。action.c act37模式1 A锁/确认，act10切到风扇idx4时fan_load，B从act37回分类；app.c启动fan_load，调试Z4OS_SETCAT 0..4/SETLOCK16/17→cat4；render.c锁16→act12/idx16、锁17→act37；nav.c模式循环自动→关闭→手动并fan_mode_apply，转速滑条±5%写manual并fan_mode_apply；ui_settings.c设置分类5（仅present:true）显示Fan，系统页恢复原4行/面板420；风扇页状态行当前PWM/温度、模式行、仅手动显示"风扇转速"0..100%滑条（PWM=pct*2，5%步进），非手动显示提示；present=false时整类隐藏。
+- **review修复（两轮）**：①nav.c分类自动切换硬编码c<4→改为nmax=(set_fan_present?5:4)，c==4时fan_load；左缘回分类act列表补37；②B从act37也回分类；③真实bug：滑条 y=204 命中区(y-24..+30=180..234)与模式行(150..192)重叠12px→按↓到不了滑条；改 y=230（命中206..260）；加可选Z4OS_TRACE_ACT日志（默认关）辅助。
+- **验证/部署**：UI **14cf0d6532158fa71a194203720295e0/523,560B**（前序0fdae49f/0da95b22作废；备份.bak.pre-navfix=0fdae49f）；catalog **729a5fba51356e75c4a2e1375be4426e/266条**（原33afbe83/259+7）；z4run777f4542/190608B不变；host/cross0warn、make test、i18n sync29/266条占位0 mismatch；独立Docker tests/check-private/preflight/diff check全过。AIS .203/rootfs7dfacd67正常按键路径实测（Z4OS_OVERLAY=1 Z4OS_TRACE_ACT=1，起始auto，无SETLOCK/SETCAT）：↓×4不按A右侧自动切风扇+fan_load；→模式行→A锁→→off→→manual100，←? 最终序列：A解锁后←回左侧风扇分类、B也从模式行回分类且cfg仍manual100未改值；→↓焦点到滑条（热区修复）、A锁→→写manual110/PWM110/55%；A解锁←/B均回分类cfg仍110；再→模式行A锁→→回auto cfg auto/enable2/pwm0；截图nav3-fan/mode/manual/backcat-left/backcat-B/slider-focus/speed/backcat-left-slider/backcat-B-slider/auto。Z4OS_FAN_ABSENT=1+overlay↓×4日志只有c1..3 nmax4、无c4；nav3-absent仅显示/声音/网络/系统4类。AIS收尾ui18842 Home/fan auto enable2 pwm0/RGBoff60/mount0/dropins0/无快照；AIS备份UI .bak.pre-fan/.bak.pre-fancat/.bak.pre-navfix。**NGP .157当前离线未部署新U，仅AIS用Z4OS_FAN_ABSENT=1模拟present=false验证隐藏**；待上线后补部署/实测。系统侧4个风扇WIP（kernel/z4os.config、61-rootfs-inject.sh、z4os-fan.service、z4os-fan.sh）不属本commit，等系统侧正式交接。
+- **状态**：基于e0a60b8；本commit仅 frontend10 M+changelog；未bump/tag/发布；v0.3.9 tag3fdb6bf/assets未动；XF未动；记录Z4OS-风扇设置UI-20261226.md。
+
 ### 未发布（v0.3.9 之后，2026-12-26）— 顶栏充电图标：电池内横向闪电 + current_now 充电判据
 
 - **需求/根因**：用户要顶栏电池充电显示（非充电仍四格比例）。旧 `sysfs.c refresh_status` 只看 `battery/status`含Charging；实测NGP未充电时 status=Charging、ac/online=1均stale，但current_now=-498000；AIS充电 current_now=+1425000。→ 改 `battery_charging_now()`：current_now>0=充电，<0=不充电，=0/读不到才回退 status Charging|Full；refresh_status 日志加 cur。

@@ -5,6 +5,9 @@
  *             不再按 A 直接切换；扫描 Wi-Fi 是动作按钮（A 直接打开）除外。 */
 #include "z4os.h"
 
+/* 风扇模式（AIS only；present=false 时整项隐藏）。0=自动 1=关闭 2=手动 */
+static const char *const FAN_MODE_NAME[3] = { "自动", "关闭", "手动" };
+
 static const char *lang_display(const char *l)
 {
     return (l && !strcmp(l, "en-US")) ? "English" : "简体中文";
@@ -62,14 +65,18 @@ void page_settings(void)
     SDL_Rect full = { 0, 0, P.w, P.h };
     SDL_RenderFillRect(ren, &full);
 
+    int fan_on = (z4s_set->set_fan_present == 1);
+    if (z4s_set->set_cat < 0 || z4s_set->set_cat > (fan_on ? 4 : 3)) z4s_set->set_cat = 0;
     int pw = px(660), ph = px(420);
     R p = { (P.w - pw) / 2, (P.h - ph) / 2, pw, ph };
     card(p, px(18), 0x151922);
     card_border(p, px(18), C_LINE, 2);
     text_b(ui_tr("设置"), p.x + px(28), p.y + px(18), 20, C_TXT);
 
-    const char *cats[4] = { ui_tr("显示"), ui_tr("声音"), ui_tr("网络"), ui_tr("系统") };
-    for (int i = 0; i < 4; i++) {
+    /* 2026-12-26：风扇独立成一类（仅 AIS 有 pwmfan 时显示第 5 项；NGP/XF 仍是 4 类） */
+    const char *cats[5] = { ui_tr("显示"), ui_tr("声音"), ui_tr("网络"), ui_tr("系统"), ui_tr("风扇") };
+    int ncat = fan_on ? 5 : 4;
+    for (int i = 0; i < ncat; i++) {
         R c = { p.x + px(20), p.y + px(64) + i * px(56), px(190), px(44) };
         if (i == z4s_set->set_cat) card(c, px(20), C_CARD2);
         text_cy(cats[i], c.x + px(16), c.y + c.h / 2, 15, i == z4s_set->set_cat ? C_TXT : C_DIM);
@@ -126,7 +133,7 @@ void page_settings(void)
                     ui_tr(z4s_wifi->net_ssh_on ? "开" : "关"), focus_is(27, 0), 27, 0);
 
         if (z4s_wifi->net_ssh_on) ssh_key_draw(cx, p.y + px(322), cwid);
-    } else {
+    } else if (z4s_set->set_cat == 3) {
         text(ui_tr("系统"), cx, p.y + px(58), 16, C_TXT);
         text(ui_tr("Z4OS 0.3.9 · 前端 z4os-shell"), cx, p.y + px(90), 13, C_DIM);
         char gs[64];
@@ -143,6 +150,24 @@ void page_settings(void)
         /* 语言：模式1（act=31，action.c）：A 进入锁定 → ←→ 选语言 → A 确定保存并自动重启；B 取消不重启 */
         setting_row((R){ cx, p.y + px(312), cwid, px(42) }, ui_tr("语言"),
                     lang_display(z4s_set->set_lang), focus_is(31, 0), 31, 0);
+    } else {
+        /* 风扇（独立分类，仅 AIS；fan_on=true 才会进到这里） */
+        text(ui_tr("风扇"), cx, p.y + px(58), 16, C_TXT);
+        int fm = z4s_set->set_fan_mode;
+        if (fm < 0 || fm > 2) fm = 0;
+        char fstat[96];
+        ui_fmt(fstat, sizeof(fstat), "当前 PWM %d · 温度 %d°C", z4s_set->set_fan_pwm, z4s_set->set_fan_temp);
+        text(fstat, cx, p.y + px(90), 13, C_DIM);
+        setting_row((R){ cx, p.y + px(150), cwid, px(42) }, ui_tr("风扇模式"),
+                    ui_tr(FAN_MODE_NAME[fm]), focus_is(37, 0), 37, 0);
+        if (fm == 2) {
+            /* 2026-12-26：滑条下移到 y=230；setting_slider 热区是 y-24..y+30，
+             * 放 204 会与模式行(150..192)重叠 12px，按↓到不了滑条（正常按键路径实测踩到）。 */
+            setting_slider((R){ cx, p.y + px(230), cwid, px(46) }, ui_tr("风扇转速"),
+                           z4s_set->set_fan_pct, 100, 0, 12, SET_LOCK_FAN_SPEED);
+        } else {
+            text(ui_tr("自动按温度调节 · 手动固定转速 · 关闭停转"), cx, p.y + px(214), 12, C_DIM);
+        }
     }
     nav_set_first_focus_set((content_base < z4s_nav->nfocus) ? content_base : -1);
     if (z4s_ui->settings_focus_req >= 0) {

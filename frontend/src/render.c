@@ -139,6 +139,8 @@ void render(void)
             else if (z4s_set->setting_lock_idx == SET_LOCK_SFX_ON) { la = 32; li = 0; }
             else if (z4s_set->setting_lock_idx == SET_LOCK_RGB_POWER) { la = 28; li = 0; }
             else if (z4s_set->setting_lock_idx == SET_LOCK_RGB_COLOR) { la = 36; li = 0; }
+            else if (z4s_set->setting_lock_idx == SET_LOCK_FAN_SPEED) { la = 12; li = SET_LOCK_FAN_SPEED; }
+            else if (z4s_set->setting_lock_idx == SET_LOCK_FAN_MODE) { la = 37; li = 0; }
             int lt = focus_find(la, li);
             if (lt >= 0) {
                 R lr = z4s_nav->focus[lt].r;

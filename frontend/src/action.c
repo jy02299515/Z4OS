@@ -55,6 +55,7 @@ void activate(void)
         if (sf.act == 12) {
             if (z4s_set->setting_lock && z4s_set->setting_lock_idx == sf.idx) { z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1; }
             else { z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = sf.idx; z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r; }
+            if (getenv("Z4OS_TRACE_ACT")) fprintf(stderr, "z4os-shell: [fanui] A act=12 idx=%d lock=%d lock_idx=%d\n", sf.idx, z4s_set->setting_lock, z4s_set->setting_lock_idx);
             page_dirty = 1; dirty = 1; return;
         }
         if (sf.act == 13) {
@@ -65,6 +66,12 @@ void activate(void)
         if (sf.act == 14) {
             if (z4s_set->setting_lock && z4s_set->setting_lock_idx == 6) { z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1; }
             else { z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = 6; z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r; }
+            page_dirty = 1; dirty = 1; return;
+        }
+        if (sf.act == 37) {              /* 风扇模式（AIS only）：模式1 A 进入/确认，←→ 自动/关闭/手动 */
+            if (z4s_set->setting_lock && z4s_set->setting_lock_idx == SET_LOCK_FAN_MODE) { z4s_set->setting_lock = 0; z4s_set->setting_lock_idx = -1; }
+            else { z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = SET_LOCK_FAN_MODE; z4s_set->setting_lock_rect = z4s_nav->focus[z4s_nav->focus_idx].r; }
+            if (getenv("Z4OS_TRACE_ACT")) fprintf(stderr, "z4os-shell: [fanui] A act=37 lock=%d lock_idx=%d\n", z4s_set->setting_lock, z4s_set->setting_lock_idx);
             page_dirty = 1; dirty = 1; return;
         }
         if (sf.act == 26 || sf.act == 27) {   /* Wi-Fi / SSH：模式1 A 进入/确认，←→ 开关 */
@@ -123,7 +130,7 @@ void activate(void)
             page_dirty = 1; dirty = 1;
             return;
         }
-        if (sf.act == 10) { z4s_set->set_cat = sf.idx; page_dirty = 1; dirty = 1; return; }
+        if (sf.act == 10) { z4s_set->set_cat = sf.idx; if (sf.idx == 4) fan_load(); page_dirty = 1; dirty = 1; return; }
     }
     if (z4s_nav->nfocus == 0) return;
     Focus f = z4s_nav->focus[z4s_nav->focus_idx];
@@ -240,6 +247,10 @@ void go_back(void)
         z4s_core->core_open = 0; dirty = 1; page_dirty = 1; return;
     }
     if (z4s_ui->power_open) { z4s_ui->power_open = 0; z4s_nav->focus_idx = 0; if (z4s_nav->tab == 1) nav_want_set(NAV_WANT_GAME, z4s_nav->sel_game); page_dirty = 1; dirty = 1; return; }
+    if (z4s_set->overlay && getenv("Z4OS_TRACE_ACT")) {
+        int ba = (z4s_nav->nfocus > 0 && z4s_nav->focus_idx < z4s_nav->nfocus) ? z4s_nav->focus[z4s_nav->focus_idx].act : -1;
+        fprintf(stderr, "z4os-shell: [fanui] B act=%d lock=%d lock_idx=%d\n", ba, z4s_set->setting_lock, z4s_set->setting_lock_idx);
+    }
     if (z4s_set->setting_lock) {
         if (z4s_set->setting_lock_idx == SET_LOCK_LANG)   /* 语言未按 A 确定：B 取消回到当前生效语言（不重启） */
             snprintf(z4s_set->set_lang, sizeof(z4s_set->set_lang), "%s", ui_lang_current());
@@ -254,9 +265,13 @@ void go_back(void)
     if (z4s_set->overlay) {
         if (z4s_nav->nfocus > 0 && z4s_nav->focus_idx < z4s_nav->nfocus) {
             int act = z4s_nav->focus[z4s_nav->focus_idx].act;
-            if (act == 12 || act == 13 || act == 30) {
+            /* 2026-12-26：风扇页模式行(act37)按 B 也先回分类（与滑条 act12 一致）；再按 B 才关设置 */
+            if (act == 12 || act == 13 || act == 30 || act == 37) {
                 int t = focus_find(10, z4s_set->set_cat);
-                if (t >= 0) { z4s_nav->focus_idx = t; dirty = 1; return; }
+                if (t >= 0) {
+                    if (getenv("Z4OS_TRACE_ACT")) fprintf(stderr, "z4os-shell: [fanui] B act=%d → category\n", act);
+                    z4s_nav->focus_idx = t; dirty = 1; return;
+                }
             }
         }
         z4s_set->overlay = 0;

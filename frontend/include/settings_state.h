@@ -17,17 +17,26 @@
 #define SET_LOCK_SFX_ON    13
 #define SET_LOCK_RGB_POWER 14
 #define SET_LOCK_RGB_COLOR 15
+/* 2026-12-26 风扇（AIS only）：16=转速滑条，17=模式行 */
+#define SET_LOCK_FAN_SPEED 16
+#define SET_LOCK_FAN_MODE  17
 
 typedef struct {
     int overlay;               /* 设置浮层是否打开 */
     int setting_lock;          /* 当前行处于锁定调值 */
     int setting_lock_idx;      /* 锁定行下标（-1=无） */
     R   setting_lock_rect;     /* 被锁定行的矩形（提亮用） */
-    int set_cat;               /* 设置分类 0=显示 1=声音 2=网络 3=系统 */
+    int set_cat;               /* 设置分类 0=显示 1=声音 2=网络 3=系统 4=风扇（仅 AIS 有风扇时显示） */
     int set_brightness;        /* 亮度 0..100 */
     int set_volume;            /* 音量 0..100 */
     int set_standby;           /* 待机分钟档位下标 */
     int set_cpu_mode;          /* 0=省电 1=高频 2=超频 */
+    /* 风扇（AIS 有 pwmfan；NGP/XF present=false → 设置项隐藏）。由 z4os-fan 持久化，不进 settings.json */
+    int set_fan_present;       /* 1=有风扇/接口可用；0=无（隐藏） */
+    int set_fan_mode;          /* 0=自动 1=关闭 2=手动 */
+    int set_fan_pct;           /* 手动目标 0..100（映射 PWM 0..200，步进 5） */
+    int set_fan_pwm;           /* 最近一次 status 的 pwm1（风扇页状态行显示） */
+    int set_fan_temp;          /* 最近一次 status 的 temp_mc/1000（°C） */
     int set_gamma_r, set_gamma_g, set_gamma_b;   /* 伽马 50..150 */
     int set_audio_out;         /* 0=立体声 1=单声道 */
     int set_rgb_mode;          /* 0关 1彩虹 2呼吸 3常亮(static)（0=总开关关；RGB设置子页选效果会开） */

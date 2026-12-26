@@ -214,6 +214,7 @@ int main(int argc, char **argv)
     idle_apply();
     audio_out_load();
     rgb_load();
+    fan_load();          /* 2026-12-26：AIS pwmfan；NGP/XF present=false → 设置项隐藏 */
     check_stack_error();
     if (P.brightness_ctl) {
         FILE *bp = popen("z4os-brightness get", "r");
@@ -228,9 +229,9 @@ int main(int argc, char **argv)
     if (gamma_apply() != 0) { P.gamma_size = 0; color_apply(); brightness_apply(); }
     if (getenv("Z4OS_OVERLAY")) {
         z4s_set->overlay = 1;
-        /* 调试/截图：Z4OS_SETCAT=0..3 指定设置分类（仅与 Z4OS_OVERLAY 配合；不写设置） */
+        /* 调试/截图：Z4OS_SETCAT=0..4 指定设置分类（4=风扇，仅 AIS） */
         const char *sc = getenv("Z4OS_SETCAT");
-        if (sc && sc[0]) { int c = atoi(sc); if (c >= 0 && c < 4) z4s_set->set_cat = c; }
+        if (sc && sc[0]) { int c = atoi(sc); if (c >= 0 && c < 5) z4s_set->set_cat = c; }
     }
     if (getenv("Z4OS_POWER")) { z4s_ui->power_open = 1; z4s_ui->want_power_cancel = 1; }
     if (getenv("Z4OS_OSK")) { z4s_osk->open = 1; z4s_osk->focus_key = 100; }
@@ -308,6 +309,7 @@ int main(int argc, char **argv)
                 z4s_set->setting_lock = 1; z4s_set->setting_lock_idx = li; g_lockrect_pending = 1;
                 if (li == 5) z4s_set->set_cat = 1;            /* 音量 → 声音 */
                 else if (li == 6) z4s_set->set_cat = 3;       /* CPU → 系统 */
+                else if (li == SET_LOCK_FAN_SPEED || li == SET_LOCK_FAN_MODE) z4s_set->set_cat = 4;   /* 风扇独立类 */
                 else z4s_set->set_cat = 0;                    /* 显示 */
                 if (g_focus_req < 0) nav_cat_req_set(z4s_set->set_cat);
             }
