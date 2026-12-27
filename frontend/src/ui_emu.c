@@ -1,6 +1,31 @@
 /* ui_emu —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
 
+/* 2026-12-27：核心选项值列表分隔符。旧 coreopts.txt 用 ','，多词值会被误拆成 token（"(Easiest)"、"GB" 等），
+ * 选中后 cur 匹配不到原列表 → 回不去。新数据用 ASCII US(\x1f) 分隔完整值（值本身可含逗号，
+ * 如 "TWB64 272 - Gold, Silver, and Bronze"）；这里兼容两种格式。 */
+static char copt_val_sep(const char *vals)
+{
+    return strchr(vals, '\x1f') ? '\x1f' : ',';
+}
+
+static int copt_val_member(const Copt *c, const char *v)
+{
+    if (!c->vals[0]) return 1;
+    if (!v || !v[0]) return 0;
+    char tmp[3200];
+    snprintf(tmp, sizeof(tmp), "%s", c->vals);
+    char sep = copt_val_sep(tmp);
+    char *p = tmp;
+    while (p && *p) {
+        char *e = strchr(p, sep);
+        if (e) *e = 0;
+        if (!strcmp(p, v)) return 1;
+        p = e ? e + 1 : NULL;
+    }
+    return 0;
+}
+
 const char *core_label(const char *sys)
 {
     static const struct { const char *k, *v; } lm[] = {
@@ -79,6 +104,7 @@ void coreopts_index_scan(void)
 void coreopts_load(const char *sys)
 {
     CoreState *z4s_core = core_state();
+    int copt_repaired = 0;
     z4s_core->ncopts = 0;
     /* 调用方可能直接传 core_sys（如 reset）→ 源与目标同一块内存，snprintf 是 UB：
      * 先拷到临时缓冲再写回。 */
@@ -140,6 +166,15 @@ void coreopts_load(const char *sys)
         }
         fclose(f);
     }
+    /* 2026-12-27：旧数据把多词值拆碎后，用户可能保存过旧 token（如 '(Easiest)'、'GB'）。新值表里不存在这类值，
+     * 回退默认并在本函数末尾 coreopts_save() 重存一次；否则会一直卡在非法值（回不去）。 */
+    for (int i = 0; i < z4s_core->ncopts; i++) {
+        Copt *c = &z4s_core->copts[i];
+        if (c->vals[0] && !copt_val_member(c, c->cur)) {
+            snprintf(c->cur, sizeof(c->cur), "%s", c->def);
+            copt_repaired = 1;
+        }
+    }
     /* 通用设置项置顶：显示(4) + 音频(2) + 存档(1)，与核心选项无关 */
     {
         static const struct { const char *key, *def, *vals; } disp_rows[] = {
@@ -194,6 +229,7 @@ void coreopts_load(const char *sys)
             }
         }
     }
+    if (copt_repaired) coreopts_save();   /* 仅当旧非法值被回退时重存（幂等） */
     coreopts_visible();
 }
 
@@ -253,14 +289,19 @@ void coreopts_step(int dir)
     char *items[1024];
     int n = 0;
     char *p = tmp;
+    char sep = copt_val_sep(tmp);
     while (p && *p && n < 1024) {
         items[n++] = p;
-        char *comma = strchr(p, ',');
+        char *comma = strchr(p, sep);
         if (comma) { *comma = 0; p = comma + 1; } else break;
     }
     int idx = -1;
     for (int i = 0; i < n; i++)
         if (!strcmp(items[i], c->cur)) { idx = i; break; }
+    if (idx < 0) {   /* 当前值不在列表（旧数据/被改坏）：先尝试回默认，避免永远卡在第 0 项 */
+        for (int i = 0; i < n; i++)
+            if (!strcmp(items[i], c->def)) { idx = i; break; }
+    }
     if (idx < 0) idx = 0;
     else idx = (idx + (dir > 0 ? 1 : n - 1)) % n;
     snprintf(c->cur, sizeof(c->cur), "%s", items[idx]);

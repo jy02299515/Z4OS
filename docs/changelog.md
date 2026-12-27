@@ -1209,6 +1209,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.4.1 之后，2026-12-27）— 核心设置多词多选项“改了就回不去”修复（完整值表 US 分隔 + Copt64 + 非法值归一化）
+
+- **现象/根因**：模拟器→核心设置，多词多选值（FBNeo 采样插值 `4-point 3rd order`、GB 内置调色板 `GB - DMG` 等）改后回不去。旧 `apps/emulators/conf/coreopts.txt` 把多词值按空格/逗号拆 token（`4-point,3rd,order`/`GB,-,DMG`），`coreopts_step` raw cur 匹配不到→回第0项；旧9段385项中31默认不在旧vals、52项值列表不全。`Copt.def/cur[32]`又截断完整值（最长42，如`PixelShift 28 - GB Washed Yellow Backlight`）；AIS旧token脏值`fbneo...Difficulty=(Easiest)`、`gb...internal_palette=GB`无回退。非翻译回写。
+- **数据修复**：独立aarch64 dumper只dlopen core/set_environment/init（FBNeo另load_game 1941.zip）从设备core重导9段：fbneo30/fc44/gb32/gbc32/gba17/md62/n64 65/psx60/sfc43；key集合/顺序/条数与旧表一致；**`\x1f`(ASCII US)分隔完整值**（值本身可含逗号，如`TWB64 272 - Gold, Silver, and Bronze`），旧逗号格式仍兼容读；特例md `genesis_plus_gx_overclock`默认`100%`→`100`（core值表只有100..500）；rpgmk314项原样未动。新 `apps/emulators/conf/coreopts.txt` md5 **60546a0e7bad032615cd254b26a0fdc4/463,191B**（旧42062a42…/463,219B，备份copt-fix-20261227/coreopts.txt.old）；`apps/` ignored，需下次发行重新pack apps（当前未打包/未发新版）。
+- **前端2文件**：`include/z4os.h` `Copt.def[32]→[64]`、`cur[32]→[64]`；`src/ui_emu.c` `copt_val_sep`/`copt_val_member`（优先/旧逗号兼容）；`coreopts_load` 对非法cur→def并仅当修复时`coreopts_save()`重存（幂等）；`coreopts_step`按新分隔符拆值，cur不在列表先找default，再回第0项。最长值42/默认28/最长vals2956/最长行3005，3200/4096够用；尾随空格值按原样保留（load/save不trim）。UI **ea8b2099e10a7a2632829d4de9fc767b/523,688B**；host app f5584012…/2,158,200B；z4run777f4542、catalog81be12af/267/about未动；clean rebuild host/cross/dev-z4run0warn、make test+SAN=1 PASS；strings唯一0.4.1。
+- **验证**：新表与设备dumps的385个UI项逐值比对 **0差异**；默认全部在值表内、无重复/空项/超长；全选项循环模拟回默认/全部可达；AIS `.203` 部署新UI+新coreopts：FBneo采样插值 `4-point 3rd order→disabled→2-point 1st order→4-point 3rd order→←→` config一致（coptfix-fbneo-step1..5.png）；GB `internal_palette GB→GB - DMG` 自动修，TWB64_3 idx70的含逗号`TWB64 272 - Gold, Silver, and Bronze`可选并←→回271/272；恢复TWB64_3默认；5个已保存conf（fbneo30/gb32/gbc32/gba17/psx60）新表bad0，diff仅2处旧token归一化，其它用户设置保留；清场Home、dropin0/mount0、marker stock/govperformance/fan manual100/RGBoff60；卡上26 ROM未动。
+- **状态/限制**：基于main b9c0642（v0.4.1）；commit仅 tracked2+changelog；**未bump/tag/Release，v0.4.1 tag/资产未动**；`apps/coreopts`新数据尚未进入任何发行资产，旧v0.4.1 apps仍是旧coreopts。**NGP `.156` 离线未部署/未验证新表+新UI**；上线后应部署同一套并核自动修复。FBNeo核心版本FYI：设备自报v1.0.0.03 261128 GITd31b388（2026-11-28 nightly commit d31b388；上游buildbot nightly分发，非2019老版）；更新非必须，若追新nightly需重导coreopts+回归常用ROM。是否发补丁版 **v0.4.2** 待用户确认（届时需要bump版本位、重编UI、pack含新coreopts的apps、NGP补验或写限制）。
+
 ## v0.4.1（2026-12-27）— CPU 档位持久、首局性能修复；AIS 有风扇机型 OC 2.2GHz 第三档
 
 - **v101 CPU 档位重启复位**：`z4os-cpu-oc.service` 删除 `ExecStop=/usr/bin/z4os-cpu-oc off`（旧 off→stock 覆写用户 marker）；档位以 `/data/config/cpu-mode` 为权威，开机由 boot 应用。
