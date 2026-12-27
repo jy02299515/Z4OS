@@ -14,6 +14,7 @@ A lightweight open-source Linux handheld system for **RK3562** devices built aro
 ![Home](docs/images/home.png)
 ![Games](docs/images/games.png)
 ![Settings](docs/images/settings.png)
+![Core settings (FBNeo)](docs/images/coreopts.png)
 ![About](docs/images/about.png)
 
 > 截图使用演示 ROM（`Z4OS_ROM_ROOT`）与项目原创占位封面；仓库不包含商业游戏素材。
