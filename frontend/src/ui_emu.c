@@ -160,9 +160,14 @@ void coreopts_load(const char *sys)
             char *eq = strchr(line, '=');
             if (!eq || line[0] == '#') continue;
             *eq = 0;
+            int found_key = 0;
             for (int i = 0; i < z4s_core->ncopts; i++)
-                if (!strcasecmp(z4s_core->copts[i].key, line))
+                if (!strcasecmp(z4s_core->copts[i].key, line)) {
                     snprintf(z4s_core->copts[i].cur, sizeof(z4s_core->copts[i].cur), "%s", eq + 1);
+                    found_key = 1;
+                    break;
+                }
+            if (!found_key) copt_repaired = 1;   /* 旧版/已移除选项（如 fbneo 旧 1941 dip）→ 加载末尾 coreopts_save() 清理 */
         }
         fclose(f);
     }

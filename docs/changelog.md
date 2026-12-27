@@ -1209,6 +1209,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.4.1 之后，2026-12-27）— FBNeo 核心设置标准化：`[fbneo]` 30→19（参考 RA，去1941动态DIP；旧覆盖自动清理）
+
+- **用户要求**：“不要从1941导，参考RA做标准核心设置；核心设置里怎么有好几个1941”。根因：`[fbneo]`段原用1941 dump的30项=通用16项+14个`fbneo-dipswitch-1941-*`（静态per-system清单塞了单游戏DIP）。对比RA与三份核心注册dump(1941 30/captcomm29/mslug2 48)：通用 Core Options 17项（含`fbneo-diagnostic-input`，1941旧dump没有）+ NeoGeo共享2项（`fbneo-neogeo-mode` 7值含DIPSWITCH/MVS/AES/UNIBIOS；`fbneo-memcard-mode` disabled/shared/per-game）；其余为按当前ROM动态DIP+16 debug-dip，静态per-system不收录。
+- **数据**：`[fbneo]`30→**19项**（17通用+2 NeoGeo），删除全部1941 dip，不引入其它动态DIP；其它9段不变（fc44/gb32/gbc32/gba17/md62/n64 65/psx60/sfc43/rpgmk314）；全文件698行/0处1941。新 `apps/emulators/conf/coreopts.txt` md5 **32f195bfbb9509a17331b0f498e1f0c0/462,488B**（上版60546a0e…/463,191；备份copt-fix-20261227/coreopts.txt.pre-fbneo-standard）；新 `apps/emulators/conf/coreopts_zh.txt` **cb902bc8c0900ab84d3a99e4ba4e25cc/16,204B**（+K诊断输入/Neo Geo 模式/记忆卡模式；+V DIPSWITCH/MVS/AES/UNIBIOS/per-game/shared等翻译）。UI **cba1274ac25c1d59a329137e1715088d/523,688B**；host f8a0d2db…；z4run777f4542、catalog81be12af/267/about未动；strings仍唯一0.4.1；clean rebuild host/cross/dev-z4run0warn、test+SAN PASS。**apps数据ignored尚未进发行包**，v0.4.2待用户确认后再打包apps。
+- **前端tracked1 `frontend/src/ui_emu.c`**：`coreopts_load()`读取用户覆盖时，若key不在当前选项表→`copt_repaired=1`；函数末尾`coreopts_save()`重存→打开一次核心设置即自动清掉旧1941覆盖行，合法用户值（含`fbneo-neogeo-mode=UNIBIOS`）保留；未变其它加载/保存逻辑。
+- **验证**：新表结构fbneo19/其它不变/1941全文件0；374个UI项default全在vals/无重复/空项/最长值42,2956,3005；新3个key确在fbneo_libretro.so字符串中（旧fbneo-dipswitch-1941无）；zh新翻译齐全。AIS `.203`实测：打开FBneo核心设置显示`19项`无1941；旧`fbneo.conf`31行→**19行**自动清1941且`mode=UNIBIOS`保留；NeoGeo模式显示Universe BIOS→Enter→→DIPSWITCH（按DIP开关）→←UNIBIOS；其它用户设置保留；清场Home、无z4run、dropin0/mount0、fan manual100/RGBoff60；临时文件清。**动态per-game DIP（1941金币/难度、mslug2 BIOS/Unibios_mode等）静态清单仍不显示**（RA按当前ROM动态给；若以后要做需另设计按ROM读取）。NGP `.156`离线未部署/未验证全部改动；v0.4.1 tag/资产未动；未bump/tag/Release。
+
 ### 未发布（v0.4.1 之后，2026-12-27）— 核心设置多词多选项“改了就回不去”修复（完整值表 US 分隔 + Copt64 + 非法值归一化）
 
 - **现象/根因**：模拟器→核心设置，多词多选值（FBNeo 采样插值 `4-point 3rd order`、GB 内置调色板 `GB - DMG` 等）改后回不去。旧 `apps/emulators/conf/coreopts.txt` 把多词值按空格/逗号拆 token（`4-point,3rd,order`/`GB,-,DMG`），`coreopts_step` raw cur 匹配不到→回第0项；旧9段385项中31默认不在旧vals、52项值列表不全。`Copt.def/cur[32]`又截断完整值（最长42，如`PixelShift 28 - GB Washed Yellow Backlight`）；AIS旧token脏值`fbneo...Difficulty=(Easiest)`、`gb...internal_palette=GB`无回退。非翻译回写。
