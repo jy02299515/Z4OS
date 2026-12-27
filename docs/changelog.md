@@ -1209,6 +1209,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.4.1 之后，2026-12-27）— 封面占位图池换代（冒险者20张）+ apps allowlist 同步；UNIBIOS 由用户确认保留
+
+- **用户需求/合规**：替换旧占位图池（旧蓝发女仆“鲸鱼娘”虽为提示词生成，角色原型仍属原作者，发布不合适）；新“冒险者”形象为用户自生成、无原作者原型问题，更贴封面风格。用户确认 NeoGeo `UNIBIOS` 保留（AIS `/data/config/coreopts/fbneo.conf` `fbneo-neogeo-mode=UNIBIOS`，默认DIPSWITCH/MVS首次启动会花屏；UNIBIOS不花、区域自由，属用户数据不入repo）。
+- **apps资产（ignored，尚未发行）**：`apps/assets/covers/pool` 整池替换为 `adventurer2-01.png … adventurer2-20.png`（20张、192×256 RGB、共 **1,995,251B**；旧池20张1,922,667B已删；内容哈希 `md5sum pool/*.png|md5sum` = **0950e749fdb310b2a363fa24d42dd88b**）。分配机制不变；真实封面优先。旧池备份只留档：本地covers-pool-backup-zero4-20261227.tar、AIS /data/config/covers-pool-backup-20261227.tar，**不入发行包**。AIS实测4个无封面游戏换新冒险者图、真封面不变；Z4OS_WARM_COVERS=1 全量113张失败0；清coverthumb旧117个/3376KB后用新池重烘113张失败0（96个/2756KB，covfail0）；清dropin回Home，UNIBIOS/fan manual100/RGBoff60保留。
+- **tracked allowlist修复**：`tools/release/apps-payload.txt` 仍列旧20个`cool-*`/`pixel-*`文件（apps旧池删除后下次pack-apps会`payload member missing`，新池也不会进包）→ 原位替换为 `apps/assets/covers/pool/adventurer2-01..20.png`；总条目仍 **4040**；无旧pool/covers-backup条目；全部4040项 exists or symlink。**不改源码**：UI仍252f577c/523688B、host b00f7f68、z4run777f4542、coreopts32f195bf、zhcb902bc8、catalog81be12af/267不变。试pack到/tmp：422,209,436B/4040files/SHA `83649ed99a1da29ec70346eb9b2cea0351b0846b897d7782e63e671df9a66981`（仅验证，已删；归档内pool恰20张adventurer2、无旧图/备份；coreopts/zh/UI在包内）。
+- **状态**：基于main7aeb947（v0.4.1）；本commit=allowlist+changelog；**未bump/tag/打包发行**；v0.4.1 tag/资产未动；NGP离线未部署/未验证新池/本版。当前v0.4.1后待发：51fd4b8多词值、54c5bf1FBNeo标准化、7aeb947启动焦点、本allowlist+新封面池；若用户确认 **v0.4.2**，pack apps必须为 **UI252f577c + coreopts32f195bf + zhcb902bc8 + 新adventurer2池**。
+
 ### 未发布（v0.4.1 之后，2026-12-27）— 开机/重启后焦点显示首页第一项、按A启动别的内容：预热焦点/切页旧焦点/坏快照/Home act7下标修复
 
 - **现象/日志根因**：同boot返回时，prewarm tab1/tab2把`focus[]`换成软件页act9；返回首页保存快照成`tab=0 act=9 idx=0`，恢复时首页找不到act9→高亮停在首页第一项但快照已恢复sel_chip/search/sel_game等半状态，按A用旧焦点/错下标启动。4点：①`prewarm_step()`只恢复tab/focus_idx未恢复focus[]/page_lock，预热窗口按A用预热页条目；②`go_back()`/`tab_focus_sync()`切页不清旧focus/不置page_dirty，软件页B回首页后A用旧act9并写坏快照；③`return_focus_apply()`找不到(act,idx)却保留当前焦点而已恢复sel_*，sel_chip非全时filt[f.idx]非恒等；④Home最近行act7是games全库下标，case7却按过滤后下标`filt[f.idx]`启动（旧bug）。
