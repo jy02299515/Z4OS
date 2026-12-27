@@ -228,6 +228,16 @@ void prewarm_step(void)
     NavState *z4s_nav = nav_state();
     if ((*render_prewarm_done_ptr()) >= NTABS) return;
     int old_tab = z4s_nav->tab, old_focus = z4s_nav->focus_idx;
+    /* 2026-12-27: 预热页会重写 focus[]；只恢复 tab/focus_idx 不恢复 focus[] 的话，
+     * 在下一次真实 render 之前按 A 会用预热页的条目（实测启动预热 tab2 后按 A 启动了 app，
+     * 返回焦点快照成了 tab=0 act=9）。这里保存并恢复旧 focus[]（及 page lock），
+     * 让输入窗口继续使用当前真实页面焦点；预热页仍只用于烘缓存、不 present。 */
+    int old_lock = nav_page_lock_get();
+    int saved_nfocus = z4s_nav->nfocus;
+    if (saved_nfocus < 0) saved_nfocus = 0;
+    if (saved_nfocus > MAX_FOCUS) saved_nfocus = MAX_FOCUS;
+    Focus saved_focus[MAX_FOCUS];
+    if (saved_nfocus > 0) memcpy(saved_focus, z4s_nav->focus, sizeof(Focus) * (size_t)saved_nfocus);
     z4s_nav->tab = (*render_prewarm_done_ptr())++;
     focus_reset();
     page_dirty = 1;
@@ -236,6 +246,9 @@ void prewarm_step(void)
     g_prewarm = 0;
     z4s_nav->tab = old_tab;
     z4s_nav->focus_idx = old_focus;
+    z4s_nav->nfocus = saved_nfocus;
+    if (saved_nfocus > 0) memcpy(z4s_nav->focus, saved_focus, sizeof(Focus) * (size_t)saved_nfocus);
+    nav_page_lock_set(old_lock);
     page_dirty = 1;
     dirty = 1;
     if ((*render_prewarm_done_ptr()) >= NTABS)

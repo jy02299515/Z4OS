@@ -160,9 +160,14 @@ void activate(void)
     case 2: z4s_nav->sel_chip = f.idx; dirty = 1; break;
     case 6: launch_game(z4s_lib->nfilt > 0 ? z4s_lib->filt[0] : 0); break;   /* 过滤后首项 → games[] 下标 */
     case 7:
-        z4s_nav->sel_game = f.idx;
-        /* f.idx 是过滤后下标，必须经 filt[] 映射回 games[]，否则选了机种会启动错误的游戏 */
-        launch_game((f.idx >= 0 && f.idx < z4s_lib->nfilt) ? z4s_lib->filt[f.idx] : f.idx);
+        if (z4s_nav->tab == 0) {
+            /* 首页「最近游玩」行：f.idx 是 games[] 全库下标，不是过滤后下标；直接启动，且别写 sel_game */
+            launch_game(f.idx);
+        } else {
+            z4s_nav->sel_game = f.idx;
+            /* 游戏页：f.idx 是过滤后下标，必须经 filt[] 映射回 games[]，否则选了机种会启动错误的游戏 */
+            launch_game((f.idx >= 0 && f.idx < z4s_lib->nfilt) ? z4s_lib->filt[f.idx] : f.idx);
+        }
         break;
     case 17:
         launch_game(f.idx);       /* 收藏行的 idx 已是 games[] 原始下标 */
@@ -282,7 +287,7 @@ void go_back(void)
         search_apply("");
         return;
     }
-    if (z4s_nav->tab != 0) { z4s_nav->tab = 0; z4s_nav->focus_idx = 0; dirty = 1; return; }
+    if (z4s_nav->tab != 0) { z4s_nav->tab = 0; z4s_nav->focus_idx = 0; focus_reset(); page_dirty = 1; dirty = 1; return; }
     toast_set(ui_tr("已是最外层"));
 }
 

@@ -55,6 +55,11 @@ void tab_focus_sync(void)
 {
     NavState *z4s_nav = nav_state();
     z4s_nav->focus_idx = 0;
+    /* 2026-12-27: 切页先清旧 focus[] 并强制重建页面；否则渲染前 A 会用旧页条目
+     * （实测 软件页返回首页窗口按 A → tab=0 却用 act=9，存出坏快照）。 */
+    focus_reset();
+    page_dirty = 1;
+    dirty = 1;
     if (z4s_nav->tab == 1) {
         /* 进入游戏页先落在机种列；下次右移从第一行开始（不继承上次第二行位置） */
         z4s_nav->sel_game = 0;
@@ -431,7 +436,7 @@ static void nav_impl(int dx, int dy)
     int best = nav_geom_pick(boxes, z4s_nav->nfocus, z4s_nav->focus_idx, dx, dy);   /* 纯逻辑：nav_logic.c */
     if (best >= 0) {
         z4s_nav->focus_idx = best;
-        if (z4s_nav->focus[best].act == 7 && z4s_nav->focus[best].idx >= 0) z4s_nav->sel_game = z4s_nav->focus[best].idx;
+        if (z4s_nav->tab == 1 && z4s_nav->focus[best].act == 7 && z4s_nav->focus[best].idx >= 0) z4s_nav->sel_game = z4s_nav->focus[best].idx;
         dirty = 1; last_input = SDL_GetTicks();
     }
 }

@@ -1209,6 +1209,13 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+### 未发布（v0.4.1 之后，2026-12-27）— 开机/重启后焦点显示首页第一项、按A启动别的内容：预热焦点/切页旧焦点/坏快照/Home act7下标修复
+
+- **现象/日志根因**：同boot返回时，prewarm tab1/tab2把`focus[]`换成软件页act9；返回首页保存快照成`tab=0 act=9 idx=0`，恢复时首页找不到act9→高亮停在首页第一项但快照已恢复sel_chip/search/sel_game等半状态，按A用旧焦点/错下标启动。4点：①`prewarm_step()`只恢复tab/focus_idx未恢复focus[]/page_lock，预热窗口按A用预热页条目；②`go_back()`/`tab_focus_sync()`切页不清旧focus/不置page_dirty，软件页B回首页后A用旧act9并写坏快照；③`return_focus_apply()`找不到(act,idx)却保留当前焦点而已恢复sel_*，sel_chip非全时filt[f.idx]非恒等；④Home最近行act7是games全库下标，case7却按过滤后下标`filt[f.idx]`启动（旧bug）。
+- **修复（4前端源码 +59/-6）**：`render.c` prewarm前保存focus[]/nfocus/focus_idx/tab/page_lock，render后恢复focus[]+lock（预热仍只烘缓存不present）；`nav.c` `tab_focus_sync()`加`focus_reset(); page_dirty=1; dirty=1;`，几何导航仅`tab==1`写sel_game；`action.c` Home(tab0) act7直接`launch_game(f.idx)`（全库下标，不写sel_game），游戏页仍走filt映射；`go_back()` tab!=0→0加focus_reset+page_dirty+dirty；`return_focus.c`新增static `rf_home_first_clean()`清tab/focus/nfocus/sel_game/sel_chip/sel_emu/sel_tile/sel_core/grid_first/fav_page/fav_focus/page_lock/cat_req/set_first_req/search_str/search_open/soft_top/emu_top+refilter+dirty；落位失败调用它并日志`返回焦点未找到 …（回滚干净首页第一项）`。
+- **验证/载荷**：UI **252f577cad926a02761c807878d50296/523,688B**；host app b00f7f68…；z4run777f4542不变；clean host/cross/dev-z4run0warn、test/SAN PASS、strings唯一0.4.1；coreopts32f195bf/462488B、zhcb902bc8/16204B、catalog81be12af/267未动；apps UI同步252f577c，旧UI备份.bak.pre-focusfix=cba1274a。AIS `.203`：坏快照tab0 act9 idx0 sel_game5 sel_chip4 grid_first1 search=a→日志回滚干净首页第一项；按A启动mslug2（core日志Romset name mslug2/Initialized driver for mslug2），新快照tab0 act7 idx93/sel_chip0/search空；退出z4run同boot→返回落位tab0 act7 idx93→focus_idx0，预热完成、快照消耗；再按A仍mslug2；第三次退出仍合法落位。截图focusfix-badrollback/afterA/return-home/home。清场Home、无z4run/无快照；marker stock/govperformance/fan manual100/RGBoff60、dropin0/mount0、AIS 26 ROM未动。独立Docker tests/checkprivate/preflight/diff/sync过。
+- **状态/限制**：基于main54c5bf1（v0.4.1）；**未bump/tag/打包**；v0.4.1 tag/资产未动；NGP `.156`离线/低电未部署/未验证本修复已记录。若用户确认 **v0.4.2**：apps需用**UI252f577c** + coreopts32f195bf + zhcb902bc8；加上51fd4b8/54c5bf1/本修复。当前main已含4个v0.4.1后修复，待用户定版本。
+
 ### 未发布（v0.4.1 之后，2026-12-27）— FBNeo 核心设置标准化：`[fbneo]` 30→19（参考 RA，去1941动态DIP；旧覆盖自动清理）
 
 - **用户要求**：“不要从1941导，参考RA做标准核心设置；核心设置里怎么有好几个1941”。根因：`[fbneo]`段原用1941 dump的30项=通用16项+14个`fbneo-dipswitch-1941-*`（静态per-system清单塞了单游戏DIP）。对比RA与三份核心注册dump(1941 30/captcomm29/mslug2 48)：通用 Core Options 17项（含`fbneo-diagnostic-input`，1941旧dump没有）+ NeoGeo共享2项（`fbneo-neogeo-mode` 7值含DIPSWITCH/MVS/AES/UNIBIOS；`fbneo-memcard-mode` disabled/shared/per-game）；其余为按当前ROM动态DIP+16 debug-dip，静态per-system不收录。

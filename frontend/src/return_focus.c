@@ -185,6 +185,35 @@ void return_focus_restore(void)
     fprintf(stderr, "z4os-shell: 返回焦点恢复初始 tab=%d act=%d idx=%d（同 boot）\n", tab, act, idx);
 }
 
+/* 2026-12-27：快照 (act,idx) 在当前页找不到（旧版 prewarm/切页产生的脏快照如 tab0+act9，或卡片被移除）时，
+ * 回到干净首页第一项；绝不能保留半恢复的 sel_chip/search/sel_game（否则首页最近项 A 会用 filt[全库idx] 错位）。 */
+static void rf_home_first_clean(void)
+{
+    NavState *n = nav_state();
+    UiPagesState *u = ui_pages_state();
+    n->tab = 0;
+    n->focus_idx = 0;
+    n->nfocus = 0;
+    n->sel_game = 0;
+    n->sel_chip = 0;
+    n->sel_emu = 0;
+    n->sel_tile = 0;
+    n->sel_core = 0;
+    nav_grid_first_set(0);
+    nav_fav_page_set(0);
+    nav_fav_focus_set(-1);
+    nav_page_lock_set(0);
+    nav_cat_req_set(-1);
+    nav_set_first_focus_set(-1);
+    u->search_str[0] = 0;
+    u->search_open = 0;
+    u->soft_top = 0;
+    u->emu_top = 0;
+    refilter();
+    page_dirty = 1;
+    dirty = 1;
+}
+
 /* 页面渲染完成后调用：按 act+idx 找当前页的对应焦点项。 */
 int return_focus_apply(void)
 {
@@ -200,6 +229,7 @@ int return_focus_apply(void)
         fprintf(stderr, "z4os-shell: 返回焦点落位 tab=%d act=%d idx=%d → focus_idx=%d\n", want_tab, want_act, want_idx, t);
         return 1;
     }
-    fprintf(stderr, "z4os-shell: 返回焦点未找到 tab=%d act=%d idx=%d（保持当前焦点）\n", want_tab, want_act, want_idx);
+    fprintf(stderr, "z4os-shell: 返回焦点未找到 tab=%d act=%d idx=%d（回滚干净首页第一项）\n", want_tab, want_act, want_idx);
+    rf_home_first_clean();
     return 0;
 }
