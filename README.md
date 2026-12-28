@@ -8,8 +8,8 @@
 面向 **RK3562** 掌机的轻量开源 Linux 系统，基于**极简 Sway/Wayland 会话**：系统镜像 + 手柄优先前端 + libretro 宿主 + 设备脚本。
 A lightweight open-source Linux handheld system for **RK3562** devices built around a **minimal Sway/Wayland session**: image, gamepad-first frontend, libretro host and device scripts.
 
-> **最新发布 / Latest：[v0.4.1](https://github.com/jy02299515/Z4OS/releases/tag/v0.4.1)**（2026-12-27）
-> [发布说明 / Release notes](docs/release-notes-v0.4.1-short.md) · [更新日志 / Changelog](docs/changelog.md) · [全部发布 / Releases](https://github.com/jy02299515/Z4OS/releases)
+> **最新发布 / Latest：[v0.4.2](https://github.com/jy02299515/Z4OS/releases/tag/v0.4.2)**（2026-12-29）
+> [发布说明 / Release notes](docs/release-notes-v0.4.2-short.md) · [更新日志 / Changelog](docs/changelog.md) · [全部发布 / Releases](https://github.com/jy02299515/Z4OS/releases)
 
 ![Home](docs/images/home.png)
 ![Games](docs/images/games.png)
@@ -24,13 +24,18 @@ A lightweight open-source Linux handheld system for **RK3562** devices built aro
 
 ### 支持状态
 
-| 机型 | 屏幕 | v0.4.1 |
+| 机型 | 屏幕 | v0.4.2 |
 |---|---|---|
 | **Pocket AIS** | 1024×768 | ✅ 已真机验证/部署 |
 | **NGP45H** | 1024×768 | ✅ 已真机验证/部署 |
-| **XF55H**（工程机） | 1280×720，旋转 90° | ⏸ 暂缓逐版验证；v0.4.1 未推送、未验证，**勿按本版指南刷 XF55H** |
+| **XF55H**（工程机） | 1280×720，旋转 90° | ⚠ 仅手动部署 v0.4.2 UI 并核验版本页/OSD/核心设置；整卡镜像未做发布级验证，**勿按本版指南刷 XF55H** |
 
-### v0.4.1 亮点
+### v0.4.2 亮点
+- **全局 OSD 在独立模拟器不显示（设备配置，无代码回归）**：全局 OSD 仅在 **sway** 栈启用；AIS/NGP 的 `frontend.mode` 曾被留在 kmsdrm（NGP 为 supervisor 自动回退遗留）。已切回 **sway/wayland**，三台 PPSSPP 中音量 OSD 实测显示（AIS 41%、NGP 42%、XF 42%）；**kmsdrm 下独立模拟器无全局 OSD，若再被回退会复发**。此项是设备配置修复、不在仓库代码 diff 中。
+- **摇杆回零不稳定/游戏轻微飘（系统 inputnorm）**：系统侧把虚拟 uinput 的 **fuzz/flat 54→0**（`z4os-inputnorm.c`；用户态 216 径向死区保留、正负对称），新 `/usr/bin/z4os-inputnorm` MD5 `0e934366…`（旧 `344da836…`）。AIS 运行新二进制后用户实拨左右摇杆松手，两次采样四轴均为 0；**本版新 rootfs/镜像已含该修复**，NGP/XF 的 inputnorm 更新状态以发布说明为准。
+- **核心设置多词值 + FBNeo 标准化**：完整值表以 `\x1f` 保存含逗号的完整值，`Copt.cur` 32→64，非法值回退默认并只重存修复项；`[fbneo]` 核心设置 30→**19 项**（17 通用 + 2 NeoGeo；移除 1941 专属动态 DIP，旧覆盖自动清理），**保留 UNIBIOS**，NeoGeo 模式可切 DIPSWITCH/UNIBIOS。
+- **开机/返回焦点错位修复**：预热恢复 focus、切页焦点重置、坏快照回滚干净首页第一项、Home 最近行全库下标启动修复；AIS 坏快照→启动 mslug2→退出/返回/再启动多次验证。
+- **新冒险者封面占位池 + README 新截图**：用户自制 20 张（`adventurer2-01..20.png`，hash `0950e749…`）替换旧池，真实封面优先、旧备份不入包；`apps-payload.txt` 同步（4040 成员）；README 5 张演示 ROM（`Z4OS_ROM_ROOT`）新截图，新增 FBNeo 核心设置图，无商业封面。
 
 - **CPU 档位持久 / 首局性能 / AIS 超频 2.2GHz（v0.4.1 补丁）**：v101–v103 修复关机/重启把档位复位、切档 governor race、首次进游戏 CPLL fallback 降频（stock 默认 performance，saver schedutil）；AIS 有 pwm-fan 才显示**“超频 2.2GHz”第三档**（vdd1300mV/等效约2.10–2.15GHz、持久化、flock串行化），NGP/XF 仍两档；**单核/游戏负载约62.8°C无限频，4核满载75°C限频为已知上界**（低电不自动降档）。
 - **轻量极简 Sway/Wayland 会话（核心亮点）**：不做厚重桌面、不依赖 Electron；只运行裁剪后的 Sway kiosk 会话，五页手柄优先前端（首页/游戏/软件/模拟器/其他）、z4run、独立模拟器与常驻 OSD 都是同一会话内客户端；KMSDRM 仍可选回退。v0.3.9 起的语言自动重启、设置模式1、RGB 三颜色/AIS三档亮度、返回焦点等全部保留。
@@ -39,7 +44,7 @@ A lightweight open-source Linux handheld system for **RK3562** devices built aro
 - **gamelist 自动补全 + 封面换新自动失效**：每个核心扫描后只追加缺失条目（已有中文名/图片/注释保留，删除 ROM 不自动删旧条，改名不覆盖）；同名换封面因 mtime+size 参与缓存键自动重建，无需手清缓存，需重开/重启 UI 生效。
 - **充电/摇杆硬件体验**：充电顶栏电池内蓝色横向闪电（非充电仍四格）；前端与系统三脚本按 **`current_now` 符号**判充电（stale status/ac 不再带偏）；AIS 摇杆统一 **216/1800≈12% scaled radial 死区**，对齐 NGP driver。
 - **风扇独立设置（AIS only）**：设置左侧新增“风扇”分类（NGP/XF `present:false` 隐藏，NGP 真机已验）；模式自动/关闭/手动、仅手动显示转速条，**50–100%**（50空条/100满条，轨道不变）→ PWM 100–200；系统 v100 启用 pwm-fan 驱动、开机不冲满转、AIS DTS 最高档255→200、`z4os-fan` 接口/服务/持久化。
-- **设备支持**：AIS `.203` 与 NGP `.156` 均部署最终 UI 0.4.1/clean v104 并真机验证；**XF55H 继续暂缓，勿刷**。
+- **设备支持**：AIS `.203`、NGP `.156`、XF55H `.171` 三台均已部署 v0.4.2 UI（`bc987d8b…`）并核验 About/System Info/设置 0.4.2；AIS 已运行新 inputnorm `0e934366`（实拨回零四轴 0）；**XF55H 整卡镜像未做发布级验证，勿按本版指南刷 XF55H**。
 
 
 ### 开发
@@ -78,11 +83,11 @@ A lightweight open-source Linux handheld system for **RK3562** devices built aro
 
 Z4OS is a lightweight open-source Linux handheld system for **RK3562** devices built around a **minimal Sway/Wayland session**: a gamepad-first five-tab frontend, a minimal libretro host (`z4run`), device scripts and reproducible source/build tooling. KMSDRM remains available as an optional fallback.
 
-**Status (v0.4.1):** validated and deployed on **Pocket AIS** and **NGP45H** (1024×768). **XF55H** is an engineering unit and is **deferred** from per-release validation; v0.4.1 was not pushed to or validated on XF55H — do not flash it with this release's guide.
+**Status (v0.4.2):** v0.4.2 UI deployed and verified on **Pocket AIS**, **NGP45H** and **XF55H** (About/System Info/Settings; AIS/NGP 1024×768, XF 1280×720). **XF55H** is an engineering unit: only the v0.4.2 UI was deployed manually and its version pages/OSD/core settings were verified; the full-card image was **not** release-validated on XF55H — do not flash it with this release's guide.
 
-**Highlights:** **v0.4.1 patch:** persistent CPU profiles and first-game performance fixes (v101–v103: no ExecStop overwrite, governor-race reorder, stock always performance + remove repeated frontend boot sync), plus **AIS fan-model OC 2.2GHz third tier** (vdd1300mV, ~2.10–2.15GHz, dynamic 3-mode UI, reboot-persistent, flock-serialized; NGP/XF two modes only; single-core/game load ~62.8°C no throttle, 4-core full load throttles at75°C known limit; no low-battery auto downgrade per user). v0.4.0 features: minimal Sway/Wayland same-session architecture (UI, z4run, emulators, OSD in one session; KMSDRM optional), carrying v0.3.9's focus/language/settings-mode1, RGB sections + AIS three-level brightness and eMMC tooling; **multi-disc `.m3u` merge + libretro Disk Control** (SELECT+R1 next / SELECT+L1 previous; RE2 A↔B verified; manual one-key swap only; multi-track standalone TrackNN.bin and nested m3u dirs unsupported); **FBNeo CPU speed / long GB·GBC option lists** fixed/enlarged (CPU up to150/200% tested, TWB64 palettes); **automatic gamelist completion** (append missing only, preserve names/images/order, delete-ROM entries retained, `Z4OS_GAMELIST_AUTO=0` disables); **cover cache key includes mtime+size** (same-name replacement no manual cleanup; reopen UI for decoded textures); **blue charging lightning** + frontend/system `current_now` sign charging criterion; **AIS 216/1800≈12% joystick deadzone** aligned with NGP; **AIS-only Fan settings category + system v100 pwm-fan driver/interface** (auto/off/manual, manual slider50–100%→PWM100–200, persistent, boot without full-speed blip, DTS max255→200). Final UI `4bd08991…`/523,688B.
+**Highlights:** **v0.4.2:** global OSD is sway-only (AIS/NGP `frontend.mode` restored from kmsdrm; three-device PPSSPP OSD verified; kmsdrm has no global OSD and it recurs if fallen back); **inputnorm fuzz/flat 54→0** (new binary `0e934366…`, AIS real-stick return-to-zero verified four axes 0; the new image contains it; NGP/XF inputnorm update status per release notes); **core options multi-word values + FBNeo standardized to 19** (17 common + 2 NeoGeo, 1941 dynamic DIPs removed and stale overrides cleaned, UNIBIOS kept, NeoGeo mode switchable); **boot/return focus fixes** (prewarm/page-switch/bad snapshot/Home global-index); **new 20-image adventurer cover pool** (`0950e749…`, real covers priority) and 5 refreshed README DEMO screenshots incl Core settings. **v0.4.1 patch:** persistent CPU profiles and first-game performance fixes (v101–v103: no ExecStop overwrite, governor-race reorder, stock always performance + remove repeated frontend boot sync), plus **AIS fan-model OC 2.2GHz third tier** (vdd1300mV, ~2.10–2.15GHz, dynamic 3-mode UI, reboot-persistent, flock-serialized; NGP/XF two modes only; single-core/game load ~62.8°C no throttle, 4-core full load throttles at75°C known limit; no low-battery auto downgrade per user). v0.4.0 features: minimal Sway/Wayland same-session architecture (UI, z4run, emulators, OSD in one session; KMSDRM optional), carrying v0.3.9's focus/language/settings-mode1, RGB sections + AIS three-level brightness and eMMC tooling; **multi-disc `.m3u` merge + libretro Disk Control** (SELECT+R1 next / SELECT+L1 previous; RE2 A↔B verified; manual one-key swap only; multi-track standalone TrackNN.bin and nested m3u dirs unsupported); **FBNeo CPU speed / long GB·GBC option lists** fixed/enlarged (CPU up to150/200% tested, TWB64 palettes); **automatic gamelist completion** (append missing only, preserve names/images/order, delete-ROM entries retained, `Z4OS_GAMELIST_AUTO=0` disables); **cover cache key includes mtime+size** (same-name replacement no manual cleanup; reopen UI for decoded textures); **blue charging lightning** + frontend/system `current_now` sign charging criterion; **AIS 216/1800≈12% joystick deadzone** aligned with NGP; **AIS-only Fan settings category + system v100 pwm-fan driver/interface** (auto/off/manual, manual slider50–100%→PWM100–200, persistent, boot without full-speed blip, DTS max255→200). Final UI `4bd08991…`/523,688B.
 
-**Downloads (v0.4.1):** from the [GitHub Release](https://github.com/jy02299515/Z4OS/releases/tag/v0.4.1) — `z4os-apps-v0.4.1.tar.zst` (422,244,129B, complete `/apps`) and `z4os-20261227-v104.img.zst` (304,405,884B, generic clean v104 full-card image, zstd-compressed raw). Each has `.sha256` / `.manifest.txt`; full hashes, flashing steps and known limitations are in the [release notes](docs/release-notes-v0.4.1-short.md). A full-card image erases the card; back up first. The boot partition ships only `wpa.conf.example`; WiFi credentials are not included. Extract `/apps` on PC/WSL with `zstd -dc z4os-apps-v0.4.1.tar.zst | tar -xpf - -C <mounted-root>`.
+**Downloads (v0.4.2):** from the [GitHub Release](https://github.com/jy02299515/Z4OS/releases/tag/v0.4.2) — `z4os-apps-v0.4.2.tar.zst` (422,209,437B, complete `/apps`) and `z4os-20261229-v105.img.zst` (304,381,647B, generic clean v105 full-card image, zstd-compressed raw). Each has `.sha256` / `.manifest.txt`; full hashes, flashing steps and known limitations are in the [release notes](docs/release-notes-v0.4.2-short.md). A full-card image erases the card; back up first. The boot partition ships only `wpa.conf.example`; WiFi credentials are not included. Extract `/apps` on PC/WSL with `zstd -dc z4os-apps-v0.4.2.tar.zst | tar -xpf - -C <mounted-root>`.
 
 **Develop:** run `./docker/dev/run.sh` (Docker only; host build, unit tests and ASan/UBSan). Cross-build, deploy and device tests are documented in [docs/build-and-deploy.md](docs/build-and-deploy.md); contributions: [CONTRIBUTING.md](CONTRIBUTING.md). **Docs:** [architecture](docs/architecture.md), [display stack](docs/display-stack.md), [UI spec](docs/ui-spec.md), [z4run](docs/z4run.md), [changelog](docs/changelog.md), [roadmap](docs/roadmap.md), [release tooling](tools/release/README.md).
 

@@ -73,8 +73,12 @@ static const int pad_keys[] = {
 };
 #define CANON_ABS_MIN (-1800)
 #define CANON_ABS_MAX 1800
-#define CANON_ABS_FUZZ 54
-#define CANON_ABS_FLAT 54
+/* 2026-12-29: 虚拟 uinput 的 fuzz/flat 必须为 0。内核 input_handle_abs_event 的
+ * defuzz 会把回中的小变化按 3/4、1/2 往旧值拉，|新-旧| 小于 fuzz 时最终丢事件：
+ * 实测 AIS 虚拟 pad 回中后 ABS_Y 卡在 -43（fuzz=54）→ 游戏里一直飘。
+ * 死区已在用户态做（CANON_ABS_DEADZONE 216），虚拟设备不需要内核 fuzz/flat。 */
+#define CANON_ABS_FUZZ 0
+#define CANON_ABS_FLAT 0
 
 /* 2026-12-26 统一摇杆死区：与 NGP45H rocknix-joypad adc_deadzone=0xd8 / max 1800 (=12%) 对齐 */
 #define CANON_ABS_DEADZONE 216

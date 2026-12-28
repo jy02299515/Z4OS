@@ -1209,28 +1209,41 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
-### 未发布（v0.4.1 之后，2026-12-27）— 封面占位图池换代（冒险者20张）+ apps allowlist 同步；UNIBIOS 由用户确认保留
+## v0.4.2（2026-12-29）— 核心设置修复与标准化、启动焦点、inputnorm回零、OSD sway、新封面池
+
+- **核心设置（前端+apps数据）**：修复多词多选值被逗号拆碎/cur32截断/旧非法token卡死（US完整值表+Copt64+非法值回退）；FBNeo核心设置按RA标准化19项（17通用+NeoGeo Mode/Memcard Mode），移除全部1941动态DIP并自动清理旧覆盖，保留用户UNIBIOS；coreopts32f195bf/462488B、zhcb902bc8/16204B。
+- **启动/返回焦点错位**：预热页focus污染、切页旧focus、坏快照半恢复、Home最近act7全库下标4根因修复；坏快照回滚干净首页第一项。
+- **摇杆回零不稳定/游戏飘（系统 inputnorm）**：虚拟uinput fuzz/flat54→0，回中0事件不再被内核defuzz过滤（原ABS_Y卡-43）；用户态径向死区216保留；AIS已运行新二进制/松手四轴0,0,0,0；XF/NGP需同版rootfs。
+- **全局 OSD 独立模拟器不显示（设备配置）**：全局OSD仅sway启用；AIS/NGP历史frontend.mode=kmsdrm导致不显示，已切回sway并验证三台PPSSPP中z4os-volume OSD正常（AIS/NGP/XF）；kmsdrm无全局OSD，发布说明明示。
+- **封面/README/合规**：新冒险者20张占位图池（hash0950e749…）替代旧池，allowlist更新；README五张DEMO演示官图更新；旧备份不入发行包；用户确认保留UNIBIOS。
+### v0.4.2 内容明细（2026-12-29）— inputnorm fuzz/flat=0 回零修复、全局 OSD 仅 sway 的设备配置修复、发布资产
+
+- **摇杆回零（系统代码）**：`system/board/z4os/src/z4os-inputnorm.c` 将虚拟 uinput 的 `CANON_ABS_FUZZ/FLAT` 54→0（用户态 `CANON_ABS_DEADZONE 216` 径向死区保留、正负对称）；旧二进制 `344da836…` 回中 ABS_Y 卡 -43，新二进制 `0e934366…` 实拨松手两次采样四轴 0,0,0,0（AIS）。rootfs `ab7e8b53…`/SHA `fe9f738c…`/318,926,848B 已含该二进制。
+- **全局 OSD（设备配置，无代码）**：`z4os-osd` 只在 `Z4OS_STACK=sway` 启动/绘制；AIS/NGP 历史 `frontend.mode=kmsdrm` 导致独立模拟器无 OSD，已切回 sway/wayland（XF 原本 sway），三台 PPSSPP 中 `z4os-volume set` OSD 实测显示（41/42/42%）。kmsdrm 仍可用但无全局 OSD，若再回退会复发。
+- **v0.4.2 发布**：v0.4.1→v0.4.2 版本位/legal/SOURCE-OFFER/README/发布说明；apps `z4os-apps-v0.4.2.tar.zst` 422,209,437B/4040成员/SHA `2487b37f…`（UI `bc987d8b…`、catalog `10bd754c…`、coreopts `32f195bf…`、zh `cb902bc8…`、新冒险者20图池）；通用镜像 `z4os-20261229-v105.img.zst` 304,381,647B/SHA `c547b246…`（raw `7ebcdec7…`/3,959,422,976B），p2 前缀=rootfs、boot 哈希一致、90-selfcheck 154 项通过（0 ✗）。NGP/XF 的 inputnorm 更新随系统侧后续 rootfs 补验。
+
+### v0.4.2 内容明细（2026-12-27）— 封面占位图池换代（冒险者20张）+ apps allowlist 同步；UNIBIOS 由用户确认保留
 
 - **用户需求/合规**：替换旧占位图池（旧蓝发女仆“鲸鱼娘”虽为提示词生成，角色原型仍属原作者，发布不合适）；新“冒险者”形象为用户自生成、无原作者原型问题，更贴封面风格。用户确认 NeoGeo `UNIBIOS` 保留（AIS `/data/config/coreopts/fbneo.conf` `fbneo-neogeo-mode=UNIBIOS`，默认DIPSWITCH/MVS首次启动会花屏；UNIBIOS不花、区域自由，属用户数据不入repo）。
 - **apps资产（ignored，尚未发行）**：`apps/assets/covers/pool` 整池替换为 `adventurer2-01.png … adventurer2-20.png`（20张、192×256 RGB、共 **1,995,251B**；旧池20张1,922,667B已删；内容哈希 `md5sum pool/*.png|md5sum` = **0950e749fdb310b2a363fa24d42dd88b**）。分配机制不变；真实封面优先。旧池备份只留档：本地covers-pool-backup-zero4-20261227.tar、AIS /data/config/covers-pool-backup-20261227.tar，**不入发行包**。AIS实测4个无封面游戏换新冒险者图、真封面不变；Z4OS_WARM_COVERS=1 全量113张失败0；清coverthumb旧117个/3376KB后用新池重烘113张失败0（96个/2756KB，covfail0）；清dropin回Home，UNIBIOS/fan manual100/RGBoff60保留。
 - **tracked allowlist修复**：`tools/release/apps-payload.txt` 仍列旧20个`cool-*`/`pixel-*`文件（apps旧池删除后下次pack-apps会`payload member missing`，新池也不会进包）→ 原位替换为 `apps/assets/covers/pool/adventurer2-01..20.png`；总条目仍 **4040**；无旧pool/covers-backup条目；全部4040项 exists or symlink。**不改源码**：UI仍252f577c/523688B、host b00f7f68、z4run777f4542、coreopts32f195bf、zhcb902bc8、catalog81be12af/267不变。试pack到/tmp：422,209,436B/4040files/SHA `83649ed99a1da29ec70346eb9b2cea0351b0846b897d7782e63e671df9a66981`（仅验证，已删；归档内pool恰20张adventurer2、无旧图/备份；coreopts/zh/UI在包内）。
 - **状态**：基于main7aeb947（v0.4.1）；本commit=allowlist+changelog；**未bump/tag/打包发行**；v0.4.1 tag/资产未动；NGP离线未部署/未验证新池/本版。当前v0.4.1后待发：51fd4b8多词值、54c5bf1FBNeo标准化、7aeb947启动焦点、本allowlist+新封面池；若用户确认 **v0.4.2**，pack apps必须为 **UI252f577c + coreopts32f195bf + zhcb902bc8 + 新adventurer2池**。
 
-### 未发布（v0.4.1 之后，2026-12-27）— 开机/重启后焦点显示首页第一项、按A启动别的内容：预热焦点/切页旧焦点/坏快照/Home act7下标修复
+### v0.4.2 内容明细（2026-12-27）— 开机/重启后焦点显示首页第一项、按A启动别的内容：预热焦点/切页旧焦点/坏快照/Home act7下标修复
 
 - **现象/日志根因**：同boot返回时，prewarm tab1/tab2把`focus[]`换成软件页act9；返回首页保存快照成`tab=0 act=9 idx=0`，恢复时首页找不到act9→高亮停在首页第一项但快照已恢复sel_chip/search/sel_game等半状态，按A用旧焦点/错下标启动。4点：①`prewarm_step()`只恢复tab/focus_idx未恢复focus[]/page_lock，预热窗口按A用预热页条目；②`go_back()`/`tab_focus_sync()`切页不清旧focus/不置page_dirty，软件页B回首页后A用旧act9并写坏快照；③`return_focus_apply()`找不到(act,idx)却保留当前焦点而已恢复sel_*，sel_chip非全时filt[f.idx]非恒等；④Home最近行act7是games全库下标，case7却按过滤后下标`filt[f.idx]`启动（旧bug）。
 - **修复（4前端源码 +59/-6）**：`render.c` prewarm前保存focus[]/nfocus/focus_idx/tab/page_lock，render后恢复focus[]+lock（预热仍只烘缓存不present）；`nav.c` `tab_focus_sync()`加`focus_reset(); page_dirty=1; dirty=1;`，几何导航仅`tab==1`写sel_game；`action.c` Home(tab0) act7直接`launch_game(f.idx)`（全库下标，不写sel_game），游戏页仍走filt映射；`go_back()` tab!=0→0加focus_reset+page_dirty+dirty；`return_focus.c`新增static `rf_home_first_clean()`清tab/focus/nfocus/sel_game/sel_chip/sel_emu/sel_tile/sel_core/grid_first/fav_page/fav_focus/page_lock/cat_req/set_first_req/search_str/search_open/soft_top/emu_top+refilter+dirty；落位失败调用它并日志`返回焦点未找到 …（回滚干净首页第一项）`。
 - **验证/载荷**：UI **252f577cad926a02761c807878d50296/523,688B**；host app b00f7f68…；z4run777f4542不变；clean host/cross/dev-z4run0warn、test/SAN PASS、strings唯一0.4.1；coreopts32f195bf/462488B、zhcb902bc8/16204B、catalog81be12af/267未动；apps UI同步252f577c，旧UI备份.bak.pre-focusfix=cba1274a。AIS `.203`：坏快照tab0 act9 idx0 sel_game5 sel_chip4 grid_first1 search=a→日志回滚干净首页第一项；按A启动mslug2（core日志Romset name mslug2/Initialized driver for mslug2），新快照tab0 act7 idx93/sel_chip0/search空；退出z4run同boot→返回落位tab0 act7 idx93→focus_idx0，预热完成、快照消耗；再按A仍mslug2；第三次退出仍合法落位。截图focusfix-badrollback/afterA/return-home/home。清场Home、无z4run/无快照；marker stock/govperformance/fan manual100/RGBoff60、dropin0/mount0、AIS 26 ROM未动。独立Docker tests/checkprivate/preflight/diff/sync过。
 - **状态/限制**：基于main54c5bf1（v0.4.1）；**未bump/tag/打包**；v0.4.1 tag/资产未动；NGP `.156`离线/低电未部署/未验证本修复已记录。若用户确认 **v0.4.2**：apps需用**UI252f577c** + coreopts32f195bf + zhcb902bc8；加上51fd4b8/54c5bf1/本修复。当前main已含4个v0.4.1后修复，待用户定版本。
 
-### 未发布（v0.4.1 之后，2026-12-27）— FBNeo 核心设置标准化：`[fbneo]` 30→19（参考 RA，去1941动态DIP；旧覆盖自动清理）
+### v0.4.2 内容明细（2026-12-27）— FBNeo 核心设置标准化：`[fbneo]` 30→19（参考 RA，去1941动态DIP；旧覆盖自动清理）
 
 - **用户要求**：“不要从1941导，参考RA做标准核心设置；核心设置里怎么有好几个1941”。根因：`[fbneo]`段原用1941 dump的30项=通用16项+14个`fbneo-dipswitch-1941-*`（静态per-system清单塞了单游戏DIP）。对比RA与三份核心注册dump(1941 30/captcomm29/mslug2 48)：通用 Core Options 17项（含`fbneo-diagnostic-input`，1941旧dump没有）+ NeoGeo共享2项（`fbneo-neogeo-mode` 7值含DIPSWITCH/MVS/AES/UNIBIOS；`fbneo-memcard-mode` disabled/shared/per-game）；其余为按当前ROM动态DIP+16 debug-dip，静态per-system不收录。
 - **数据**：`[fbneo]`30→**19项**（17通用+2 NeoGeo），删除全部1941 dip，不引入其它动态DIP；其它9段不变（fc44/gb32/gbc32/gba17/md62/n64 65/psx60/sfc43/rpgmk314）；全文件698行/0处1941。新 `apps/emulators/conf/coreopts.txt` md5 **32f195bfbb9509a17331b0f498e1f0c0/462,488B**（上版60546a0e…/463,191；备份copt-fix-20261227/coreopts.txt.pre-fbneo-standard）；新 `apps/emulators/conf/coreopts_zh.txt` **cb902bc8c0900ab84d3a99e4ba4e25cc/16,204B**（+K诊断输入/Neo Geo 模式/记忆卡模式；+V DIPSWITCH/MVS/AES/UNIBIOS/per-game/shared等翻译）。UI **cba1274ac25c1d59a329137e1715088d/523,688B**；host f8a0d2db…；z4run777f4542、catalog81be12af/267/about未动；strings仍唯一0.4.1；clean rebuild host/cross/dev-z4run0warn、test+SAN PASS。**apps数据ignored尚未进发行包**，v0.4.2待用户确认后再打包apps。
 - **前端tracked1 `frontend/src/ui_emu.c`**：`coreopts_load()`读取用户覆盖时，若key不在当前选项表→`copt_repaired=1`；函数末尾`coreopts_save()`重存→打开一次核心设置即自动清掉旧1941覆盖行，合法用户值（含`fbneo-neogeo-mode=UNIBIOS`）保留；未变其它加载/保存逻辑。
 - **验证**：新表结构fbneo19/其它不变/1941全文件0；374个UI项default全在vals/无重复/空项/最长值42,2956,3005；新3个key确在fbneo_libretro.so字符串中（旧fbneo-dipswitch-1941无）；zh新翻译齐全。AIS `.203`实测：打开FBneo核心设置显示`19项`无1941；旧`fbneo.conf`31行→**19行**自动清1941且`mode=UNIBIOS`保留；NeoGeo模式显示Universe BIOS→Enter→→DIPSWITCH（按DIP开关）→←UNIBIOS；其它用户设置保留；清场Home、无z4run、dropin0/mount0、fan manual100/RGBoff60；临时文件清。**动态per-game DIP（1941金币/难度、mslug2 BIOS/Unibios_mode等）静态清单仍不显示**（RA按当前ROM动态给；若以后要做需另设计按ROM读取）。NGP `.156`离线未部署/未验证全部改动；v0.4.1 tag/资产未动；未bump/tag/Release。
 
-### 未发布（v0.4.1 之后，2026-12-27）— 核心设置多词多选项“改了就回不去”修复（完整值表 US 分隔 + Copt64 + 非法值归一化）
+### v0.4.2 内容明细（2026-12-27）— 核心设置多词多选项“改了就回不去”修复（完整值表 US 分隔 + Copt64 + 非法值归一化）
 
 - **现象/根因**：模拟器→核心设置，多词多选值（FBNeo 采样插值 `4-point 3rd order`、GB 内置调色板 `GB - DMG` 等）改后回不去。旧 `apps/emulators/conf/coreopts.txt` 把多词值按空格/逗号拆 token（`4-point,3rd,order`/`GB,-,DMG`），`coreopts_step` raw cur 匹配不到→回第0项；旧9段385项中31默认不在旧vals、52项值列表不全。`Copt.def/cur[32]`又截断完整值（最长42，如`PixelShift 28 - GB Washed Yellow Backlight`）；AIS旧token脏值`fbneo...Difficulty=(Easiest)`、`gb...internal_palette=GB`无回退。非翻译回写。
 - **数据修复**：独立aarch64 dumper只dlopen core/set_environment/init（FBNeo另load_game 1941.zip）从设备core重导9段：fbneo30/fc44/gb32/gbc32/gba17/md62/n64 65/psx60/sfc43；key集合/顺序/条数与旧表一致；**`\x1f`(ASCII US)分隔完整值**（值本身可含逗号，如`TWB64 272 - Gold, Silver, and Bronze`），旧逗号格式仍兼容读；特例md `genesis_plus_gx_overclock`默认`100%`→`100`（core值表只有100..500）；rpgmk314项原样未动。新 `apps/emulators/conf/coreopts.txt` md5 **60546a0e7bad032615cd254b26a0fdc4/463,191B**（旧42062a42…/463,219B，备份copt-fix-20261227/coreopts.txt.old）；`apps/` ignored，需下次发行重新pack apps（当前未打包/未发新版）。
