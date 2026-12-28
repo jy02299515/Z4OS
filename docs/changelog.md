@@ -1209,6 +1209,14 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+## v0.4.3（2026-12-29）— 游戏页排序：机种优先 + 组内拼音/字母/数字首字母顺序
+
+- **用户反馈/要求**：“游戏页面排序方式是什么，看着像首字母但顺序不对”；明确要求“**优先按机种顺序，然后每个机种里面游戏按首字母排序**”。
+- **根因**：`cmp_games` 已机种优先(`sys_rank`)但组内 `strcmp(name)` 是 UTF-8/Unicode 码位序（AIS FC 实测：三国志→三目童子→中东战争→人间兵器→兔宝宝…不是拼音）；英文大小写/符号不直观；`qsort` 在 Ports 扫描之前，Ports 按目录顺序追加、组内无序。
+- **修复**（新增 `frontend/include/game_sort.h`、`frontend/src/game_sort.c`、`frontend/tests/unit/test_game_sort.c`；改 `frontend/src/apps_scan.c`、`frontend/Makefile`）：`game_name_cmp` 排序键——数字 0-9 在前、英文 A-Z 忽略大小写、中文用既有 `PY_INIT` 拼音首字母；同首字母按整名首字母序列细分（如 超级魂斗罗 `cjhdl` < 超级马里奥兄弟 `cjmlaxd`）；标点/★/《》跳过；表外汉字/假名排字母后；最后忽略大小写全名/原全名兜底。`cmp_games` 机种优先不变（`SYS[]`/左侧机种栏顺序 DC→FC→GB→…→Ports）；`qsort` 移到 Ports 扫描之后；Makefile 注册 `test_game_sort` 单测。
+- **验证**：clean rebuild 后 host/cross/dev-z4run 全 0 warning；`make test`/`SAN=1` PASS（含 ALL GAME SORT TESTS PASSED）；strings UI `0.4.2=0/0.4.3=4`、host `0.4.3=5`。**最终 UI `d3c6bd2f49f25c09e802785772083150`/528,016B**（host `df89ef61…`/2,168,216B；z4run/z4watch/osd 不变）。apps：UI d3c6bd2f、ui.en-US `0f92ce88…`/267、about.en-US `a8c47c8d…`、legal about `6fa09998…`；coreopts/zh/pool/allowlist 未动。**三台部署并核验** About `Z4OS 0.4.3`/System Info `Z4OS ver0.4.3 / z4os-shell 0.4.3 (515.6KB)`/设置 `Z4OS 0.4.3`、均 Home、dropin0、无残留进程。AIS（281 games、ROM 卡已挂载）排序实拍 `v043-verify/AIS/v043-sort-top.png`：斑鸠→鸦-Karous(DC)→爱的小屋→阿拉丁→兵蜂→冰山登山者→超惑星战记→超级魂斗罗(FC)，FC 尾部 杀戮战场→三目童子→…→淘金者2；与预览版 9390aca3 一致。NGP/XF 库为 0、排序仅在 AIS 视觉验证（同一代码/单测通过）。OSD：PPSSPP AIS 36%/NGP 42%/XF 42%（音量恢复 35/40/40）；AIS FBNeo 19 项/UNIBIOS 保留。
+- **发版**：用户确认发 **v0.4.3**；系统 rootfs/镜像 v105 不变（inputnorm `0e934366`，系统侧确认不出 v106，v0.4.2 handoff 继续有效），仅前端/UI 与 apps 变更。apps **`z4os-apps-v0.4.3.tar.zst` 422,208,335B/4040 成员/SHA-256 `a6c62bcbf1da80e0806cd3f3979596fedf9415b46e53b5445f6fa5981c671b2f`**；镜像沿用 `z4os-20261229-v105.img.zst`（304,381,647B/SHA `c547b246…`）。随 v0.4.3 tag/Release 发布。
+
 ## v0.4.2（2026-12-29）— 核心设置修复与标准化、启动焦点、inputnorm回零、OSD sway、新封面池
 
 - **核心设置（前端+apps数据）**：修复多词多选值被逗号拆碎/cur32截断/旧非法token卡死（US完整值表+Copt64+非法值回退）；FBNeo核心设置按RA标准化19项（17通用+NeoGeo Mode/Memcard Mode），移除全部1941动态DIP并自动清理旧覆盖，保留用户UNIBIOS；coreopts32f195bf/462488B、zhcb902bc8/16204B。

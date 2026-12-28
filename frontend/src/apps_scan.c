@@ -1,6 +1,7 @@
 /* apps_scan —— 拆分自 z4os-shell 单文件 */
 #include "z4os.h"
 #include "cover_index.h"
+#include "game_sort.h"
 
 void soft_add(const char *label, const char *sub, const char *script,
                      const char *needs)
@@ -309,7 +310,9 @@ int cmp_games(const void *a, const void *b)
     const Game *x = (const Game *)a, *y = (const Game *)b;
     int rx = sys_rank(x->sys), ry = sys_rank(y->sys);
     if (rx != ry) return rx - ry;
-    return strcmp(x->name, y->name);
+    /* 机种内按“首字母”：中文拼音首字母/英文忽略大小写/数字在前（见 game_sort.c）。
+     * 旧实现是 strcmp(name) 字节序：中文按 Unicode 码位排，看起来像首字母但不是拼音。 */
+    return game_name_cmp(x->name, y->name);
 }
 
 /* 目录名 → 我们的系统名（ROMSYS）。兼容 ROCKNIX / EmuELEC / Batocera 的命名。
@@ -384,7 +387,6 @@ void scan_library(void)
         gamelist_auto_add(sysdir, gl, _g_before, z4s_lib->ngames);
     }
     closedir(d);
-    qsort(z4s_lib->games, z4s_lib->ngames, sizeof(Game), cmp_games);
         /* Ports：/media/roms/ports 下的移植游戏（排除 PM 自身与 OldBits 启动器） */
     {
         static const char *skip[] = { "PortMaster", "OldBitsHub", "autoinstall", NULL };
@@ -393,6 +395,9 @@ void scan_library(void)
         if (z4s_lib->ngames > before)
             fprintf(stderr, "z4os-shell: %d 个 ports\n", z4s_lib->ngames - before);
     }
+    /* 排序放在 Ports 扫描之后：Ports 也要按机种顺序（最后）并在组内按首字母排，
+     * 旧实现 qsort 在 ports 之前，ports 只是按目录扫描顺序追加在末尾（组内无序）。 */
+    qsort(z4s_lib->games, z4s_lib->ngames, sizeof(Game), cmp_games);
     if (getenv("Z4OS_SYSDBG")) {
         for (int i = 1; i < NSYS; i++) {
             int n = 0;
