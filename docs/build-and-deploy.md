@@ -97,3 +97,15 @@ sh tools/gate.sh baseline out
 | 游戏页空白 / 机种缺失 | 检查 `/run/z4os/platform.json` 的 `rom_mounted`、`rom_layout`；或 `Z4OS_ROM_ROOT` 是否指对 |
 | 截图是旧画面 | 上次前端未正常退出；确认 `systemctl stop` 后再截 |
 | 中文显示成方块 | 系统缺 `wqy-zenhei.ttc`，或 `frontend/assets/fonts/SourceHanSansLite.ttf` 未随包部署 |
+
+## 9. 完整镜像（Release 主推）
+
+自 v0.4.5 之后的版本，Release 主推 **4 分区完整镜像**（boot/system/apps/data，apps 预装进 p3），用户刷一个文件即可，不再需要分开刷系统镜像与解压 apps。首个完整镜像 `z4os-20261231-v105-v0.4.5-full.img.zst`（728,987,413B，SHA-256 `2b826d6d…`）已随 v0.4.5 Release 附加（同时保留原 6 个分包资产）。
+
+要点：
+- 以已验证的系统基础镜像为底，**不要重跑 sgdisk**（`root=PARTUUID=614e0000-0000`；GPT/PARTUUID 保持不变），p1/p2/p4 逐字节保持。
+- 仅替换 p3（当前几何 1,792MiB、label `Z4OS-APPS`、`seek=1292`）：30-image.sh 模板树 + apps 载荷解到树根（root:root、权限/符号链接保留）。
+- 校验：pre-p3/post-p3 SHA 对基础镜像、p3 md5 == apps.img、`e2fsck -fn`、`dumpe2fs -h`、`sgdisk -v/-p`、debugfs 关键文件 md5（UI/z4run/z4os-osd/catalog/wii run.sh/三配置/ngc.conf…）、zst round-trip SHA。
+- 打包：`dd if=<raw> iflag=direct bs=4M | zstd -T1 -12 -o <raw>.zst`（低内存单线程，规避 WSL 重 IO 重启）；产出 `.zst` + `.sha256` + `.manifest.txt` + `full-v<ver>-刷写说明.txt` 一并上传 Release（<2GiB 单文件限制；完整镜像约 0.7GiB）。
+- 注意 WSL 重 IO 会重启：`mke2fs -d` 大树、loop 写大文件、`cp` 3.7G、`zstd -T0` 整文件都可能触发；用空 mkfs + loop 拷入 apps.img、现有 raw 上 `dd seek=1292` 注入、流式压缩/校验。细节见 `tools/release/README.md`。
+
