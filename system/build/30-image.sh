@@ -4,6 +4,8 @@
 # 用法:
 #   ./30-image.sh out/z4os-tf.img 4096    # 生成 4096MiB 镜像文件
 #   sudo ./30-image.sh /dev/sdX           # 写实体卡（危险，会抹整盘）
+#   APPS_PAYLOAD=/path/z4os-apps-<ver>.tar.zst ./30-image.sh out/z4os-full.img 4096
+#                                           # 可选：预装 apps 到 p3（默认未设=原模板）
 #
 # 布局（方案 §5）:
 #   64 扇区    idbloader
@@ -52,7 +54,7 @@ sgdisk -n 4:0:0                      -t 4:8300 -c 4:data   "$DEV" >/dev/null
 
 # ── 2. boot 分区（FAT32 镜像 + mcopy）──────────────────────
 echo "==> 构建 FAT32 boot 镜像"
-WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
+WORK=$(mktemp -d); trap 'umount "$WORK/appsmnt" 2>/dev/null || true; rm -rf "$WORK"' EXIT
 BOOTIMG="$WORK/boot.img"
 truncate -s "${BOOT_MB}MiB" "$BOOTIMG"
 mkfs.vfat -F 32 -n BOOT -i 5a4f5331 "$BOOTIMG" >/dev/null
@@ -124,7 +126,24 @@ Vulkan（需要合成器，期望最后一行 RESULT: OK）：
   systemctl start z4os-frontend
 EOT
 
-mke2fs -q -t ext4 -L Z4OS-APPS -m 1 -d "$ATREE" "$APPSIMG"
+# ── 3b. 可选：把 apps 载荷预装进 p3（APPS_PAYLOAD=/path/z4os-apps-<ver>.tar.zst）──
+#   默认未设 → 与原行为一致（apps 分区只放模板树）。
+#   设了 → 把 tar.zst 顶层 apps/ 剥掉解到 ATREE 根（覆盖同名 README/selftest 等）。
+#   WSL 注意：对大树用 mke2fs -d 会触发 WSL 重启 → payload 路径改为「空 mkfs + loop 拷入」。
+if [ -n "${APPS_PAYLOAD:-}" ]; then
+  [ -f "$APPS_PAYLOAD" ] || { echo "!! APPS_PAYLOAD 不存在: $APPS_PAYLOAD" >&2; exit 1; }
+  echo "==> 预装 apps payload: $APPS_PAYLOAD"
+  zstd -dc "$APPS_PAYLOAD" | tar -x -C "$ATREE" --strip-components=1 --numeric-owner
+  mke2fs -q -F -t ext4 -L Z4OS-APPS -m 1 "$APPSIMG"
+  APPSMNT="$WORK/appsmnt"; mkdir -p "$APPSMNT"
+  mount -o loop "$APPSIMG" "$APPSMNT"
+  cp -a "$ATREE"/. "$APPSMNT"/
+  sync
+  umount "$APPSMNT"
+  e2fsck -fn "$APPSIMG" >/dev/null 2>&1 || { echo "!! apps.img e2fsck 失败" >&2; exit 1; }
+else
+  mke2fs -q -t ext4 -L Z4OS-APPS -m 1 -d "$ATREE" "$APPSIMG"
+fi
 
 # ── 3. data 分区（ext4 镜像，不挂载）───────────────────────
 echo "==> 构建 ext4 data 镜像（${DATA_MB}MiB / ${DATA_SEC} 扇区）"

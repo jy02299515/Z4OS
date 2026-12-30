@@ -109,3 +109,10 @@ sh tools/gate.sh baseline out
 - 打包：`dd if=<raw> iflag=direct bs=4M | zstd -T1 -12 -o <raw>.zst`（低内存单线程，规避 WSL 重 IO 重启）；产出 `.zst` + `.sha256` + `.manifest.txt` + 刷写说明一并上传 Release（说明的 Release 资产名用 ASCII：`full-v<ver>-flashing-guide.txt`，gh 会把中文文件名滤成 `-.txt`；<2GiB 单文件限制；完整镜像约 0.7GiB）。
 - 注意 WSL 重 IO 会重启：`mke2fs -d` 大树、loop 写大文件、`cp` 3.7G、`zstd -T0` 整文件都可能触发；用空 mkfs + loop 拷入 apps.img、现有 raw 上 `dd seek=1292` 注入、流式压缩/校验。细节见 `tools/release/README.md`。
 
+### 9.1 可复现：`APPS_PAYLOAD`（30-image.sh 可选，默认未设）
+
+- `system/build/30-image.sh` 支持环境变量 **`APPS_PAYLOAD=<z4os-apps-*.tar.zst>`**（默认未设 → apps 分区仍只有 30-image 模板树，行为同旧）。
+- 设了后：`zstd -dc "$APPS_PAYLOAD" | tar -x -C "$ATREE" --strip-components=1 --numeric-owner`（载荷顶层 `apps/` 剥层，覆盖同名模板文件）→ `mke2fs -F -t ext4 -L Z4OS-APPS -m 1 apps.img`（**空 fs**）→ `mount -o loop` → `cp -a ATREE/. mnt/` → sync → umount → `e2fsck -fn`。**不再对大 ATREE 跑 `mke2fs -d`**（WSL 会重启）。需 root（sudo）运行。
+- 例：`APPS_PAYLOAD=out/artifacts/z4os-apps-v0.4.5.tar.zst sudo -E bash system/build/30-image.sh out/z4os-full.img 4096`
+- v0.4.5 首个完整镜像仍是用「已验证 v105 raw 为底 + dd 注入 p3（seek=1292）」合成（不动 GPT/PARTUUID）；`APPS_PAYLOAD` 是下次从零构建全镜像的可复现入口。构建后仍走 §9 校验清单。
+- ⚠ 验证状态（2026-12-31）：钩子仅通过 `bash -n` 静态检查，**尚未用真实 payload 端到端干跑**（本机 WSL 重 IO 会重启）；下一版发布前需干跑一次并按 §9 校验清单核验后，才作为正式发布构建入口。在此之前发布以「已验证系统 raw + dd 注入 p3」为准（v0.4.5 即如此）。
