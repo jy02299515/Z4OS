@@ -46,6 +46,7 @@ const char *sys_label(const char *sys)
         {"dc","DC"},{"psx","PS1"},{"n64","N64"},{"sfc","SFC"},{"md","MD"},
         {"gb","GB"},{"gba","GBA"},{"gbc","GBC"},{"saturn","Saturn"},
         {"fc","FC"},{"3ds","3DS"},{"fbneo","街机"},{"rpgmk","RPGMK"},{"wolf","WOLF"},
+        {"wii","WII"},{"ngc","NGC"},
     };
     for (unsigned i = 0; i < sizeof(sm)/sizeof(sm[0]); i++)
         if (!strcasecmp(sys, sm[i].k)) return sm[i].v;

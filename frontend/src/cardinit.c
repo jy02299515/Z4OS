@@ -18,16 +18,16 @@
 #define CI_HELP_DEFAULT "/apps/assets/help/dirs.txt"
 #define CI_CREATED_MAX 48   /* created[] 容量；模板增长时由下方 _Static_assert 在编译期拦住 */
 
-/* 前端 ROMSYS（app.c）里的 22 个机种目录；PortMaster 的 port 不在这里（走 ports/） */
+/* 前端 ROMSYS（app.c）里的 23 个机种目录（含 NGC）；PortMaster 的 port 不在这里（走 ports/） */
 static const char *const CI_ROMSYSTEMS[] = {
-    "dc", "fc", "gb", "gba", "gbc", "md", "n64", "nds", "3ds", "psx", "ps2",
-    "psp", "sfc", "saturn", "wii", "fbneo", "flash", "rpgmk", "ons", "krkr",
-    "renpy", "wolf"
+    "psp", "psx", "ps2", "fc", "sfc", "gb", "gbc", "gba", "nds", "3ds", "n64",
+    "ngc", "wii", "md", "saturn", "dc", "fbneo", "flash", "rpgmk", "ons",
+    "krkr", "renpy", "wolf"
 };
 static const char *const CI_ROOTDIRS[] = { "ROM", "BIOS", "SAVES", "STATES", "MEDIA", "APPS", "ports" };
 static const char *const CI_PMLIBS[] = { "libs", "libs.aarch64", "libs.armhf", "libs.x86_64" };
 
-/* 模板实际会新建的目录总数：根 7 + ROM 机种 22 + ports/autoinstall 1 + portmaster-libs 1 + libs 4。
+/* 模板实际会新建的目录总数：根 7 + ROM 机种 23 + ports/autoinstall 1 + portmaster-libs 1 + libs 4。
  * 若以后加模板而超过 created[] 容量，这里直接编译失败（避免回滚静默漏记）。 */
 _Static_assert((sizeof(CI_ROOTDIRS) / sizeof(CI_ROOTDIRS[0])) + (sizeof(CI_ROMSYSTEMS) / sizeof(CI_ROMSYSTEMS[0])) + 1 + 1 + (sizeof(CI_PMLIBS) / sizeof(CI_PMLIBS[0])) <= CI_CREATED_MAX,
                "cardinit template dirs exceed CI_CREATED_MAX");

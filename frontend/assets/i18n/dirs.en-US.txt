@@ -2,9 +2,10 @@ TF Card Folders (on the device, /media/roms/ is the TF card root)
 
 Game ROMs
   /media/roms/ROM/<system>/
-  Systems: dc fc gb gba gbc md n64 nds 3ds psx ps2 psp sfc
-           saturn wii fbneo flash rpgmk ons krkr renpy wolf
-  Examples: ROM/gba/  ROM/psp/  ROM/renpy/
+  Systems: psp psx ps2 fc sfc gb gbc gba nds 3ds n64 ngc
+           wii md saturn dc fbneo flash rpgmk ons krkr renpy wolf
+  NGC uses ROM/ngc/; Wii uses ROM/wii/ (both use Dolphin)
+  Examples: ROM/gba/  ROM/psp/  ROM/renpy/  ROM/ngc/
 
 Game Covers
   /media/roms/ROM/<system>/media/

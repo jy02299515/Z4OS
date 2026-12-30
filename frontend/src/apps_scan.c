@@ -331,6 +331,7 @@ const char *canon_sys(const char *name)
         { "saturn", "saturn" },
         { "gb", "gb" }, { "gbc", "gbc" }, { "gba", "gba" },
         { "n64", "n64" }, { "nds", "nds" }, { "3ds", "3ds" },
+        { "ngc", "ngc" }, { "gamecube", "ngc" }, { "gc", "ngc" },
         { "psx", "psx" }, { "ps2", "ps2" }, { "psp", "psp" },
         { "flash", "flash" },
         { "rpgmk", "rpgmk" }, { "ons", "ons" }, { "krkr", "krkr" }, { "renpy", "renpy" }, { "wolf", "wolf" },

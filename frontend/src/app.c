@@ -1,5 +1,5 @@
 /*
- * z4os-shell v0.4.4 — 前端骨架
+ * z4os-shell v0.4.5 — 前端骨架
  *
  * 契约要点（docs/平台接口约定.md v2）:
  *   - 读 /run/z4os/platform.json
@@ -44,8 +44,10 @@ static int autolaunch_idx = -1;
 static char autolaunch_sys[32];
 static Uint32 autolaunch_at;
 const char *TABS[] = { "首页", "游戏", "软件", "模拟器", "其他" };
-const char *SYS[]  = { "全部", "DC", "FC", "GB", "GBA", "GBC", "MD", "N64", "NDS", "3DS", "PS1", "PS2", "PSP", "SFC", "SS", "WII", "街机", "Flash", "RPGMK", "ONS", "KRKR", "RENPY", "WOLF", "Ports" };
-const char *ROMSYS[] = { "", "dc", "fc", "gb", "gba", "gbc", "md", "n64", "nds", "3ds", "psx", "ps2", "psp", "sfc", "saturn", "wii", "fbneo", "flash", "rpgmk", "ons", "krkr", "renpy", "wolf", "port" };
+const char *SYS[]  = { "全部", "PSP", "PS1", "PS2", "FC", "SFC", "GB", "GBC", "GBA", "NDS", "3DS", "N64", "NGC", "WII", "MD", "SS", "DC", "街机", "Flash", "RPGMK", "ONS", "KRKR", "RENPY", "WOLF", "Ports" };
+const char *ROMSYS[] = { "", "psp", "psx", "ps2", "fc", "sfc", "gb", "gbc", "gba", "nds", "3ds", "n64", "ngc", "wii", "md", "saturn", "dc", "fbneo", "flash", "rpgmk", "ons", "krkr", "renpy", "wolf", "port" };
+_Static_assert(sizeof(SYS) / sizeof(SYS[0]) == NSYS, "SYS[] must match NSYS");
+_Static_assert(sizeof(ROMSYS) / sizeof(ROMSYS[0]) == NSYS, "ROMSYS[] must match NSYS");
 const EmuEnt EMUS[] = {
     { "PPSSPP",      "PSP",  "/apps/emulators/psp/run.sh",  "wayland" },
     { "ARMSX2",      "PS2",  "/apps/emulators/ps2/run.sh",  "wayland" },

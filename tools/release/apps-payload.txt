@@ -137,6 +137,7 @@ apps/emulators/conf/mkxp.conf
 apps/emulators/conf/n64.conf
 apps/emulators/conf/nds.conf
 apps/emulators/conf/nds.conf.drastic_bak_1655
+apps/emulators/conf/ngc.conf
 apps/emulators/conf/ons.conf
 apps/emulators/conf/ps2.conf
 apps/emulators/conf/psp.conf
@@ -3885,8 +3886,9 @@ apps/emulators/saturn-ymir/run.sh
 apps/emulators/sfc/run.sh
 apps/emulators/snes/run.sh
 apps/emulators/splash.png
-apps/emulators/wii/bin/control-gen
-apps/emulators/wii/bin/gptokeyb
+apps/emulators/wii/config/GCPadNew.ini
+apps/emulators/wii/config/GFX.ini
+apps/emulators/wii/config/WiimoteNew.ini
 apps/emulators/wii/dolphin-emu-nogui
 apps/emulators/wii/lib/libGLX.so.0
 apps/emulators/wii/lib/libGLdispatch.so.0
@@ -3911,7 +3913,6 @@ apps/emulators/wii/lib/libvorbis.so.0
 apps/emulators/wii/lib/libvorbisenc.so.2
 apps/emulators/wii/lib/libzstd.so.1
 apps/emulators/wii/run.sh
-apps/emulators/wii/run.sh.z4os.bak
 apps/emulators/wolf/game-kbd.gptk
 apps/emulators/wolf/game.gptk
 apps/emulators/wolf/pkg/host.js

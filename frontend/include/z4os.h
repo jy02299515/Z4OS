@@ -45,7 +45,7 @@
 #define WIFI_MAX 24
 #define MAX_GAMES 65536
 #define NTABS 5
-#define NSYS 24   /* SYS[] 元素数（字面量，供跨文件使用） */
+#define NSYS 25   /* SYS[] 元素数（字面量，供跨文件使用；2026-12-30 加 NGC） */
 #define NCPU_MODE 3   /* 0=默认1.8 1=高频2.0 2=超频2.2（2 仅 cpu.oc_available 时可用） */
 #define NSTANDBY 5
 #define MAX_COPT     512

@@ -1209,6 +1209,15 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+## v0.4.5（2026-12-31）— 机种栏重排 + NGC 独立机种/目录 + Wii/GC Dolphin 直读/统一横握/4:3/VISkip 配置自动 seed
+
+- **用户要求**：J2ME 先不做；先重排机种；NGC 与 WII 分开两个目录；Wii/GC 用自己的虚拟手柄直读（不用 gptokeyb）；统一横握；4:3 画幅；开启并固化跳帧（Dolphin 仅 VISkip，用户确认接受 VISkip 自动跳帧）；先真实 GC 游戏验证再发布。
+- **机种重排/NGC**（tracked 9 文件 +31/-18）：`frontend/include/z4os.h` NSYS 24→25；`frontend/src/app.c` SYS/ROMSYS 新顺序（**全部→PSP→PS1→PS2→FC→SFC→GB→GBC→GBA→NDS→3DS→N64→NGC→WII→MD→SS→DC→街机→Flash→RPGMK→ONS→KRKR→RENPY→WOLF→Ports**）+ 两条 `_Static_assert`；`library.c` SYSC 25；`apps_scan.c` `ngc/`+`gamecube`/`gc` 别名；`cardinit.c` CI_ROMSYSTEMS 23 目录；`ui_emu.c` sys_label NGC/WII；`ui_dirs.c` 内置回退；`frontend/assets/i18n/dirs.en-US.txt`；`tools/release/apps-payload.txt`（**4041 项**：+`apps/emulators/conf/ngc.conf`、+3 `wii/config` ini，−`wii/bin/control-gen`/`wii/bin/gptokeyb`/`wii/run.sh.z4os.bak`）。
+- **Wii/GC Dolphin 配置（apps）**：`apps/emulators/wii/run.sh` **4,702B `2a5c321ebec7624318f4745a98cfb6ae`**（gptokeyb 启动块/GPTO_*/SDL_GAMECONTROLLERCONFIG_FILE/cleanup 删除，仅清理旧残留 gptokeyb；每次启动从 `apps/emulators/wii/config/` seed 三配置；按 platform.json screen 自适应 **4:3→AspectRatio=2 / 宽屏→0**；**NGC 路径 `ngc/|gamecube/|gc/` → Dolphin.ini `[Core] SIDevice0=6`（GCPad1），Wii→0**；存档软链保留）；`wii/config/WiimoteNew.ini` **531B `f4237aa5…`**（`Options/Sideways Wiimote=True`、`Device=evdev/0/retrogame_joypad`、反引号控件名：A=`Button 1`、B=`Button 0`、1=`Button 3`、2=`Button 2`、−=`Button 8`、+=`Button 9`、Home=`Button 10`、Shake=`Button 4`、D-pad=`Button 13–16`|`Axis 1/0`、IR=`Axis 3/2`）；`GFX.ini` **63B `7b23949387f650a29a29d5f6e3135e75`**（`AspectRatio=2`/`Crop=False`/`[Hacks] VISkip=True`）；`GCPadNew.ini` **970B `666aeebaad28ef7b16f11c4ed9ba1bc2`**（GC：A=Button1、B=0、X=3、Y=2、Z=7、Start=9、Hotkey=8、D-pad=13–16、Main=Axis1/0、C-Stick=Axis3/2、L/R=4/5、L/R-Analog=4/5、Triforce Coin=10/Service=6；无扳机轴/FF/Rumble）。
+- **根因与更正**：Dolphin 本构建仅 evdev 输入后端（无 SDL）→ `SDL/0/...` 无效；控件名含空格需反引号 `` `Button 1` ``；正确设备名 **`retrogame_joypad`**（retro+game；此前误写 `retorgame_joypad` 为拼写错误）；最终 Dolphin evdev 直读 `retrogame_joypad` + 自带映射 + Sideways 成立，gptokeyb 移除；之前“保留 gptokeyb/不能直读”结论作废。标题闪烁随直读+统一横握+4:3 消失，与 VISkip 无关（用户 A/B：开 VISkip 不闪且更流畅，保留 VISkip=True）。
+- **验证**：前端 clean rebuild（bump 后由前端补 UI 0.4.5 hash/数据）；AIS `.203`：机种顺序/PSP 最前、NGC/WII 独立入口、`gamecube/` 别名 `[sys] NGC 1`；Wii 卡比全键用户确认通过（gptokeyb 消除、CI 仅 evdev/0/retrogame_joypad、标题不闪、4:3 铺满、VISkip 更流畅）；SELECT+START 正常回 Home（此前“重进”为 autolaunch 测试残留 env，删 dropin 后还须 restart z4os-frontend）；`/data/dolphin-home` 三配置 seed 重建通过；真实 NGC《塞尔达传说 黄昏公主》ISO（1,053,171,712B）从 UI 启动：SIDevice0=6、GCPadNew 被读，用户按 A 进 Choose a Quest Log 并确认按键没问题；慢但可玩（2016MHz performance、55.5°C、714MB、load2.1、无 OOM/拷贝；用户接受，不做 GFX 加速试验）；《最终幻想 水晶防线R2》统一横握可玩（用户“已经在玩了，没问题”）；Wii/GC 配置 payload 4041，废弃 wii gptokeyb/control-gen/旧备份物理删除。
+- **发版**：用户确认发 v0.4.5；系统镜像沿用 v105（无系统改动）；仅前端/apps 更新；NGP/XF 发布时离线仍 v0.4.3，上线后先补 v0.4.4 再本批。最终 UI/apps 数据待补。
+
 ## v0.4.4（2026-12-30）— 多碟游戏启动 4s 大字提示 + SELECT+R1/L1 弹换盘列表选盘
 
 - **用户要求**：自动检测无法覆盖全部游戏，保留手动换盘；先要求“启动多碟游戏时弹 ~2s 的框显示换盘快捷键”，随后因 FF8/FF7 等反向换盘（从 Disc 2/3/4 开新游戏要被要求插 Disc 1）改为“**快捷键弹列表选盘**”，并要求启动 OSD 字体加大、时间延长到 4s。
