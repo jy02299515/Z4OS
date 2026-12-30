@@ -65,8 +65,9 @@ Build outline (verified with v105 + apps v0.4.5):
   (low memory, single thread; avoids WSL heavy-IO restarts) and verify the
   round-trip SHA-256. Generate `<raw>.zst.sha256` and
   `<raw>.zst.manifest.txt` (`kind=complete-4part-test-image`).
-- Ship `*.img.zst`, `*.img.zst.sha256`, `*.img.zst.manifest.txt` and
-  `full-v<version>-刷写说明.txt` in the GitHub Release. The 2 GiB per-file
+- Ship `*.img.zst`, `*.img.zst.sha256`, `*.img.zst.manifest.txt` and an
+  ASCII-named flashing guide (`full-v<version>-flashing-guide.txt`; gh filters
+  non-ASCII asset names) in the GitHub Release. The 2 GiB per-file
   limit applies to the compressed file (~0.7 GiB here). Mention that the
   default DTB is Pocket AIS and NGP45H/XF55H need boot `dtbselect`, and that
   the image contains no ROM/BIOS/commercial covers.
