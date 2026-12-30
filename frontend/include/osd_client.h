@@ -5,6 +5,8 @@
  * 单实例；监听 /run/z4os/osd.sock；自动监听 /data/config/volume；亮度 OSD 自动关联暂移除、bright 仅手动，并跨 sway 会话重连）。
  * 命令（一行一条，Unix SOCK_STREAM）：
  *   toast <save_ok|load_ok|no_state|save_fail|load_fail>   z4run 即时存档/读档反馈
+ *   hint disc                                               多碟游戏启动提示（4s，换盘快捷键）
+ *   discmenu <sel> <cur> <label1>\t<label2>...              换盘列表（z4run 控制；discmenu close 关闭）
  *   vol <0-100> | bright <0-100>                            显式显示（vol 平时看文件即可；bright 仅手动调用）
  *
  * 本头文件只含 static inline：z4os-ui / z4run / z4watch / z4os-osd 共用，避免重复实现。

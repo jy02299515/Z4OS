@@ -9,6 +9,9 @@
  *     与 `--send "bright 70"` / `--render-png --kind bright` 手动调用，需要时再启用关联。
  *   - 接受 IPC 命令（一行一条）：
  *       toast save_ok|load_ok|no_state|save_fail|load_fail   z4run 即时存档/读档反馈（1.5s）
+ *       hint disc                                           多碟游戏启动提示（4s：SELECT+R1 打开换盘列表）
+ *       discmenu <sel> <cur> <label1>\t<label2>...          换盘列表弹窗（z4run 控制；A 确认/B 取消由 z4run 处理）
+ *       discmenu close                                      关闭换盘列表
  *       vol <0-100> | bright <0-100>                        显式显示（vol 平时看文件即可；bright 仅手动）
  *   - 全屏透明 overlay layer（anchors 4 边、exclusive_zone 0），空 input region +
  *     keyboard_interactivity=0 → 不抢焦点、不挡手柄/触摸/鼠标；output=NULL。
@@ -56,6 +59,15 @@
 #define TOAST_MARGIN_TOP_DIV 14      /* 与旧 z4run toast 位置一致：oh/14 */
 #define VOL_MS 2000
 #define TOAST_MS 1500
+#define HINT_W 720
+#define HINT_H 128
+#define HINT_RADIUS 24
+#define DISC_HINT_MS 4000
+#define MENU_W 620
+#define MENU_ROW 44
+#define MENU_TITLE 48
+#define MENU_FOOT 40
+#define MENU_MAX 8
 #define POLL_MS 100
 #define VOL_CFG "/data/config/volume"
 
@@ -87,6 +99,9 @@ static int show_kind, show_value;
 static long long show_until;
 static char toast_name[32];
 static long long toast_until;
+static long long hint_until;
+static int dm_open, dm_sel, dm_cur, dm_n;
+static char dm_labels[MENU_MAX][96];
 static int last_vol = -1;
 static long long next_wl_try;
 static const char *g_prog = "z4os-osd";
@@ -274,6 +289,45 @@ static void draw_toast(cairo_t *cr, double x, double y, const char *text)
     draw_text(cr, text, x + TOAST_W / 2.0, y + TOAST_H / 2.0, 20.0, 1, NULL, NULL);
 }
 
+/* 多碟游戏启动提示 720×128：标题 26px + 换盘快捷键 22px（2026-12-30 用户要求加大、4s） */
+static void draw_disc_hint(cairo_t *cr, double x, double y)
+{
+    draw_panel(cr, x, y, HINT_W, HINT_H, HINT_RADIUS);
+    draw_text(cr, osd_en() ? "Multi-disc game" : "多碟游戏",
+              x + 32.0, y + 24.0, 26.0, 0, NULL, NULL);
+    draw_text(cr, osd_en() ? "SELECT + R1  Open disc menu" : "SELECT + R1  打开换盘列表",
+              x + 32.0, y + 68.0, 22.0, 0, NULL, NULL);
+}
+
+/* 换盘列表弹窗（居中选择列表：当前盘标记 + 选中高亮 + 操作提示） */
+static void draw_disc_menu(cairo_t *cr)
+{
+    if (!dm_open || dm_n <= 0) return;
+    int w = MENU_W;
+    int h = MENU_TITLE + dm_n * MENU_ROW + MENU_FOOT + 14;
+    double x = (buf_w - w) / 2.0;
+    double y = (buf_h - h) / 2.0;
+    draw_panel(cr, x, y, w, h, 20.0);
+    draw_text(cr, osd_en() ? "Swap Disc" : "切换光盘", x + 28.0, y + 22.0, 20.0, 0, NULL, NULL);
+    for (int i = 0; i < dm_n; i++) {
+        double ry = y + MENU_TITLE + i * MENU_ROW;
+        if (i == dm_sel) {
+            rrect(cr, x + 14.0, ry - 2.0, w - 28.0, MENU_ROW - 6.0, 12.0);
+            set_hex(cr, COL_CARD2, 1.0);
+            cairo_fill(cr);
+            rrect(cr, x + 14.0, ry + 4.0, 4.0, MENU_ROW - 18.0, 2.0);
+            set_hex(cr, COL_ACC, 1.0);
+            cairo_fill(cr);
+        }
+        char label[160];
+        snprintf(label, sizeof(label), "%.90s%s", dm_labels[i],
+                 (i == dm_cur) ? (osd_en() ? "  · Current" : "  · 当前") : "");
+        draw_text(cr, label, x + 34.0, ry + 10.0, 17.0, 0, NULL, NULL);
+    }
+    draw_text(cr, osd_en() ? "↑↓ Select    A Confirm    B Cancel" : "↑↓ 选择    A 确认    B 取消",
+              x + 28.0, y + h - 32.0, 15.0, 0, NULL, NULL);
+}
+
 static void draw_and_commit(void)
 {
     if (!display || !configured || !buffer || !shm_data) return;
@@ -292,6 +346,10 @@ static void draw_and_commit(void)
         const char *t = toast_text(toast_name);
         if (t) draw_toast(cr, (buf_w - TOAST_W) / 2.0, buf_h / TOAST_MARGIN_TOP_DIV, t);
     }
+    if (hint_until && now < hint_until) {
+        draw_disc_hint(cr, (buf_w - HINT_W) / 2.0, buf_h / TOAST_MARGIN_TOP_DIV);
+    }
+    if (dm_open) draw_disc_menu(cr);
     cairo_destroy(cr);
     cairo_surface_flush(cs);
     cairo_surface_destroy(cs);
@@ -317,6 +375,14 @@ static void show_toast(const char *name)
     snprintf(toast_name, sizeof(toast_name), "%s", name);
     toast_until = now_ms() + TOAST_MS;
     logmsg("toast %s (%s)", name, toast_text(name));
+    dirty = 1;
+}
+
+/* 多碟启动提示：由 z4run 在进入多碟游戏后发一次，4s 自动隐藏 */
+static void show_disc_hint(void)
+{
+    hint_until = now_ms() + DISC_HINT_MS;
+    logmsg("hint disc (%dms)", DISC_HINT_MS);
     dirty = 1;
 }
 
@@ -496,6 +562,41 @@ static void handle_line(char *line)
         char *p = line + 6;
         while (*p == ' ') p++;
         show_toast(p);
+    } else if (!strncmp(line, "discmenu ", 9)) {
+        if (!strcmp(line, "discmenu close")) {
+            dm_open = 0;
+            dirty = 1;
+            logmsg("discmenu close");
+        } else {
+            char *p = line + 9;
+            int sel = (int)strtol(p, &p, 10);
+            int cur = (int)strtol(p, &p, 10);
+            int n = 0;
+            while (*p) {
+                while (*p == ' ' || *p == '\t') p++;
+                if (!*p) break;
+                char *e = strchr(p, '\t');
+                size_t len = e ? (size_t)(e - p) : strlen(p);
+                if (n < MENU_MAX) {
+                    if (len >= sizeof(dm_labels[n])) len = sizeof(dm_labels[n]) - 1;
+                    memcpy(dm_labels[n], p, len);
+                    dm_labels[n][len] = 0;
+                    n++;
+                }
+                if (!e) break;
+                p = e + 1;
+            }
+            if (n > 0) {
+                dm_n = n;
+                dm_sel = sel < 0 ? 0 : (sel >= n ? n - 1 : sel);
+                dm_cur = cur < 0 ? 0 : (cur >= n ? n - 1 : cur);
+                dm_open = 1;
+                dirty = 1;
+                logmsg("discmenu sel=%d cur=%d n=%d", dm_sel, dm_cur, dm_n);
+            }
+        }
+    } else if (!strcmp(line, "hint disc")) {
+        show_disc_hint();
     } else if (!strncmp(line, "vol ", 4)) {
         show_value_kind(OSD_VOL, atoi(line + 4));
     } else if (!strncmp(line, "bright ", 7)) {
@@ -510,7 +611,7 @@ static void accept_clients(void)
     for (;;) {
         int c = accept(listen_fd, NULL, NULL);
         if (c < 0) break;
-        char buf[1024];
+        char buf[2048];
         size_t used = 0;
         for (;;) {
             ssize_t n = read(c, buf + used, sizeof(buf) - 1 - used);
@@ -596,7 +697,7 @@ static void usage(void)
 {
     fprintf(stderr,
         "usage: z4os-osd --daemon                 (常驻全局 OSD 守护；通常由 UI/z4watch/z4run 自动拉起)\n"
-        "       z4os-osd --send \"toast save_ok\"    (向守护发命令；也支持 vol N / bright N)\n"
+        "       z4os-osd --send \"toast save_ok\"    (向守护发命令；也支持 hint disc / discmenu ... / vol N / bright N)\n"
         "       z4os-osd --render-png FILE [--kind vol|bright|save_ok|load_ok|no_state|save_fail|load_fail]\n"
         "                              [--value N] [--size WxH]\n");
 }
@@ -721,6 +822,7 @@ int main(int argc, char **argv)
         now = now_ms();
         if (show_until && now >= show_until) { show_until = 0; dirty = 1; }
         if (toast_until && now >= toast_until) { toast_until = 0; dirty = 1; }
+        if (hint_until && now >= hint_until) { hint_until = 0; dirty = 1; }
         if (dirty && display && configured) draw_and_commit();
     }
 

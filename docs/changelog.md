@@ -1209,6 +1209,16 @@ GPU 驱动多版本 + Vulkan 现状，已单独整理成文档，请前端读一
 
 ---
 
+## v0.4.4（2026-12-30）— 多碟游戏启动 4s 大字提示 + SELECT+R1/L1 弹换盘列表选盘
+
+- **用户要求**：自动检测无法覆盖全部游戏，保留手动换盘；先要求“启动多碟游戏时弹 ~2s 的框显示换盘快捷键”，随后因 FF8/FF7 等反向换盘（从 Disc 2/3/4 开新游戏要被要求插 Disc 1）改为“**快捷键弹列表选盘**”，并要求启动 OSD 字体加大、时间延长到 4s。
+- **实现**（工作树 4 文件：`frontend/z4run.c`、`frontend/z4os-osd.c`、`frontend/z4run_min.h`、`frontend/include/osd_client.h`；+294/-10）：
+  - 启动提示：进入多碟游戏约 0.5s（frame 30）发一次 `hint disc`；OSD 画 **720×128 圆角提示卡**（标题 26px、快捷键行 22px，中英随系统语言），显示 **4s** 自动消失；仅 `num_images≥2` 弹一次，单碟/无 Disk Control/OSD 不可用不弹；`Z4RUN_NO_DISC_HINT=1` 可关。
+  - 换盘列表：**SELECT+R1 或 SELECT+L1 → 暂停游戏 + 居中弹换盘列表**；显示核心真实盘名（接 ext Disk Control env 57/58 `get_image_label`，如“生化危机 2 A/B”“Final Fantasy VIII Disc 1..4”）；当前盘标“· 当前”，默认高亮下一张；`↑↓/L1/R1` 选、`A` 确认、`B` 取消；确认后关列表→恢复音频/模拟→按原顺序 `Eject(true)→set_image_index→Eject(false)`（与 v0.4.0 相同，`disc_swap_to(target)`）；取消不切盘；**OSD 不可用（kmsdrm）回退旧的直接下一张/上一张**；不做自动检测。
+  - 调试：`Z4RUN_TEST_HOTKEY` / `Z4RUN_TEST_DISC_MENU` 钩子；`hint disc`/`discmenu` OSD IPC。
+- **验证**：`make dev-z4run`/`dev-osd`/`osd` 0 warning；最终 **z4run `19c21fcacead451e0af2e1eda9618b02`/195,680B**（旧 `777f4542`/190,608B）、**z4os-osd `43f533efeb68725e25ed3058fd127ee2`/54,320B**（旧 `8d6742d9`/49,992B）；z4watch/UI 未变（UI 仍 0.4.3 构建 `d3c6bd2f`）。AIS `.203` 实测（RE2 m3u）：启动 4s 大提示（实拍 `v043-verify/AIS/hint4s-h1.png`，+2.4s 仍显示、+4.4s 消失）；SELECT+R1 开列表（`discmenu-hotkey.png`：生化危机 2 A · 当前 / 生化危机 2 B 高亮 / ↑↓ 选择 A 确认 B 取消）；A 确认 `menu closed → eject=1 → switching to disk 1: 生化危机 2 B.cue → swap 0→1 / 2 → eject=0`，CD-ROM `SLPS_01511`，18.4fps 继续、进游戏画面（`discmenu-confirm-frame600.png`）；B 取消 `swap_count=0` 游戏继续；单碟《恶魔城》不弹。注：frame 60（开机加载中途）强行换盘会让核心停帧，非用户场景（游戏运行/提示时操作）。NGP/XF 离线未更新，上线后补部署/验证。
+- **发版**：用户确认发 **v0.4.4**；系统镜像沿用 v105（inputnorm `0e934366`，无系统改动）；仅前端/apps 更新（UI 重建 + z4run/z4os-osd 新二进制）。apps/镜像资产数据待补。
+
 ## v0.4.3（2026-12-29）— 游戏页排序：机种优先 + 组内拼音/字母/数字首字母顺序
 
 - **用户反馈/要求**：“游戏页面排序方式是什么，看着像首字母但顺序不对”；明确要求“**优先按机种顺序，然后每个机种里面游戏按首字母排序**”。

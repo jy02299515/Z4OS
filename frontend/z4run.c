@@ -245,11 +245,26 @@ struct z4_disk_cb {
     unsigned (*get_num_images)(void);
     bool (*replace_image_index)(unsigned, const struct retro_game_info *);
     bool (*add_image_index)(void);
+    /* 以下仅 ext interface（env 58）提供；base（env 13）时不可访问 */
+    bool (*set_initial_image)(unsigned, const char *);
+    bool (*get_image_path)(unsigned, char *, size_t);
+    bool (*get_image_label)(unsigned, char *, size_t);
 };
 static const struct z4_disk_cb *g_disk_cb;
+static int g_disk_ext;   /* 1=核心注册了 SET_DISK_CONTROL_EXT_INTERFACE（有盘名 get_image_label） */
 /* 换盘热键独立防连发状态（不要用 g_joy[14/15] 作虚拟槽：libretro id14/15 = L3/R3，
  * input_state() 会把它们当成 L3/R3 按下暴露给核心）。 */
 static int g_disc_l1_hold, g_disc_r1_hold;
+static int g_disc_hint_shown;   /* 多碟启动提示只弹一次（不改换盘逻辑） */
+
+/* 换盘列表弹窗（2026-12-30 用户决定：不再盲切上下一张，SELECT+R1 弹出列表选任意盘）。
+ * 列表由 z4os-osd 画（中/英、真实盘名）；z4run 负责暂停/输入/确认后按原 Eject→切盘→Insert 顺序执行。
+ * OSD 不可用时（kmsdrm）回退原来的直接下一张/上一张。 */
+#define DISC_MENU_MAX 8
+static int g_disc_menu_open, g_disc_menu_sel, g_disc_menu_cur, g_disc_menu_n;
+static char g_disc_menu_labels[DISC_MENU_MAX][96];
+static int g_disc_m_up, g_disc_m_down, g_disc_m_l1, g_disc_m_r1, g_disc_m_a, g_disc_m_b;
+static Uint32 g_disc_test_at;   /* Z4RUN_TEST_DISC_MENU 计时用 */
 int g_disp_w, g_disp_h;      /* 核心实际画面尺寸（base）*/
 int g_disp_x, g_disp_y;      /* 画面在 FBO 中的偏移（GL 左下原点）*/
 int g_auto_disp = 0;         /* 自动探测 FBO 内的画面区域（默认关，仅 SwanStation 等需要）*/
@@ -759,8 +774,18 @@ static int env_cb(unsigned cmd, void *data)
     case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
     case RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL:
         return 1;
-    case RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE: {   /* 13：核心注册换盘回调（PCSX-ReARMed 等） */
+    case RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION:   /* 57：声明支持 ext（拿盘名） */
+        if (data) *(unsigned *)data = 1;
+        return 1;
+    case RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE: {   /* 58：带 get_image_label/path 的扩展回调 */
         g_disk_cb = (const struct z4_disk_cb *)data;
+        g_disk_ext = 1;
+        fprintf(stderr, "z4run: [disc] disk control ext interface %s\n", data ? "registered" : "cleared");
+        return 1;
+    }
+    case RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE: {   /* 13：核心注册换盘回调（旧版 base 接口） */
+        g_disk_cb = (const struct z4_disk_cb *)data;
+        g_disk_ext = 0;
         fprintf(stderr, "z4run: [disc] disk control interface %s\n", data ? "registered" : "cleared");
         return 1;
     }
@@ -976,6 +1001,21 @@ static int platform_input_path(const char *key, char *out, size_t outsz)
 
 /* 换盘：标准 RetroArch Disk Control 顺序 = Eject(true) → set_image_index(next) → Eject(false)。
  * dir=+1 下一张、-1 上一张（循环）。无 Disk Control / 单盘时只打日志。 */
+/* 按指定盘号换盘：标准 RetroArch Disk Control 顺序 = Eject(true) → set_image_index → Eject(false)。
+ * 与 v0.4.0 的原 disc_swap 完全同序，只把“下一张/上一张”改为列表里选中的任意盘。 */
+static void disc_swap_to(unsigned target)
+{
+    unsigned n = g_disk_cb->get_num_images();
+    if (target >= n) target = 0;
+    unsigned cur = g_disk_cb->get_image_index();
+    bool ej1 = g_disk_cb->set_eject_state(true);
+    bool sw  = g_disk_cb->set_image_index(target);
+    bool ej2 = g_disk_cb->set_eject_state(false);
+    fprintf(stderr, "z4run: [disc] swap %u→%u / %u  eject=%d set=%d insert=%d\n",
+            cur, target, n, ej1 ? 1 : 0, sw ? 1 : 0, ej2 ? 1 : 0);
+    if (!sw) fprintf(stderr, "z4run: [disc] set_image_index(%u) failed\n", target);
+}
+
 static void disc_swap(int dir)
 {
     if (!g_disk_cb || !g_disk_cb->get_num_images || !g_disk_cb->set_image_index ||
@@ -990,12 +1030,7 @@ static void disc_swap(int dir)
     }
     unsigned cur = g_disk_cb->get_image_index();
     unsigned next = (dir > 0) ? (cur + 1 >= n ? 0 : cur + 1) : (cur == 0 ? n - 1 : cur - 1);
-    bool ej1 = g_disk_cb->set_eject_state(true);
-    bool sw  = g_disk_cb->set_image_index(next);
-    bool ej2 = g_disk_cb->set_eject_state(false);
-    fprintf(stderr, "z4run: [disc] swap %u→%u / %u  eject=%d set=%d insert=%d\n",
-            cur, next, n, ej1 ? 1 : 0, sw ? 1 : 0, ej2 ? 1 : 0);
-    if (!sw) fprintf(stderr, "z4run: [disc] set_image_index(%u) failed\n", next);
+    disc_swap_to(next);
 }
 
 /* 只有核心注册了 Disk Control 且盘数 >= 2 时，SELECT+L1/R1 才作为换盘热键并吞掉 L/R；
@@ -1003,6 +1038,114 @@ static void disc_swap(int dir)
 static int disc_can_swap(void)
 {
     return g_disk_cb && g_disk_cb->get_num_images && g_disk_cb->get_num_images() >= 2;
+}
+
+/* ---------------- 换盘列表弹窗（SELECT+R1/L1 打开；z4os-osd 画；z4run 管输入/暂停） ---------------- */
+static void disc_label(unsigned i, char *out, size_t n)
+{
+    out[0] = 0;
+    if (g_disk_ext && g_disk_cb && g_disk_cb->get_image_label &&
+        g_disk_cb->get_image_label(i, out, n) && out[0])
+        return;
+    snprintf(out, n, "Disc %u", i + 1);
+}
+
+static void disc_menu_send(void)
+{
+    char cmd[1400];
+    int p = snprintf(cmd, sizeof(cmd), "discmenu %d %d", g_disc_menu_sel, g_disc_menu_cur);
+    for (int i = 0; i < g_disc_menu_n && p > 0 && p < (int)sizeof(cmd) - 100; i++) {
+        cmd[p++] = '\t';
+        snprintf(cmd + p, sizeof(cmd) - (size_t)p, "%s", g_disc_menu_labels[i]);
+        p = (int)strlen(cmd);
+    }
+    osd_send(cmd);
+}
+
+static int disc_menu_open(void)
+{
+    if (g_disc_menu_open) return 1;
+    if (!disc_can_swap() || !osd_available()) return 0;
+    unsigned n = g_disk_cb->get_num_images();
+    if (n > DISC_MENU_MAX) n = DISC_MENU_MAX;
+    unsigned cur = g_disk_cb->get_image_index();
+    if (cur >= n) cur = 0;
+    g_disc_menu_n = (int)n;
+    g_disc_menu_cur = (int)cur;
+    for (unsigned i = 0; i < n; i++) disc_label(i, g_disc_menu_labels[i], sizeof(g_disc_menu_labels[i]));
+    g_disc_menu_sel = (int)((cur + 1) % n);   /* 默认下一张；↑↓/L1R1 可选任意盘 */
+    g_disc_menu_open = 1;
+    g_disc_m_up = g_disc_m_down = g_disc_m_l1 = g_disc_m_r1 = g_disc_m_a = g_disc_m_b = 0;
+    memset(g_joy, 0, sizeof(g_joy));
+    g_disc_test_at = SDL_GetTicks();
+    if (g_adev) SDL_PauseAudioDevice(g_adev, 1);
+    disc_menu_send();
+    fprintf(stderr, "z4run: [disc] menu open cur=%u sel=%d n=%u\n", cur, g_disc_menu_sel, n);
+    return 1;
+}
+
+static void disc_menu_close(int resume)
+{
+    if (!g_disc_menu_open) return;
+    g_disc_menu_open = 0;
+    osd_send("discmenu close");
+    memset(g_joy, 0, sizeof(g_joy));
+    if (resume && g_adev && g_audio_started) SDL_PauseAudioDevice(g_adev, 0);
+    fprintf(stderr, "z4run: [disc] menu closed\n");
+}
+
+static void disc_menu_confirm(void)
+{
+    int target = g_disc_menu_sel, cur = g_disc_menu_cur;
+    disc_menu_close(1);
+    if (target != cur) disc_swap_to((unsigned)target);
+    else fprintf(stderr, "z4run: [disc] menu confirm current disc %d (no swap)\n", cur);
+}
+
+static int disc_menu_key(int code, int down)
+{
+    if (!g_disc_menu_open) return 0;
+    if (code == 103 || code == 544) {          /* D-pad 上 */
+        if (down && !g_disc_m_up) { g_disc_menu_sel = (g_disc_menu_sel + g_disc_menu_n - 1) % g_disc_menu_n; disc_menu_send(); }
+        g_disc_m_up = down;
+    } else if (code == 108 || code == 545) {   /* D-pad 下 */
+        if (down && !g_disc_m_down) { g_disc_menu_sel = (g_disc_menu_sel + 1) % g_disc_menu_n; disc_menu_send(); }
+        g_disc_m_down = down;
+    } else if (code == 310) {                  /* L1 */
+        if (down && !g_disc_m_l1) { g_disc_menu_sel = (g_disc_menu_sel + g_disc_menu_n - 1) % g_disc_menu_n; disc_menu_send(); }
+        g_disc_m_l1 = down;
+    } else if (code == 311) {                  /* R1 */
+        if (down && !g_disc_m_r1) { g_disc_menu_sel = (g_disc_menu_sel + 1) % g_disc_menu_n; disc_menu_send(); }
+        g_disc_m_r1 = down;
+    } else if (code == 305) {                  /* 物理 A：确认 */
+        if (down && !g_disc_m_a) disc_menu_confirm();
+        g_disc_m_a = down;
+    } else if (code == 304) {                  /* 物理 B：取消 */
+        if (down && !g_disc_m_b) disc_menu_close(1);
+        g_disc_m_b = down;
+    }
+    return 1;   /* 菜单打开期间吞掉所有按键，不传给核心 */
+}
+
+/* 多碟启动提示（2026-12-30 用户要求）：进入多碟游戏后约 0.5s 用全局 OSD 弹一次
+ * “SELECT+R1 打开换盘列表”提示（约 4s 自动消失），让用户知道怎么换盘。
+ * 单碟/无 Disk Control/OSD 不可用（kmsdrm 等）不弹；Z4RUN_NO_DISC_HINT=1 可关掉。 */
+static void disc_hint_tick(void)
+{
+    static unsigned long next_try = 30;
+    if (g_disc_hint_shown || !disc_can_swap() || g_run_frames < 30) return;
+    if (env_str("Z4RUN_NO_DISC_HINT")) { g_disc_hint_shown = 1; return; }
+    if (g_run_frames < next_try) return;
+    if (osd_send("hint disc") == 0) {
+        g_disc_hint_shown = 1;
+        fprintf(stderr, "z4run: [disc] multi-disc hint shown at frame %lu (SELECT+R1 open disc menu)\n",
+                g_run_frames);
+    } else if (g_run_frames >= 300) {
+        g_disc_hint_shown = 1;
+        fprintf(stderr, "z4run: [disc] multi-disc hint skipped: OSD unavailable\n");
+    } else {
+        next_try = g_run_frames + 30;   /* OSD 还没就绪：隔 0.5s 再试 */
+    }
 }
 
 /* SELECT+L1/R1 热键处理（input_poll 与 Z4RUN_TEST_HOTKEY 自测共用同一函数）。
@@ -1013,7 +1156,11 @@ static int disc_hotkey_l1r1(int code, int down)
     int is_next = (code == 311);
     int *hold = is_next ? &g_disc_r1_hold : &g_disc_l1_hold;
     if (down && g_joy[RETRO_DEVICE_ID_JOYPAD_SELECT] && disc_can_swap()) {
-        if (!*hold) { *hold = 1; disc_swap(is_next ? 1 : -1); }
+        if (!*hold) {
+            *hold = 1;
+            /* v2：SELECT+R1/L1 打开换盘列表（不再直接切）；OSD 不可用时回退旧的直接下一张/上一张 */
+            if (!disc_menu_open()) disc_swap(is_next ? 1 : -1);
+        }
         return 1;
     }
     *hold = 0;
@@ -1055,6 +1202,7 @@ static void input_poll(void)
             int code = ev[i].code, down = ev[i].value != 0;
             if (env_str("Z4RUN_TRACE_KEYS"))
                 fprintf(stderr, "z4run: [key] code=%d value=%d\n", code, ev[i].value);
+            if (g_disc_menu_open) { disc_menu_key(code, down); continue; }
             int id = -1;
             switch (code) {
             case 304: id = RETRO_DEVICE_ID_JOYPAD_B; break;   /* 物理 B */
@@ -1614,9 +1762,39 @@ int main(int argc, char **argv)
             }
         }
         vol_poll();
+        /* 换盘列表打开：暂停模拟（不跑核心、暂停音频），只轮询手柄输入；OSD 列表保持显示。 */
+        if (g_disc_menu_open) {
+            input_poll();
+            const char *tm = env_str("Z4RUN_TEST_DISC_MENU");
+            if (tm && strcmp(tm, "open") != 0) {   /* 调试：默认选中的下一张 → 确认/取消 */
+                Uint32 dt = SDL_GetTicks() - g_disc_test_at;
+                static int tstage;
+                if (dt >= 700 && tstage == 0) {
+                    int k = !strcmp(tm, "cancel") ? 304 : 305;
+                    disc_menu_key(k, 1); disc_menu_key(k, 0); tstage = 1;
+                }
+            }
+            SDL_Event me;
+            while (SDL_PollEvent(&me)) { if (me.type == SDL_QUIT) g_running = 0; }
+            SDL_Delay(16);
+            continue;
+        }
+        if (env_str("Z4RUN_TEST_DISC_MENU")) {   /* 调试：到帧自动打开换盘列表（仅一次） */
+            static long tf = -1;
+            static int opened;
+            if (tf < 0) {
+                const char *e = env_str("Z4RUN_TEST_DISC_MENU_FRAME");
+                tf = (e && e[0]) ? atol(e) : 300;
+            }
+            if (!opened && g_run_frames >= (unsigned long)tf && disc_can_swap()) {
+                opened = 1;
+                disc_menu_open();
+            }
+        }
         p_run();
         glcheck_after_core();
         g_run_frames++;
+        disc_hint_tick();   /* 多碟启动提示：约 0.5s 后弹一次（换盘逻辑不变） */
         /* 调试：Z4RUN_VOL_TEST=1 在第 120 帧模拟音量+5，150 帧音量-5 */
         if (env_str("Z4RUN_VOL_TEST")) {
             if (g_run_frames == 120 || g_run_frames == 150) {
