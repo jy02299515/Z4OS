@@ -108,6 +108,7 @@ sh tools/gate.sh baseline out
 - 校验：pre-p3/post-p3 SHA 对基础镜像、p3 md5 == apps.img、`e2fsck -fn`、`dumpe2fs -h`、`sgdisk -v/-p`、debugfs 关键文件 md5（UI/z4run/z4os-osd/catalog/wii run.sh/三配置/ngc.conf…）、zst round-trip SHA。
 - 打包：`dd if=<raw> iflag=direct bs=4M | zstd -T1 -12 -o <raw>.zst`（低内存单线程，规避 WSL 重 IO 重启）；产出 `.zst` + `.sha256` + `.manifest.txt` + 刷写说明一并上传 Release（说明的 Release 资产名用 ASCII：`full-v<ver>-flashing-guide.txt`，gh 会把中文文件名滤成 `-.txt`；<2GiB 单文件限制；完整镜像约 0.7GiB）。
 - 注意 WSL 重 IO 会重启：`mke2fs -d` 大树、loop 写大文件、`cp` 3.7G、`zstd -T0` 整文件都可能触发；用空 mkfs + loop 拷入 apps.img、现有 raw 上 `dd seek=1292` 注入、流式压缩/校验。细节见 `tools/release/README.md`。
+- 机型 DTB：镜像默认 `z4os-pocket-ais`；NGP45H/XF55H 刷完、开机前必须选型——boot 分区 `dtbselect.exe`/`dtbselect.ps1`（菜单顺序 1) NGP45H 2) Pocket AIS 3) XF55H），或掌机 `/boot/dtbselect`、`z4os-dtbselect --set z4os-ngp45h`。刷写说明模板与完整步骤见 `docs/full-image-flashing-guide.md`；当前采用“单镜像 + dtbselect”，是否制作机型默认变体在发布前评估。
 
 ### 9.1 可复现：`APPS_PAYLOAD`（30-image.sh 可选，默认未设）
 

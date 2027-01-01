@@ -68,9 +68,17 @@ Build outline (verified with v105 + apps v0.4.5):
 - Ship `*.img.zst`, `*.img.zst.sha256`, `*.img.zst.manifest.txt` and an
   ASCII-named flashing guide (`full-v<version>-flashing-guide.txt`; gh filters
   non-ASCII asset names) in the GitHub Release. The 2 GiB per-file
-  limit applies to the compressed file (~0.7 GiB here). Mention that the
-  default DTB is Pocket AIS and NGP45H/XF55H need boot `dtbselect`, and that
-  the image contains no ROM/BIOS/commercial covers.
+  limit applies to the compressed file (~0.7 GiB here). Guide template:
+  `docs/full-image-flashing-guide.md` (update version/hashes each release).
+- Make DTB selection prominent in the guide: the image default is
+  `z4os-pocket-ais` (Pocket AIS boots directly); NGP45H/XF55H must pick their
+  model with boot `dtbselect` before first boot. Current extlinux labels and
+  menu order: `1) z4os-ngp45h` (NGP45H 1024x768), `2) z4os-pocket-ais`
+  (Pocket AIS), `3) z4os-xf55h` (Xifan XF55H 720x1280). On-device:
+  `/boot/dtbselect` or `z4os-dtbselect --set z4os-ngp45h`; on a PC:
+  `dtbselect.exe` / `dtbselect.ps1` in the BOOT partition. XF55H is an
+  engineering unit — full-card image is not release-validated on it. Also
+  state that the image contains no ROM/BIOS/commercial covers.
 
 The split assets (`z4os-apps-*.tar.zst` + `z4os-<date>-vNN.img.zst`) may
 still be built for development/OTA and remain published on v0.4.5 and earlier
