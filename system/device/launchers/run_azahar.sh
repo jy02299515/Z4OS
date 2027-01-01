@@ -9,6 +9,9 @@ export HOME=/data/azahar-home
 export XDG_RUNTIME_DIR=/run/z4os
 export XDG_CONFIG_HOME="$HOME/.config"
 export XDG_DATA_HOME="$HOME/.local/share"
+# 存档切换：Azahar 的 NAND/SDMC/即时存档都在 XDG_DATA_HOME → 有卡放卡 SAVES/3ds/data；无卡回落 /data
+[ -f /apps/emulators/lib/z4os-saves.sh ] && . /apps/emulators/lib/z4os-saves.sh
+command -v z4os_save_link >/dev/null 2>&1 && z4os_save_link "$XDG_DATA_HOME" "/media/roms/SAVES/3ds/data" "azahar-data"
 export QT_QPA_PLATFORM=wayland
 export SDL_VIDEODRIVER=wayland
 export SDL_AUDIODRIVER=alsa

@@ -28,9 +28,7 @@
 | **街机** | fbneo | Sway（Wayland） | `SAVES/fbneo/` | ✅ | 正常 |
 | **PS1** | pcsx_rearmed | Sway（Wayland） | `SAVES/psx/` | ✅ | 铁拳 3 可跑 |
 | **N64** | mupen64plus_next | Sway（Wayland） | `SAVES/n64/` | ✅ | **43~45fps** |
-| **DC** | flycast | Sway（Wayland） | `SAVES/dc/` | ✅ | **49~53fps**；鸦 40fps（CPU 受限） |
-| **SS** | mednafen_saturn | Sway（Wayland） | `SAVES/saturn/` | ✅ | **33.6fps** |
-| **RPGMK** | mkxp-z | Sway（Wayland） | `SAVES/rpgmk/` | ✅ | 正常 |
+| **RPGMK** | mkxp-z | Sway（Wayland） | `SAVES/easyrpg/`、`SAVES/mkxp/`（按识别引擎；兜底 `SAVES/rpgmk/`） | ✅ | 正常 |
 
 ### B. 独立程序（自带启动器）
 
@@ -38,12 +36,14 @@
 |---|---|---|---|---|---|
 | **NDS** | **DSperate v4.2.0**（GPLv3，内置 FreeBIOS） | **Sway（Wayland）** | `SAVES/nds2/.config/dsperate/` | ✅ 运行正常 | **2026-12-05 从 DraStic 换装**：中文菜单、GPU 3D(Vulkan) 可用、L1+START 呼菜单；旧 DraStic 保留可回滚（见 `Z4OS-NDS-DSperate.md`） |
 | **PSP** | PPSSPP | Sway（Wayland）+ GLES/Vulkan | `SAVES/ppsspp/` | ✅ | **30fps 满速**（啪嗒砰/战神） |
-| **PS2** | ARMSX2（Qt + **GLES**） | Sway（Wayland） | `/data/ps2-home` | ✅ | **超频 2.2GHz 后：复杂场景 50fps、简单场景满 60fps**（合金弹头5，2026-12-05 实测）。**分场景**：AVG/2D 日常正常（传颂之物）；**FMV 过场动画卡顿**（IPU 视频解码吃 CPU）。Vulkan 不可用 |
+| **PS2** | ARMSX2（Qt + **GLES**） | Sway（Wayland） | 卡 `SAVES/ps2/{memcards,sstates}`（有卡；无卡 `/data/ps2-home`） | ✅ | **超频 2.2GHz 后：复杂场景 50fps、简单场景满 60fps**（合金弹头5，2026-12-05 实测）。**分场景**：AVG/2D 日常正常（传颂之物）；**FMV 过场动画卡顿**（IPU 视频解码吃 CPU）。Vulkan 不可用 |
 | **KRKR** | KiriKiri2 | Sway（Wayland） | 游戏目录 | ✅ | 正常 |
 | **ONS** | ONScripter | Sway（Wayland） | `SAVES/ons/` | ✅ | 正常 |
-| **Flash** | Ruffle/flash | Sway（Wayland） | — | ✅ | 正常 |
+| **Flash** | Ruffle/flash | Sway（Wayland） | `SAVES/flash/` | ✅ | 正常 |
+| **DC** | Flycast 独立版 | Sway（Wayland） | 卡 `SAVES/dc/data`（无卡 `/data/flycast-home`） | ✅ | **49~53fps**；旧 libretro flycast 已 `.disabled`，旧 `SAVES/dc/*.srm` 为遗留 |
+| **SS** | Ymir 独立版 | Sway（Wayland） | 卡 `SAVES/saturn/ymir`（无卡 `/data/ymir-home`） | ✅ | **33.6fps**；旧 mednafen_saturn 已 `.disabled`，旧 `SAVES/saturn/*.srm` 为遗留 |
 | **Ren'Py** ⭐ | 官方 ARM SDK 8.6.2 | **Sway（Wayland）+ GLES** | 游戏目录 `game/saves/` | ✅ | 2026-12-01 打通 |
-| **Wii / GC** ⭐ | Dolphin（ROCKNIX nogui） | Sway（Wayland）+ Vulkan | `/data/dolphin-home` | ✅ | 2026-12-02 打通输入。**分游戏**：**水晶防线R2（WiiWare）** Speed 100% / 50fps（满速）；星之卡比 Wii 60~67% / 35~49fps（CPU 单核受限） |
+| **Wii / GC** ⭐ | Dolphin（ROCKNIX nogui） | Sway（Wayland）+ Vulkan | 卡 `SAVES/dolphin/{gc,wii}`（有卡；无卡 `/data/dolphin-home`）；即时存档 `StateSaves` 同步切卡 `SAVES/dolphin/states` | ✅ | 2026-12-02 打通输入。**分游戏**：**水晶防线R2（WiiWare）** Speed 100% / 50fps（满速）；星之卡比 Wii 60~67% / 35~49fps（CPU 单核受限） |
 
 ## 三、已配置待验证（6）
 
@@ -65,7 +65,7 @@
 | **音频** | 纯 **ALSA**（无守护进程）。各引擎音量留余量：z4run 80%、PPSSPP 78%、PCSX2 78%、Dolphin 70% |
 | **音频欠载** | 根因＝核心按帧产音频而帧率不足；z4run 用「缓冲 4096 + 预填 100ms + 欠载保持样本」缓解 |
 | **退出方式** | SELECT+START（z4watch 看护，独立于模拟器） |
-| **存档约定** | libretro 系 `SAVES/<sys>/`；PSP `SAVES/ppsspp`；PS2 `/data/ps2-home`；Wii `/data/dolphin-home`；Ren'Py 跟随游戏目录 |
+| **存档约定** | libretro 系 `SAVES/<引擎>/<rom>.srm+.state`；PSP `SAVES/ppsspp`；NDS `SAVES/nds2`；ONS `SAVES/ons`；Flash `SAVES/flash`；PS2 `SAVES/ps2`；Dolphin `SAVES/dolphin`（含即时存档 `states`）；3DS `SAVES/3ds/data`；DC `SAVES/dc/data`；SS `SAVES/saturn/ymir`；PS2/Dolphin 由自身脚本有卡→卡、无卡→`/data`；3DS/DC/SS 由 `z4os-saves.sh` 软链切换（有卡→卡、无卡→`/data`）；PSP/NDS/ONS/Flash 直接指卡 HOME（无卡无回退）；Ren'Py/KrKr/RPGMK-MV 跟随游戏目录；WOLF 暂内部 profile。旧 `SAVES/dc/*.srm`、`SAVES/saturn/*.srm` 为 libretro 时代遗留，现独立版不读。 |
 
 ## 五、性能一览（实测）
 

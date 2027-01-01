@@ -7,6 +7,9 @@ export HOME=/data/ymir-home
 export XDG_RUNTIME_DIR=/run/z4os
 export XDG_CONFIG_HOME="$HOME/.config"
 export XDG_DATA_HOME="$HOME/.local/share"
+# 存档切换：Ymir 的 BackupMemory/SaveStates 默认在 XDG_DATA_HOME/StrikerX3/Ymir；有卡→SAVES/saturn/ymir
+[ -f /apps/emulators/lib/z4os-saves.sh ] && . /apps/emulators/lib/z4os-saves.sh
+command -v z4os_save_link >/dev/null 2>&1 && z4os_save_link "$XDG_DATA_HOME/StrikerX3/Ymir" "/media/roms/SAVES/saturn/ymir" "ymir-data"
 export SDL_VIDEODRIVER=wayland
 export SDL_AUDIODRIVER=pulseaudio
 # 2026-12-17：ALSA 设备由 PipeWire 占用（mono/pipewire 音频方案）→ SDL3 直接 ALSA 会 busy；

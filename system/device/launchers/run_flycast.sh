@@ -7,6 +7,9 @@ export HOME=/data/flycast-home
 export XDG_RUNTIME_DIR=/run/z4os
 export XDG_CONFIG_HOME="$HOME/.config"
 export XDG_DATA_HOME="$HOME/.local/share"
+# 存档切换：Flycast 的 SavePath/SavestatePath/VMUPath 默认空 → 落 XDG_DATA_HOME/flycast；有卡→SAVES/dc/data
+[ -f /apps/emulators/lib/z4os-saves.sh ] && . /apps/emulators/lib/z4os-saves.sh
+command -v z4os_save_link >/dev/null 2>&1 && z4os_save_link "$XDG_DATA_HOME/flycast" "/media/roms/SAVES/dc/data" "flycast-data"
 export QT_QPA_PLATFORM=wayland
 export SDL_VIDEODRIVER=wayland
 # 禁用 SDL2 Wayland 客户端装饰（libdecor）：否则 1024x768 窗口内容被扣成 1016x728 → 画面上移 + 底部黑条

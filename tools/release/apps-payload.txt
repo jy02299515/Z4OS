@@ -441,6 +441,7 @@ apps/emulators/krkr2/lib/licenses/dav1d.copyright
 apps/emulators/krkr2/lib/licenses/speex.copyright
 apps/emulators/krkr2/run.sh
 apps/emulators/launch.sh
+apps/emulators/lib/z4os-saves.sh
 apps/emulators/lib/z4os-stack.sh
 apps/emulators/lynx/run.sh
 apps/emulators/md/run.sh

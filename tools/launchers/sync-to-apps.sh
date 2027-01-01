@@ -10,7 +10,7 @@ HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd)
 DEST="$ROOT/apps/emulators"
 # canonical relative path == apps/emulators relative path
-FILES="lib/z4os-stack.sh ons/run.sh ons.sh krkr2/run.sh nds2/run.sh moonlight/run.sh moonlight/z4os-app/run.sh moonlight/moonlight-config.sh moonlight/etc/moonlight.conf.in renpy/run.sh"
+FILES="lib/z4os-stack.sh lib/z4os-saves.sh ons/run.sh ons.sh krkr2/run.sh nds2/run.sh moonlight/run.sh moonlight/z4os-app/run.sh moonlight/moonlight-config.sh moonlight/etc/moonlight.conf.in renpy/run.sh"
 RETIRED="moonlight/etc/moonlight.conf"   # 旧固定 1024x768 全局默认：不再打包（设备首次运行会迁移到 /data + .legacy.bak）
 MODE=${1:-}
 rc=0

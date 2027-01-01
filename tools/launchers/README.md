@@ -10,6 +10,7 @@ tools/launchers/
   README.md
   sync-to-apps.sh             canonical → apps/emulators 复制 / --check / --list
   lib/z4os-stack.sh           7 launcher 共用：Z4OS_STACK → SDL_VIDEODRIVER
+  lib/z4os-saves.sh           3DS/DC/SS/Dolphin 即时存档共用：有卡→ROM 卡软链 / 无卡→/data
   moonlight/
     moonlight-config.sh       Moonlight 配置 seed/migrate + 按 platform screen.w/h 派生 /run
     moonlight.conf.in         **无 width/height** 的模板（首次 seed /data/moonlight/moonlight.conf）
@@ -21,13 +22,14 @@ tools/launchers/
   renpy/run.sh
   tests/
     test-stack.sh             Z4OS_STACK 映射 / 回退 / renpy 覆盖
+    test-saves.sh             存档切卡：有卡迁移/软链/幂等、无卡回落、断链修复
     test-moonlight-config.sh  迁移/派生/幂等/换屏/缺 platform/自定义保留
     test-launchers.sh         source lib、无内联 Z4OS_STACK if、stub、sh -n
     test-soft-entry.sh        host 集成：内置 Moonlight 唯一 + 旧卡精确 Moonlight skip + 旧卡 PortMaster 保留（需已 build host frontend + sudo；无权限自动 SKIP）
 ```
 
 映射（`sync-to-apps.sh` 逐字节同步，`apps/emulators/<rel>` 对应 `tools/launchers/<rel>`）：
-`lib/z4os-stack.sh`、`ons/run.sh`、`ons.sh`、`krkr2/run.sh`、`nds2/run.sh`、`moonlight/run.sh`、`moonlight/z4os-app/run.sh`、`moonlight/moonlight-config.sh`、`moonlight/etc/moonlight.conf.in`、`renpy/run.sh`。
+`lib/z4os-stack.sh`、`lib/z4os-saves.sh`、`ons/run.sh`、`ons.sh`、`krkr2/run.sh`、`nds2/run.sh`、`moonlight/run.sh`、`moonlight/z4os-app/run.sh`、`moonlight/moonlight-config.sh`、`moonlight/etc/moonlight.conf.in`、`renpy/run.sh`。
 
 **已退役**：`apps/emulators/moonlight/etc/moonlight.conf`（旧的固定 1024×768 全局默认）不再打包。设备上旧文件由 Moonlight 首次运行的 helper 迁移到 `/data/moonlight/moonlight.conf` 并留 `.legacy.bak` 后才可移除；`sync-to-apps.sh --check` 会报告它若仍在 apps 载荷中。
 
@@ -39,6 +41,15 @@ tools/launchers/
   - `Z4OS_STACK` 未设置时，兜底读 `/run/z4os/platform.json` 的 `video_mode`（`wayland`→wayland、其它→kmsdrm）。
 - **注意**：`platform.json` 的 `video_mode` 是归一化值（sway/cage/wayland 都写 `"wayland"`），不能当活跃栈名；`video_modes` 仅为能力列表。本批不要求新增 `platform.stack`。
 - 7 个 launcher：`ons/run.sh`、`ons.sh`、`krkr2/run.sh`、`nds2/run.sh`、`moonlight/run.sh` 调 `z4os_stack_sdl_video`；`renpy/run.sh` 用 `z4os_stack_is_wayland` 且保留 `Z4OS_RENPY_VIDEO` 显式覆盖优先；`moonlight/z4os-app/run.sh` 为 stub（间接用同一路径）。
+
+## 存档切卡契约（`lib/z4os-saves.sh`）
+
+- 3DS（Azahar）、DC（Flycast）、SS（Ymir）、Dolphin 即时存档（StateSaves）共用：`z4os_save_link <内部路径> <卡上路径> [标签]`。
+- 有卡（`platform.json` `rom_mounted=true` 且 `/media/roms/SAVES` 存在）：首次把内部已有内容搬到卡（`cp -a`，失败退回 `cp -r`；都失败保留内部不切），内部路径变成指向卡目录的软链（幂等）；无卡：拆软链、内部建真实目录，新存档回落 `/data`（卡上旧数据不动）。
+- ROM 卡是 exFAT 不能建软链：软链建在内部 ext4 指向卡目录（同 Dolphin GC/Wii、PS2 memcards/sstates）。
+- 调用点：3DS `SAVES/3ds/data`、DC `SAVES/dc/data`、SS `SAVES/saturn/ymir`、Dolphin `SAVES/dolphin/states`；PS2/Dolphin GC/Wii 仍走各自原有切换逻辑。
+- 旧 libretro 时代的 `SAVES/dc/*.srm`、`SAVES/saturn/*.srm` 是历史存档，现独立版不读取；不要删，保留在卡上。
+- 测试：`sh tools/launchers/tests/test-saves.sh`（`Z4OS_PLATFORM_JSON`/`Z4OS_SAVES_ROOT` 为 host 测试钩子）。
 
 ## Moonlight per-model 配置
 
@@ -63,6 +74,7 @@ tools/launchers/
 
 ```sh
 sh tools/launchers/tests/test-stack.sh
+sh tools/launchers/tests/test-saves.sh
 sh tools/launchers/tests/test-moonlight-config.sh
 sh tools/launchers/tests/test-launchers.sh
 sh tools/launchers/tests/test-soft-entry.sh   # 可选：需已 build frontend/app 与 sudo；否则 SKIP
