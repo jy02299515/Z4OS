@@ -93,6 +93,8 @@ LEDS="[${LEDS%,}]"
 [ "$LEDS" = "[]" ] && LEDS='["power:blue","power:red"]'
 
 # ── 字体：优先 CJK ─────────────────────────────────────────────
+# 注意：主 UI 现在优先 apps 内置 Noto（frontend/src/text.c load_fonts）；
+# 这里写入 platform.json 的 font_ui 仅作旧系统/回退字体字段。
 FONT=""
 for f in \
     /usr/share/fonts/wqy-zenhei/wqy-zenhei.ttc \

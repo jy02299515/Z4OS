@@ -12,7 +12,10 @@ BASE=/apps/emulators/krkr2
 
 # 自包含依赖库优先；再补 SDL 相关扩展库和较新的 libstdc++
 export LD_LIBRARY_PATH="$BASE/lib:/apps/libs/openssl:/apps/libs/sdl2extra${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-export SDL_VIDEODRIVER=kmsdrm
+# 显示栈 → SDL 视频驱动：7 个 launcher 共用 /apps/emulators/lib/z4os-stack.sh
+# （Z4OS_STACK=sway|wayland|wayland-input → wayland；kms/kmsdrm/空 → kmsdrm，空时按 platform.video_mode 兜底）
+. /apps/emulators/lib/z4os-stack.sh
+z4os_stack_sdl_video
 export FONTCONFIG_FILE=/apps/fonts/fonts.conf
 export FONTCONFIG_PATH=/etc/fonts
 export LC_ALL=C.UTF-8 LANG=C.UTF-8

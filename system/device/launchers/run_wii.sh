@@ -70,7 +70,7 @@ else
     printf '\n[Core]\nSIDevice0 = %s\n' "$SI_DEVICE" >> "$INI"
 fi
 
-# Z4OS_SAVES_SWITCH：有卡 → GC/Wii 存档目录软链到卡；无卡 → 换回 /data 真实目录
+# 存档切换：有卡 → GC/Wii 存档目录软链到卡；无卡 → 换回 /data 真实目录（StateSaves 见下方 helper）
 GC="$HOME_DIR/.local/share/dolphin-emu/GC"
 WII="$HOME_DIR/.local/share/dolphin-emu/Wii"
 CARD=/media/roms/SAVES/dolphin

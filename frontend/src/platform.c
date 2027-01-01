@@ -23,6 +23,8 @@ void load_platform(void)
     P.w = 1024; P.h = 768; P.hz = 60;
     snprintf(P.video_mode, sizeof(P.video_mode), "%s",
              getenv("SDL_VIDEODRIVER") ? getenv("SDL_VIDEODRIVER") : "kmsdrm");
+    /* platform.json 的 font_ui 是旧系统/回退字体；主 UI 实际优先
+     * /apps/assets/fonts/NotoSansSC-Medium.ttf（见 text.c load_fonts）。 */
     snprintf(P.font_ui, sizeof(P.font_ui), "/usr/share/fonts/wqy-zenhei/wqy-zenhei.ttc");
     snprintf(P.rom_root, sizeof(P.rom_root), "/media/roms/ROM");
     snprintf(P.gamepad, sizeof(P.gamepad), "/dev/input/event3");

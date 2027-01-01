@@ -1,4 +1,4 @@
-# Z4OS launchers（KMS 组 7 个自有 launcher 的 tracked canonical 源）
+# Z4OS launchers（KMS 组自有 launcher 的 tracked canonical 源；7 个 launcher + 共用库）
 
 > 2026-12-24 新增。配合 Moonlight per-model 配置机制化 + 统一显示栈判断。
 > **只改这里，再运行 `sync-to-apps.sh` 同步到 `apps/emulators/`**；`apps/` 是 `.gitignore` 的运行时/发布载荷。CI/提交前跑 `sh tools/launchers/sync-to-apps.sh --check`，防源/载荷漂移。
@@ -30,6 +30,8 @@ tools/launchers/
 
 映射（`sync-to-apps.sh` 逐字节同步，`apps/emulators/<rel>` 对应 `tools/launchers/<rel>`）：
 `lib/z4os-stack.sh`、`lib/z4os-saves.sh`、`ons/run.sh`、`ons.sh`、`krkr2/run.sh`、`nds2/run.sh`、`moonlight/run.sh`、`moonlight/z4os-app/run.sh`、`moonlight/moonlight-config.sh`、`moonlight/etc/moonlight.conf.in`、`renpy/run.sh`。
+
+> 另外：3DS/DC/SS/Wii/PS2 的 tracked 参考副本在 `system/device/launchers/run_{azahar,flycast,ymir,wii,ps2}.sh`，当前与 `apps/emulators/` 逐字节一致；改对应 apps 版后请同步该副本（`z4os-saves.sh` 也被这些 launcher source）。
 
 **已退役**：`apps/emulators/moonlight/etc/moonlight.conf`（旧的固定 1024×768 全局默认）不再打包。设备上旧文件由 Moonlight 首次运行的 helper 迁移到 `/data/moonlight/moonlight.conf` 并留 `.legacy.bak` 后才可移除；`sync-to-apps.sh --check` 会报告它若仍在 apps 载荷中。
 

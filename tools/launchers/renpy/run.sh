@@ -16,8 +16,6 @@ GAME="${1:-}"
 
 BASE=/apps/emulators/renpy
 HOME_DIR=/data/renpy-home
-NAME=$(basename "$GAME")
-SAVE="/media/roms/SAVES/renpy/$NAME"
 
 [ -x "$BASE/renpy.sh" ] || { echo "renpy: 缺少 $BASE/renpy.sh" >&2; exit 1; }
 
