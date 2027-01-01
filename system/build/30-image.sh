@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# 组启动介质：GPT + 用「镜像文件 + dd」的方式填充各分区，全程不 mount（WSL 上更稳）。
+# 组启动介质：GPT + 用「镜像文件 + dd」的方式填充各分区（默认路径不 mount，WSL 上更稳；APPS_PAYLOAD 路径需 loop 挂载）。
 #
 # 用法:
 #   ./30-image.sh out/z4os-tf.img 4096    # 生成 4096MiB 镜像文件
 #   sudo ./30-image.sh /dev/sdX           # 写实体卡（危险，会抹整盘）
-#   APPS_PAYLOAD=/path/z4os-apps-<ver>.tar.zst ./30-image.sh out/z4os-full.img 4096
-#                                           # 可选：预装 apps 到 p3（默认未设=原模板）
+#   sudo env APPS_PAYLOAD=/path/z4os-apps-<ver>.tar.zst ./30-image.sh out/z4os-full.img 4096
+#                                           # 可选：预装 apps 到 p3（默认未设=原模板；必须 sudo env，勿用 sudo -E——本机 WSL 不传环境变量）
 #
 # 布局（方案 §5）:
 #   64 扇区    idbloader
