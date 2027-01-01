@@ -72,21 +72,23 @@ void hud_top(void)
     int ymid = left.y + left.h / 2;
 
     int x = left.x + pl;
+    /* Noto 下 text_ccy 已按字体度量做光学补偿；这里保留 1px 上移，
+     * 抵消激活下划线的视觉重心（2027-01-01 用户确认 Noto 下左上角已对齐）。 */
     R l1 = { x, ymid - px(13), l1w, px(26) };
     card(l1, px(8), 0x2c3550);
-    text_ccy_b("L1", l1.x + l1.w / 2, ymid - px(3), 12, 0xe6ecf8);
+    text_ccy_b("L1", l1.x + l1.w / 2, ymid - px(1), 12, 0xe6ecf8);
     x += l1w + px(12);
 
     for (int i = 0; i < NTABS; i++) {
         int act = (i == z4s_nav->tab);
-        text_ccy_b(ui_tr(TABS[i]), x + tw[i] / 2, ymid - px(3), 18, act ? 0xffffff : 0x8e99ae);
+        text_ccy_b(ui_tr(TABS[i]), x + tw[i] / 2, ymid - px(1), 18, act ? 0xffffff : 0x8e99ae);
         if (act) rectv((R){ x + px(8), left.y + left.h - px(9), tw[i] - px(16), px(3) }, C_ACC);
         x += tw[i] + px(6);
     }
     x += px(6);
     R r1 = { x, ymid - px(13), r1w, px(26) };
     card(r1, px(8), 0x2c3550);
-    text_ccy_b("R1", r1.x + r1.w / 2, ymid - px(3), 12, 0xe6ecf8);
+    text_ccy_b("R1", r1.x + r1.w / 2, ymid - px(1), 12, 0xe6ecf8);
 
     /* 右侧面板：时间 / WiFi / 电池 / 百分比 */
     char ck[16], bs[16];

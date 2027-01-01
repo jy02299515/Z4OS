@@ -96,7 +96,18 @@ sh tools/gate.sh baseline out
 | 部署后前端反复重启、`Text file busy` | 二进制被运行中进程占用；先停服务再替换（deploy-ui.sh 已处理） |
 | 游戏页空白 / 机种缺失 | 检查 `/run/z4os/platform.json` 的 `rom_mounted`、`rom_layout`；或 `Z4OS_ROM_ROOT` 是否指对 |
 | 截图是旧画面 | 上次前端未正常退出；确认 `systemctl stop` 后再截 |
-| 中文显示成方块 | 系统缺 `wqy-zenhei.ttc`，或 `frontend/assets/fonts/SourceHanSansLite.ttf` 未随包部署 |
+| 字体不是思源黑体 / 中文显示成方块 | 确认 `/apps/assets/fonts/NotoSansSC-Medium.ttf` 已随 apps 载荷部署（tracked 源 `frontend/assets/fonts/NotoSansSC-Medium.ttf`，白名单 `tools/release/apps-payload.txt`）；缺失时回退系统 `wqy-zenhei.ttc`，再缺才方块 |
+
+### 8.1 主 UI 字体（Noto Sans SC Medium 500）
+
+- tracked 源：`frontend/assets/fonts/NotoSansSC-Medium.ttf`（SIL OFL 1.1，许可 `LICENSE-NotoSansSC.txt`；由 PS2 随附的 Noto Sans SC 可变字体在 wght=500 实例化并重命名，cmap 30890、未子集化）。
+- 运行时：`/apps/assets/fonts/NotoSansSC-Medium.ttf`（从 `frontend/assets/fonts/` 复制进 `apps/assets/fonts/`，并加入 `tools/release/apps-payload.txt`）。
+- 加载优先级（`frontend/src/text.c`）：`/data/fonts/ui.ttf|ui.ttc`（开发覆盖）→ `/apps/assets/fonts/NotoSansSC-Medium.ttf` → `platform.json` 的 `font_ui`（旧系统 wqy-zenhei 回退）→ DejaVu。启动日志打印 `z4os-shell: ui font: <路径>`。
+- OSD（`z4os-osd`）通过 fontconfig app font 注册同一文件；eMMC 工具用同一路径；两者缺失时均回退 wqy-zenhei。
+- Noto 的行框比文泉驿高（20px：ascent 24/H 29 对 20/26），`text_cy`/`text_cy_b`/`text_ccy_b` 会按字体度量做光学垂直补偿（墨迹中心对准 cy）；固定顶锚点 `text()`/`text_b()` 的墨迹会低约 3–7px，相关图标/圆点/徽标需按截图微调（如首页“收藏”分页点）。
+- 字体变化影响全部页面宽度/基线：需重编 UI/OSD/eMMC 并做页面截图回归（含英文），同时更新 About 文案、`THIRD-PARTY-NOTICES.md`、`legal/`、`docs/licensing.md`。
+
+---
 
 ## 9. 完整镜像（Release 主推）
 

@@ -47,7 +47,8 @@ wlr-gamma-control-unstable-v1 协议绑定	system/tools/gamma-wl/*	unstable-v1�
 OpenSSL	apps/libs/openssl	3.x	Apache-2.0	https://github.com/openssl/openssl	libcrypto/libssl（krkr2 等使用）
 xkbcommon	apps/libs/xkb	随包	MIT	https://github.com/xkbcommon/libxkbcommon	-
 wiliwili 库	apps/libs/wiliwili	随包	GPL-3.0	https://github.com/xfangfang/wiliwili	libs/ 内为启动/依赖；wiliwili 本体在 ROM 卡 /media/roms/apps
-文泉驿正黑	apps/fonts 或系统字体	随包/系统	GPL-2.0 + 字体嵌入例外	https://wenq.org/	字体
+Noto Sans SC Medium 500	apps/assets/fonts/NotoSansSC-Medium.ttf	500（wght=500 静态实例，cmap 30890）	SIL OFL 1.1	https://github.com/notofonts/noto-cjk	主 UI/OSD/eMMC 字体；由 ARMSX2 随附 Noto Sans SC 可变字体实例化到 wght=500 并重命名；许可 frontend/assets/fonts/LICENSE-NotoSansSC.txt；未子集化
+文泉驿正黑	apps/fonts 或系统字体	随包/系统	GPL-2.0 + 字体嵌入例外	https://wenq.org/	回退字体（Noto Sans SC Medium 500 缺失时）
 DejaVu Sans	系统字体	—	Bitstream Vera / 公有领域	https://dejavu-fonts.github.io/	备用字体
 图标 / 占位封面 / 音效	apps/assets/	0.3.0	项目原创（AI 辅助后人工调整）	本项目	不含现有作品角色/标识；不得用官方 logo
 自检工具	apps/selftest/	随包	GPL-3.0	本项目	-

@@ -74,7 +74,7 @@ eMMC 状态	eMMC state
 TF %s · GPT 与 4 分区校验通过	TF %s · GPT and 4 partitions verified
 目标容量	Target capacity
 7,733,248 扇区 · 3776 MiB（标准 eMMC）	7,733,248 sectors · 3776 MiB (standard eMMC)
-%llu 扇区 · %.2f GiB（≥ 最小 3776 MiB，GPT 按实际容量适配）	%llu sectors · %.2f GiB (≥ 3776 MiB min; GPT fitted to actual size)
+%llu 扇区 · %.2f GiB（≥ 最小 3776 MiB，GPT 按实际容量适配）	%llu sectors · %.2f GiB (≥ 3776 MiB min; GPT fits the eMMC)
 预检结果	Preflight result
 未通过 — 请查看错误详情	Failed — see error details
 请接上外接电源（工具会自动检测）；未接电源时不能开始写入。	Connect external power (auto-detected). Writing cannot start without it.

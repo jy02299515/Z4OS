@@ -12,7 +12,8 @@ Open-Source Licenses
 · Project code: GPL-3.0 (full text in the repository's LICENSE file)
 · Frontend third-party components: SDL2 / SDL2_ttf (zlib), stb_image /
   stb_image_write (MIT / Public Domain), libdrm (MIT),
-  WenQuanYi Zen Hei (GPLv2 + font embedding exception),
+  Noto Sans SC Medium 500 (SIL OFL 1.1),
+  WenQuanYi Zen Hei (fallback, GPLv2 + font embedding exception),
   DejaVu (Bitstream Vera)
 · Complete third-party list, full license texts, and corresponding source code and patches:
   see legal/THIRD-PARTY-NOTICES.md and legal/SOURCE-OFFER.md in the

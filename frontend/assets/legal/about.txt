@@ -10,7 +10,9 @@ Z4OS 0.4.5
 · 项目代码：GPL-3.0（全文见仓库 LICENSE）
 · 前端第三方：SDL2 / SDL2_ttf（zlib）、stb_image /
   stb_image_write（MIT / Public Domain）、libdrm（MIT）、
-  文泉驿正黑（GPLv2 + 字体嵌入例外）、DejaVu（Bitstream Vera）
+  思源黑体 Noto Sans SC Medium 500（SIL OFL 1.1）、
+  文泉驿正黑（回退，GPLv2 + 字体嵌入例外）、
+  DejaVu（Bitstream Vera）
 · 完整第三方清单、许可证全文与对应源码/补丁：
   见源码仓库 legal/THIRD-PARTY-NOTICES.md 与
   legal/SOURCE-OFFER.md

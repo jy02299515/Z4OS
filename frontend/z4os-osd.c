@@ -46,6 +46,7 @@
 #include <wayland-client.h>
 #include <cairo/cairo.h>
 #include <pango/pangocairo.h>
+#include <fontconfig/fontconfig.h>
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 #include "osd_client.h"
 
@@ -229,18 +230,39 @@ static void draw_panel(cairo_t *cr, double x, double y, double w, double h, doub
     cairo_stroke(cr);
 }
 
-/* 统一文字绘制（Pango；设备 wqy-zenhei / 主机回退 Droid Sans Fallback 等） */
+/* 主 OSD 字体：与主 UI 相同的 apps 内置 Noto Sans SC Medium 500（经 fontconfig app font 注册，
+ * 不改系统 fontconfig）；文件缺失时回退系统 wqy-zenhei 等。 */
+#define OSD_FONT_FILE "/apps/assets/fonts/NotoSansSC-Medium.ttf"
+static int g_have_ui_font;
+
+static void register_ui_font(void)
+{
+    if (g_have_ui_font) return;
+    if (access(OSD_FONT_FILE, R_OK) != 0) return;
+    FcConfig *cfg = FcConfigGetCurrent();
+    if (cfg && FcConfigAppFontAddFile(cfg, (const FcChar8 *)OSD_FONT_FILE)) {
+        g_have_ui_font = 1;
+        fprintf(stderr, "%s: ui font: %s\n", g_prog, OSD_FONT_FILE);
+    } else {
+        fprintf(stderr, "%s: ui font: register %s failed; falling back to wqy\n", g_prog, OSD_FONT_FILE);
+    }
+}
+
+/* 统一文字绘制（Pango；设备优先 Noto Sans SC Medium，回退 wqy-zenhei / Droid Sans Fallback 等） */
 static void draw_text(cairo_t *cr, const char *text, double x, double y,
                       double size, int center, double *out_w, double *out_h)
 {
+    register_ui_font();
     PangoLayout *layout = pango_cairo_create_layout(cr);
     PangoFontDescription *fd = pango_font_description_new();
     pango_font_description_set_family(fd,
-        "WenQuanYi Zen Hei, Droid Sans Fallback, Noto Sans CJK SC, DejaVu Sans, sans-serif");
+        g_have_ui_font
+            ? "Noto Sans SC, WenQuanYi Zen Hei, Droid Sans Fallback, Noto Sans CJK SC, DejaVu Sans, sans-serif"
+            : "WenQuanYi Zen Hei, Droid Sans Fallback, Noto Sans CJK SC, DejaVu Sans, sans-serif");
     /* 注意：Pango set_size 是“点”(pt)，会按 96dpi 放大 1.333 倍；UI 原 OSD 的 TTF 用 15px。
      * 用 absolute size（像素）才能和 UI 字形大小一致，避免字偏大偏下压到进度条。 */
     pango_font_description_set_absolute_size(fd, (int)(size * PANGO_SCALE));
-    pango_font_description_set_weight(fd, PANGO_WEIGHT_NORMAL);
+    pango_font_description_set_weight(fd, g_have_ui_font ? PANGO_WEIGHT_MEDIUM : PANGO_WEIGHT_NORMAL);
     pango_layout_set_font_description(layout, fd);
     pango_layout_set_text(layout, text, -1);
     /* 用“墨迹”extents 定位：Pango 的 line box 有额外上下留白，按 line box 居中会让字实际偏低 */

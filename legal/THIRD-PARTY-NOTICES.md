@@ -16,7 +16,7 @@
 | AppImage（v0.3.0 从 ROM 卡移入 `/apps/emulators/apps/`） | Azahar（GPL-3.0）、Flycast（GPL-2.0）、Ymir（GPL-3.0） | GPL | 之前仅存在卡上；v0.3.0+ 完整版/发行载荷提供，空卡也能用 3DS/DC/SS |
 | libretro 核心（`apps/cores/`） | easyrpg（GPL-2.0+）、fceumm（GPL-2.0）、gambatte（GPL-2.0）、mgba（MPL-2.0）、mkxp-z（GPL-2.0+）、mupen64plus_next（GPL-2.0+）、pcsx_rearmed（GPL-2.0）、**fbneo / genesis_plus_gx / snes9x（non-commercial）**、flycast/mednafen_saturn（`.disabled`，GPL-2.0） | GPL / MPL / **non-commercial** | **non-commercial 仅限非商业使用**（见 NON-COMMERCIAL.md） |
 | 库（`apps/libs/`） | SDL2（zlib）、OpenSSL（Apache-2.0）、xkbcommon（MIT）、wiliwili（GPL-3.0）、sdl2extra | 各自许可 | 见 manifest/licenses |
-| 字体/素材 | 文泉驿正黑（GPLv2 + 字体嵌入例外）、DejaVu（Bitstream Vera）；原创图标/占位封面/音效（AI 辅助后人工调整） | 各自许可 / 项目原创 | 不含官方 logo/商业封面 |
+| 字体/素材 | **Noto Sans SC Medium 500**（主 UI / OSD / eMMC 工具字体，SIL OFL 1.1；`apps/assets/fonts/NotoSansSC-Medium.ttf`，许可见 `frontend/assets/fonts/LICENSE-NotoSansSC.txt`）、文泉驿正黑（回退，GPLv2 + 字体嵌入例外）、DejaVu（Bitstream Vera）；原创图标/占位封面/音效（AI 辅助后人工调整） | 各自许可 / 项目原创 | 不含官方 logo/商业封面 |
 
 ## 3. 不在源码仓库（重要）
 

@@ -6,7 +6,8 @@
 
 | 组件 | 用途 | 许可证 | 位置 |
 |---|---|---|---|
-| **Source Han Sans Lite**（思源黑体） | 中文 UI 字体（可选回退） | SIL Open Font License 1.1（见 `frontend/assets/fonts/LICENSE-SourceHanSans.txt`） | `frontend/assets/fonts/SourceHanSansLite.ttf` |
+| **Noto Sans SC Medium 500**（思源黑体） | **主 UI / OSD / eMMC 工具字体**（中文、英文、数字、标点统一） | SIL Open Font License 1.1（见 `frontend/assets/fonts/LICENSE-NotoSansSC.txt`） | `frontend/assets/fonts/NotoSansSC-Medium.ttf`；运行时 `apps/assets/fonts/NotoSansSC-Medium.ttf`（随 apps 载荷） |
+| **Source Han Sans Lite**（思源黑体） | 英文 OSD PNG 烘焙源 / 兼容保留（非主 UI 字体） | SIL Open Font License 1.1（见 `frontend/assets/fonts/LICENSE-SourceHanSans.txt`） | `frontend/assets/fonts/SourceHanSansLite.ttf` |
 | **stb_image / stb_image_write** | PNG/JPEG 解码、截图 | Public Domain / MIT（双许可，见文件头） | `vendor/stb_image.h`、`vendor/stb_image_write.h` |
 | 项目原创图标与占位封面 | UI 素材 | GPL-3.0（随项目） | `frontend/assets/icons/`、`frontend/assets/covers/pool/` |
 
@@ -21,7 +22,7 @@
 | **SDL2** | 窗口 / 输入 / 渲染 | zlib |
 | **SDL2_ttf** | 文字渲染 | zlib；依赖 **FreeType**（FTL 或 GPLv2，通常 FTL） |
 | **libdrm** | KMS 直出 | MIT |
-| **文泉驿正黑** `wqy-zenhei.ttc` | 中文 UI 字体（系统字体） | GPLv2 + 字体嵌入例外 |
+| **文泉驿正黑** `wqy-zenhei.ttc` | 回退字体（Noto 缺失时；系统字体） | GPLv2 + 字体嵌入例外 |
 | **DejaVu Sans** | 备用字体 | Bitstream Vera License（宽松） |
 | **Noto Sans SC** | ARMSX2 OSD（仅 PS2 相关） | SIL OFL 1.1 |
 | **Mali 用户态驱动（libmali blob）** | GLES/Vulkan | **厂商专有**，不随本项目分发 |
@@ -98,7 +99,7 @@ PlayStation、Nintendo、SEGA、Dreamcast、Saturn、Game Boy、Nintendo 64、Ni
 | 卡上 AppImage（现已并入 /apps） | Azahar（GPL-3.0）、Flycast（GPL-2.0）、Ymir（GPL-3.0） | GPL | 原在 `/media/roms/apps`；v0.3.0 移入 `/apps/emulators/apps/`，run.sh 改路径；约 147MB |
 | libretro 核心 | easyrpg（GPL-2.0+）、fbneo（**non-commercial**）、fceumm（GPL-2.0）、gambatte（GPL-2.0）、genesis_plus_gx（**non-commercial**）、mgba（MPL-2.0）、mkxp-z（GPL-2.0+/3.0）、mupen64plus_next（GPL-2.0+）、pcsx_rearmed（GPL-2.0）、snes9x（**non-commercial**）；`flycast/mednafen_saturn .disabled`（GPL，未启用） | GPL / MPL / non-commercial | **non-commercial 核心仅限非商业使用** |
 | 库 | SDL2（zlib）、OpenSSL（Apache-2.0）、xkbcommon（MIT）、wiliwili（GPL-3.0，libs 内为依赖/启动）= 见清单 | 各自许可 | 见 `legal/licenses/` |
-| 字体/素材 | 文泉驿正黑（GPLv2 + 字体嵌入例外）、DejaVu（Bitstream Vera）；图标/占位图 AI 辅助自制 | — | 见 `legal/licenses/` |
+| 字体/素材 | 思源黑体 **Noto Sans SC Medium 500**（SIL OFL 1.1）、文泉驿正黑（回退，GPLv2 + 字体嵌入例外）、DejaVu（Bitstream Vera）；图标/占位图 AI 辅助自制 | — | 见 `legal/licenses/`、`frontend/assets/fonts/` |
 | 不在仓库 | ROM / BIOS / 游戏封面 / 存档 / 金手指 / 用户配置；Mali 用户态驱动等厂商专有二进制（在系统镜像） | — | 不入库 |
 
 **重要**：`/apps/emulators/ps2/` 是唯一 PS2 运行时目录（ARMSX2 3.0.3 `squashfs-root` + `malisx2/0.7.0` + `vulkan` + `run.sh`）；v0.3.0 已删除旧 `ps2-303/`、`malisx2/0.6.1`、旧 run.sh 备份。

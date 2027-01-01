@@ -55,7 +55,7 @@ OSD_PROTO := osd/wlr-layer-shell-unstable-v1-protocol.c osd/xdg-shell-protocol.c
 OSD_SRC   := z4os-osd.c $(OSD_PROTO)
 OSD_PKG   := $(shell pkg-config --exists wayland-client pangocairo 2>/dev/null && echo 1)
 OSD_CFLAGS := $(shell pkg-config --cflags wayland-client pangocairo 2>/dev/null)
-OSD_LIBS  := $(shell pkg-config --libs wayland-client pangocairo 2>/dev/null) -lm
+OSD_LIBS  := $(shell pkg-config --libs wayland-client pangocairo 2>/dev/null) -lm -lfontconfig
 osd: build $(OSD_SRC)
 	$(CC) -O2 -g -Wall -Wextra -Wmissing-prototypes -Wstrict-prototypes -Wno-unused-parameter -Wno-sign-compare -Iinclude -Iosd $(OSD_CFLAGS) $(OSD_SRC) -o build/z4os-osd $(OSD_LIBS)
 
@@ -64,7 +64,7 @@ DEV_PKG_ENV = PKG_CONFIG_SYSROOT_DIR="$(DEV_SYSROOT)" PKG_CONFIG_LIBDIR="$(DEV_S
 build-dev:
 	mkdir -p build-dev
 dev-osd: build-dev $(OSD_SRC)
-	$(DEV_CC) $(DEV_CFLAGS) -Iinclude -Iosd $$($(DEV_PKG_ENV) --cflags wayland-client pangocairo) $(OSD_SRC) -o build-dev/z4os-osd $$($(DEV_PKG_ENV) --libs wayland-client pangocairo) -lm
+	$(DEV_CC) $(DEV_CFLAGS) -Iinclude -Iosd $$($(DEV_PKG_ENV) --cflags wayland-client pangocairo fontconfig) $(OSD_SRC) -o build-dev/z4os-osd $$($(DEV_PKG_ENV) --libs wayland-client pangocairo fontconfig) -lm
 
 dev-z4watch:
 	mkdir -p build-dev

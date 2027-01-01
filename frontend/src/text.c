@@ -6,18 +6,30 @@ static Tex texc[MAX_TEXC];
 static int ntex;
 static unsigned g_text_miss;
 static Uint32 g_text_ms;
+static int g_noto_ui;   /* 主字体为 Noto Sans SC 时启用垂直光学补偿 */
 
 void load_fonts(void)
 {
     TTF_Init();
-    /* 开发期可用 /data/fonts/ui.ttf|ttc 覆盖系统字体 */
-    const char *cand[4] = { "/data/fonts/ui.ttf", "/data/fonts/ui.ttc", NULL, NULL };
-    cand[2] = P.font_ui;
-    cand[3] = "/usr/share/fonts/dejavu/DejaVuSans.ttf";
+    /* 主 UI 字体：随 apps 载荷的 Noto Sans SC Medium 500（中文/英文/数字/标点统一）。
+     * 优先级：/data/fonts/ui.*（开发期覆盖）→ apps 内置 Noto → platform.json font_ui
+     * （旧系统回退 wqy-zenhei）→ DejaVu。Noto 缺失时自动退回原字体，不会出现方块。 */
+    const char *cand[5] = { "/data/fonts/ui.ttf", "/data/fonts/ui.ttc", NULL, NULL, NULL };
+    cand[2] = "/apps/assets/fonts/NotoSansSC-Medium.ttf";
+    cand[3] = P.font_ui;
+    cand[4] = "/usr/share/fonts/dejavu/DejaVuSans.ttf";
     for (int i = 0; i < 6; i++) {
         int size = px(font_px[i]) + 2;
-        for (int k = 0; k < 4 && !fonts[i]; k++)
-            if (cand[k]) fonts[i] = TTF_OpenFontIndex(cand[k], size, 0);
+        for (int k = 0; k < 5 && !fonts[i]; k++) {
+            if (!cand[k]) continue;
+            fonts[i] = TTF_OpenFontIndex(cand[k], size, 0);
+            if (fonts[i] && i == 0)
+                fprintf(stderr, "z4os-shell: ui font: %s (%d px)\n", cand[k], size);
+        }
+    }
+    if (fonts[0]) {
+        const char *fam = TTF_FontFaceFamilyName(fonts[0]);
+        if (fam && strstr(fam, "Noto Sans SC")) g_noto_ui = 1;
     }
 }
 
@@ -29,6 +41,19 @@ TTF_Font *font_for(int dp)
         if (d < bd) { bd = d; best = i; }
     }
     return fonts[best];
+}
+
+/* Noto Sans SC 的行框比文泉驿高（如 20px：ascent 24/H 29，旧字体 20/26），
+ * 用旧字体的中心锚点（cy - text_hh/2）会让字形整体下沉约 2–3px。
+ * 这里按实际字体的 ascent/H 估算墨迹中心偏移（≈ ascent - 0.75*H）并补偿，
+ * 使 text_cy/text_ccy 系列把墨迹中心对到 cy；仅 Noto 生效，旧字体零改动。 */
+static int vcenter_corr(int dp)
+{
+    if (!g_noto_ui) return 0;
+    TTF_Font *f = font_for(dp);
+    if (!f) return 0;
+    int c = (int)(TTF_FontAscent(f) - 0.75 * TTF_FontHeight(f) + 0.5);
+    return c > 0 ? c : 0;
 }
 
 SDL_Texture *text_tex_b(const char *s, int dp, Uint32 color, int bold)
@@ -130,17 +155,17 @@ int text_hh(const char *s, int dp)
 
 void text_cy(const char *s, int x, int cy, int dp, Uint32 color)
 {
-    text(s, x, cy - text_hh(s, dp) / 2, dp, color);
+    text(s, x, cy - text_hh(s, dp) / 2 - vcenter_corr(dp), dp, color);
 }
 
 void text_cy_b(const char *s, int x, int cy, int dp, Uint32 color)
 {
-    text_b(s, x, cy - text_hh(s, dp) / 2, dp, color);
+    text_b(s, x, cy - text_hh(s, dp) / 2 - vcenter_corr(dp), dp, color);
 }
 
 void text_ccy_b(const char *s, int cx, int cy, int dp, Uint32 color)
 {
-    text_b(s, cx - text_w_b(s, dp) / 2, cy - text_hh(s, dp) / 2, dp, color);
+    text_b(s, cx - text_w_b(s, dp) / 2, cy - text_hh(s, dp) / 2 - vcenter_corr(dp), dp, color);
 }
 
 void text_ccy(const char *s, int cx, int cy, int dp, Uint32 color)

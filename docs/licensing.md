@@ -42,7 +42,8 @@
 | **SDL2_ttf** | 文字渲染 | zlib | 依赖 FreeType（FTL/GPLv2 双许可，通常用 FTL） |
 | **stb_image / stb_image_write** | PNG/JPEG 解码、截图 | MIT / Public Domain | 保留头部声明 |
 | **libdrm** | KMS 直出 | MIT | — |
-| **文泉驿正黑** `wqy-zenhei.ttc` | 中文 UI 字体 | **GPLv2 + 字体嵌入例外** | 可嵌入/随系统分发；仓库需附许可证全文与出处 |
+| **Noto Sans SC Medium 500** | 主 UI / OSD / eMMC 工具字体（中文、英文、数字、标点统一） | **SIL OFL 1.1** | 随 apps 载荷分发；许可 `frontend/assets/fonts/LICENSE-NotoSansSC.txt`（OFL 1.1 全文）；上游 notofonts/noto-cjk |
+| **文泉驿正黑** `wqy-zenhei.ttc` | 回退字体（Noto 缺失时） | **GPLv2 + 字体嵌入例外** | 可嵌入/随系统分发；仓库需附许可证全文与出处 |
 | DejaVu Sans | 备用字体 | Bitstream Vera 许可（宽松） | 附许可证 |
 
 ### 3.2 运行在系统里、不随我们仓库分发的

@@ -41,10 +41,12 @@ int home_row(const char *label, int y, int fav_mode, int act)
     text_b(label, x0, y, 20, 0xd8e2f4);
     if (fav_mode) {
         /* 收藏 4 页提示点：当前页 accent 高亮 */
-        int tx = x0 + text_w(ui_tr_ctx("home.favorites", "收藏"), 20) + (ui_lang_is_en() ? px(24) : px(16));
+        /* 标题用 text_b（粗体）绘制 → 分页点必须按粗体宽度定位（Noto 合成粗体比常规体宽，英文尤其明显） */
+        int tx = x0 + text_w_b(ui_tr_ctx("home.favorites", "收藏"), 20) + (ui_lang_is_en() ? px(24) : px(16));
         for (int pg = 0; pg < FAV_PAGES; pg++) {
             int actv = (pg == nav_fav_page_get());
-            aa_circle(tx + pg * px(14), y + px(10), actv ? px(4) : px(3), actv ? C_ACC : 0x3d475c);
+            /* Noto 的固定顶锚点墨迹比旧字体低约 3px；分页点同步下移保持与“收藏”居中 */
+            aa_circle(tx + pg * px(14), y + px(13), actv ? px(4) : px(3), actv ? C_ACC : 0x3d475c);
         }
     }
     int idxs[8], n = 0;

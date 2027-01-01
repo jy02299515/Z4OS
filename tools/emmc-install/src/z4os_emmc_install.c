@@ -2258,6 +2258,7 @@ static int load_fonts(void)
 {
     const char *cands[] = {
         "/data/fonts/ui.ttf", "/data/fonts/ui.ttc",
+        "/apps/assets/fonts/NotoSansSC-Medium.ttf",
         "/usr/share/fonts/wqy-zenhei/wqy-zenhei.ttc",
         "/usr/share/fonts/dejavu/DejaVuSans.ttf", NULL
     };
